@@ -1397,7 +1397,9 @@ class Runtime:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await task
-        self.load_service = self._new_load_service()
+        previous, self.load_service = self.load_service, self._new_load_service()
+        if previous is not None and self.load_service is not None:
+            self.load_service.adopt_weather(previous)
         if self._started:
             self._start_load_task()
 
