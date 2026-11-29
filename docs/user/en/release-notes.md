@@ -58,6 +58,11 @@ The stable app goes from 0.2.0 straight to 1.0.0.
   counts missing entities as a fault. Before, every restart paused every device and sent a
   notification for each. Both times are expert parameters; 0 restores the old behaviour. See
   [Fail-safe](surplus-control.md#6-fail-safe).
+- **Fewer "paused" notifications.** A device paused by the watchdog is announced only after 5
+  minutes of pause, devices with the same kind of fault share one message, and a Home Assistant
+  restart is never announced. Every sent notification, every watchdog pause (with the entity)
+  and every emergency stop (with its origin) is in the log. See
+  [Notifications](notifications.md#2-what-is-announced).
 
 ### Checked in the simulator only
 

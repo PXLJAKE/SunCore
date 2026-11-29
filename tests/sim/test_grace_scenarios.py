@@ -9,6 +9,9 @@ entities come back 40 s after the connection causes no watchdog trip and no noti
 reports that it is running. Each
 scenario is also played with the grace periods switched off, to show that it bites without
 them.
+
+PR 8-B adds what the user gets to see of it: no notification for these pauses (all are shorter
+than five minutes), and one log line per watchdog trip that names the entity.
 """
 
 from __future__ import annotations
@@ -19,8 +22,9 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
+from structlog.testing import capture_logs
 
-from suncore.app.notifications import WATCHDOG_PREFIX
+from suncore.app.notifications import WATCHDOG_PREFIX, watchdog_tripped
 from suncore.core.control import ControlSettings
 from suncore.core.decisions import Decision, DecisionKind, OperatingMode, ReleaseAction
 from suncore.notify import DeviceObs, NotifyEvent, Observation, RuleEngine
@@ -46,6 +50,8 @@ class Played:
     bridged: dict[str, list[bool]] = field(default_factory=dict)
     events: list[tuple[int, NotifyEvent]] = field(default_factory=list)
     """What the notification rules would have sent, with the step offset in seconds."""
+    logs: list[dict[str, Any]] = field(default_factory=list)
+    """The ``control.watchdog_*`` log lines of the run."""
 
     def seconds(self, decision: Decision) -> float:
         return (decision.ts - self.result.scenario.start).total_seconds()
@@ -91,37 +97,41 @@ async def _play(name: str, settings: dict[str, Any] | None) -> Played:
     pauses: dict[str, list[str | None]] = {}
     bridged: dict[str, list[bool]] = {}
     events: list[tuple[int, NotifyEvent]] = []
-    try:
-        await runner.start()
-        for index in range(scenario.steps):
-            await runner.step(index)
-            stack = runner.stack
-            assert stack is not None
-            now = stack.now()
-            observed: list[DeviceObs] = []
-            for device_id in runner.configs:
-                reason = stack.watchdog.pause_reason(device_id, now)
-                key = None if reason is None else reason.key
-                pauses.setdefault(device_id, []).append(key)
-                bridged.setdefault(device_id, []).append(
-                    stack.watchdog.grace_reason(device_id) is not None
+    with capture_logs() as logs:
+        try:
+            await runner.start()
+            for index in range(scenario.steps):
+                await runner.step(index)
+                stack = runner.stack
+                assert stack is not None
+                now = stack.now()
+                observed: list[DeviceObs] = []
+                for device_id in runner.configs:
+                    reason = stack.watchdog.pause_reason(device_id, now)
+                    pauses.setdefault(device_id, []).append(None if reason is None else reason.key)
+                    bridged.setdefault(device_id, []).append(
+                        stack.watchdog.grace_reason(device_id) is not None
+                    )
+                    # the production mapping of ``RuntimeObservationSource.observe``
+                    observed.append(
+                        DeviceObs(
+                            device_id, device_id, None, None, watchdog_tripped(reason), reason
+                        )
+                    )
+                offset = index * scenario.step_s
+                evaluation = engine.evaluate(
+                    Observation(
+                        now=scenario.start + timedelta(seconds=offset),
+                        emergency_stop=False,
+                        global_mode="automatic",
+                        devices=observed,
+                    )
                 )
-                # the production mapping of ``RuntimeObservationSource.observe``
-                tripped = key is not None and key.startswith(WATCHDOG_PREFIX)
-                observed.append(DeviceObs(device_id, device_id, None, None, tripped))
-            offset = index * scenario.step_s
-            evaluation = engine.evaluate(
-                Observation(
-                    now=scenario.start + timedelta(seconds=offset),
-                    emergency_stop=False,
-                    global_mode="automatic",
-                    devices=observed,
-                )
-            )
-            events += [(offset, e) for e in evaluation.events if e.key.startswith("tripped:")]
-        played = Played(await runner.finish(), pauses, bridged, events)
-    finally:
-        await runner.close()
+                events += [(offset, e) for e in evaluation.events if e.key.startswith("paused:")]
+            played = Played(await runner.finish(), pauses, bridged, events)
+        finally:
+            await runner.close()
+    played.logs = [dict(e) for e in logs if str(e.get("event", "")).startswith("control.watchdog_")]
     return played
 
 
@@ -176,7 +186,8 @@ def test_without_the_grace_period_the_same_dropout_trips_the_unit() -> None:
     start, end = SHORT
     assert "safety.watchdog_unavailable" in p.pause_keys("ac", start, end + TICK)
     assert p.releases("ac", start, end + COOLDOWN) != []
-    assert [e.key for t, e in p.events if start <= t < LONG[0]] == ["tripped:ac"]
+    # the pause lasts 130 s: since PR 8-B that is not worth a message
+    assert p.events == []
 
 
 def test_a_two_minute_dropout_trips_after_the_grace_period() -> None:
@@ -201,8 +212,19 @@ def test_a_two_minute_dropout_trips_after_the_grace_period() -> None:
     again = [p.seconds(d) for d in p.writes("ac", end)]
     assert again
     assert min(again) >= end + COOLDOWN - TICK
-    # one notification for the unit (PR 8-B will hold it back for short pauses)
-    assert [e.key for _, e in p.events] == ["tripped:ac"]
+    # paused for three minutes (60 s of dropout after the grace period, 120 s of cool-down):
+    # no notification, but the log names the entity
+    assert p.events == []
+    [trip] = [e for e in p.logs if e["event"] == "control.watchdog_tripped"]
+    assert trip["scope"] == "ac"
+    assert trip["kind"] == "unavailable"
+    assert trip["reason"] == "safety.watchdog_unavailable"
+    assert trip["log_level"] == "warning"
+    assert isinstance(trip["entity_id"], str)
+    assert trip["entity_id"]
+    [resumed] = [e for e in p.logs if e["event"] == "control.watchdog_resumed"]
+    assert resumed["scope"] == "ac"
+    assert 180 - 2 * TICK <= resumed["paused_s"] <= 180 + 2 * TICK
 
 
 def test_the_other_device_is_never_affected() -> None:
@@ -258,6 +280,13 @@ def test_a_flapping_input_is_bridged_once_and_then_trips() -> None:
     # the other device never notices
     assert p.pause_keys("pool", 0, 5400) == [None]
     assert not any(p.bridged["pool"])
+    # PR 8-B: the whole episode is one trip in the log and, at under five minutes, no message
+    [trip] = [e for e in p.logs if e["event"] == "control.watchdog_tripped"]
+    assert (trip["scope"], trip["kind"]) == ("ac", "unavailable")
+    [resumed] = [e for e in p.logs if e["event"] == "control.watchdog_resumed"]
+    assert resumed["scope"] == "ac"
+    assert resumed["paused_s"] < 300
+    assert p.events == []
 
 
 def test_without_the_grace_period_the_flapping_input_trips_at_once() -> None:
@@ -286,14 +315,18 @@ def test_a_restart_causes_no_trip_and_no_notification() -> None:
             key is not None and key.startswith(WATCHDOG_PREFIX) for key in p.pauses[device_id]
         )
     assert p.events == []
+    assert p.logs == []
 
 
-def test_a_restart_without_the_start_up_grace_trips_and_announces_every_device() -> None:
+def test_a_restart_without_the_start_up_grace_trips_every_device() -> None:
     p = play("ha_restart", grace=False)
     for device_id in ("pool", "ac"):
         keys = p.pause_keys(device_id, DOWN[0], STARTING[1] + COOLDOWN + 6 * TICK)
         assert "safety.watchdog_unavailable" in keys
-    assert sorted({e.key for _, e in p.events}) == ["tripped:ac", "tripped:pool"]
+    tripped = {e["scope"] for e in p.logs if e["event"] == "control.watchdog_tripped"}
+    assert {"ac", "pool", "site"} <= tripped
+    # still no notification since PR 8-B: the pause is over within five minutes
+    assert p.events == []
 
 
 def test_nothing_is_written_until_home_assistant_is_up_and_the_cool_down_is_over() -> None:

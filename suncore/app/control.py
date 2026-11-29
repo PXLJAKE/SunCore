@@ -132,7 +132,7 @@ from suncore.safety.gate import (
 from suncore.safety.inverter import InverterGateConfig
 from suncore.safety.modes import ModeProvider
 from suncore.safety.runtime import MemoryRuntimeStore, RuntimeStore
-from suncore.safety.watchdog import Watchdog
+from suncore.safety.watchdog import SITE_SCOPE, Fault, ScopeState, Watchdog
 from suncore.safety.wiring import StatefulActuator, WriterFn, build_actuator, build_actuators
 from suncore.storage import PowerModelStateStore
 
@@ -477,6 +477,8 @@ class ControlStack:
         self._tick_task: asyncio.Task[TickResult | None] | None = None
         self._last_save: datetime | None = None
         self._lost = False
+        self._tripped: dict[str, datetime] = {}
+        """Watchdog scopes with a trip that was logged and has not ended, with its start."""
         self.recovered = False
         """``gate.recover()`` has run (after the first successful connect)."""
         self.stopped = False
@@ -902,6 +904,35 @@ class ControlStack:
             await self._poll_startup()
         self._notify()
 
+    def _log_trip(self, scope: str, faults: tuple[Fault, ...], now: datetime) -> None:
+        """Log a watchdog trip of ``scope`` with the input that caused it, and its end.
+
+        A trip of a device SunCore does not control (shadow mode) releases nothing and so leaves
+        no decision behind; this line is its only trace. One trip lasts until the scope is back
+        to normal, so an input that flaps during the cool-down is one entry, not one per tick.
+        Warning level on purpose: the diagnostics export keeps warnings and above.
+        """
+        since = self._tripped.get(scope)
+        if since is None:
+            if faults:
+                self._tripped[scope] = now
+                first = faults[0]
+                log.warning(
+                    "control.watchdog_tripped",
+                    scope=scope,
+                    kind=first.kind.value,
+                    entity_id=first.entity_id,
+                    reason=first.reason.key,
+                    faults=len(faults),
+                )
+        elif not faults and self.watchdog.state(scope, now) is ScopeState.NORMAL:
+            del self._tripped[scope]
+            log.info(
+                "control.watchdog_resumed",
+                scope=scope,
+                paused_s=round((now - since).total_seconds()),
+            )
+
     async def _poll_startup(self) -> None:
         """While the start-up grace runs, ask Home Assistant whether it has finished starting.
 
@@ -1020,7 +1051,7 @@ class ControlStack:
         samples = self.cache.samples(self.entity_ids)
         flows = None
         if self._site is not None:
-            await self.gate.check_site(self._site, samples)
+            self._log_trip(SITE_SCOPE, await self.gate.check_site(self._site, samples), now)
             flows = compute_flows(self._site, samples)
             await self.gate.check_battery(flows)
         if self.inverter_driver is not None:
@@ -1032,11 +1063,12 @@ class ControlStack:
             state = self._device_state(device_id)
             assert state is not None
             dev_samples = self._device_samples(device, model)
-            await self.gate.check_device(
+            faults = await self.gate.check_device(
                 device_id,
                 {e: s for e in self._watched(device, model) if (s := samples.get(e)) is not None},
                 state,
             )
+            self._log_trip(device_id, faults, now)
             model.observe(now, state, dev_samples)
             states[device_id] = state
             estimates[device_id] = model.estimate(now, state, dev_samples)

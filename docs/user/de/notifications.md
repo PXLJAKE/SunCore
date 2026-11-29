@@ -27,7 +27,7 @@ assistierten Vorschlags, genau wie die Schaltfläche **Bestätigen** im Panel (s
 
 | Kategorie | Standard | Beispiele | Ruhezeiten |
 |---|---|---|---|
-| Fehler | an, dauerhaft | ein vom Watchdog ausgelöstes Gerät, drei Schreibfehler in Folge, der Planer liefert seit 1 h keinen Plan, MQTT 15 min weg | nicht zurückgehalten |
+| Fehler | an, dauerhaft | ein Gerät, das der Watchdog seit 5 Minuten pausiert, drei Schreibfehler in Folge, der Planer liefert seit 1 h keinen Plan, MQTT 15 min weg | nicht zurückgehalten |
 | Sicherheit | an, dauerhaft | Not-Aus und sein Ende, Inselbetrieb und sein Ende, Begrenzung des Netzbetreibers (§14a) und ihr Ende, ein abgelehntes Erhöhen aus Home Assistant | nicht zurückgehalten |
 | Vorschläge | an | ein assistierter Vorschlag, wo möglich mit Schaltflächen | zurückgehalten |
 | Programme | an | „Waschmaschine jetzt starten“, fertig, verpasst | nur „jetzt starten“ nicht zurückgehalten; „fertig“ und „verpasst“ entfallen |
@@ -45,6 +45,22 @@ Signal 2 Minuten lang aus war; ein flackerndes Signal gibt also einen Beginn und
 Programms wird nicht durch die Ruhezeit zurückgehalten, und „jetzt starten“ und „verpasst“
 ignorieren das Tageslimit: Bei einem reinen Benachrichtigungs-Programm ist diese Nachricht der
 einzige Weg, das Gerät zu starten.
+
+**Pausen des Watchdogs.** Ein Gerät, das SunCore pausiert, weil ein Wert fehlt oder unplausibel
+ist, wird erst gemeldet, wenn die Pause **5 Minuten** gedauert hat; ein Aussetzer, der sich
+vorher von selbst behebt, steht im Panel und schickt nichts. Geräte mit derselben Art von Störung
+teilen sich **eine** Nachricht, die sie aufzählt und die Entity nennt, wenn alle auf dieselbe
+warten. Die Nachricht verschwindet, sobald das letzte Gerät wieder läuft. Ein Neustart von Home
+Assistant wird nie gemeldet: Solange es weg ist oder startet, steht das im Panel bei jedem Gerät
+(„Home Assistant ist nicht verbunden“, „Home Assistant startet noch“), und eine Pause, die schon
+lief, behält ihre Uhr.
+
+**Was gesendet wurde.** Jede Benachrichtigung steht im Log von SunCore (`notify.sent`, mit
+Kategorie und Schlüssel, ohne den Text). Ebenso jede Pause des Watchdogs mit der Entity, die sie
+ausgelöst hat (`control.watchdog_tripped`), und jeder Not-Aus mit seiner Herkunft
+(`control.emergency_stop`, `source` `api` für das Panel oder `ha_entity` für die Schaltfläche in
+Home Assistant). Fehler, Sicherheitsereignisse, Pausen und Not-Aus sind Warnungen und damit Teil
+des Diagnose-Exports (**Einstellungen → Erweitert → Diagnose**).
 
 Das MQTT-Entity **Ereignisse** ist davon getrennt: Es feuert für ein geschaltetes Gerät, einen
 Vorschlag und einen Fehler, nicht für jede Benachrichtigung (siehe

@@ -124,6 +124,27 @@ notification. Everything here touches `safety/` and needs the `control-safety` r
   `async_start` sets `running` right before `EVENT_HOMEASSISTANT_STARTED`
   ([research note](../research/ha-websocket-api.md)).
 
+### 1.3 and 1.4 as built (PR 8-B)
+
+- **Five minutes.** `notify/rules.py` keeps a clock per paused device (`PAUSE_HOLD_S` = 300 s,
+  a constant: question 2 may still change it). The cool-down counts as part of the pause. What
+  is already paused at the first observation stays the baseline and is never announced.
+- **One message per cause.** When the oldest pause of a fault kind (`unavailable`, `stale`,
+  `invalid`, `jump`, `frozen`, `balance`) is due, every device paused for that kind joins the
+  message: `notify.error.paused_by_input` when all wait for the same entity (a site sensor, or
+  one device), `notify.error.paused` otherwise. The dedupe key is `paused:<device ids>`, so the
+  30 minute interval of the error category still limits a device set that flaps; the persistent
+  notification is dismissed when the last device of the message is back.
+  `notify.error.device_tripped` is gone.
+- **Home Assistant restarts.** `safety.connection_lost`, `safety.ha_starting` and
+  `safety.reconnect_cooldown` are not trips. They come first in the watchdog's reason order and
+  so hide a device's own trip; the observation reports "unknown" then, a pause that was running
+  keeps its clock and its message, and nothing is announced until the trip shows again.
+- **Log.** `notify.sent` for every delivered notification (key, category, text key, persistent,
+  pushed; never the text), `control.watchdog_tripped` once per trip with scope, fault kind and
+  entity (`control.watchdog_resumed` at its end), `control.emergency_stop` and
+  `control.emergency_stop_cleared` with `source` (`api`, `ha_entity`) and `was_active`.
+
 ## 2. Package 2 – Prices
 
 Goal: missing prices are visible at once, and SunCore can read the source that works.
@@ -264,6 +285,18 @@ The German originals are in the Claude Doc and in the PR descriptions.
 6. Goals page or test lab first? Default: goals page.
 
 ## 12. Deviations during implementation
+
+### 8-B
+
+- The three events go to the application log, not to the decision log: a decision is the gate's
+  verdict on an intent for one asset, and none of the three is one (a trip or a stop that
+  releases nothing has no intent). They are logged as warnings instead, which puts them into the
+  log section of the diagnostics export; `notify.sent` of the other categories is `info`.
+- The trip is logged in `app/control.py` (where the watchdog's result arrives), not in
+  `safety/watchdog.py`: 8-B changes no file under `suncore/safety`.
+- The API cannot tell the panel from another caller of the HTTP API, so the stop's source is
+  `api` or `ha_entity` (the button entities arrive over MQTT; there is no third path).
+- The 5 minutes are a constant, not a setting, until question 2 is answered.
 
 ### 8-A
 

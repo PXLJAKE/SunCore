@@ -63,6 +63,11 @@ Die stabile App springt von 0.2.0 direkt auf 1.0.0.
   Gerät pausiert und je eine Benachrichtigung verschickt. Beide Zeiten sind Expertenparameter;
   0 stellt das alte Verhalten wieder her. Siehe
   [Ausfallsicherheit](surplus-control.md#6-ausfallsicherheit).
+- **Weniger „pausiert“-Benachrichtigungen.** Ein vom Watchdog pausiertes Gerät wird erst nach 5
+  Minuten Pause gemeldet, Geräte mit derselben Art von Störung teilen sich eine Nachricht, und
+  ein Neustart von Home Assistant wird nie gemeldet. Jede gesendete Benachrichtigung, jede Pause
+  des Watchdogs (mit der Entity) und jeder Not-Aus (mit seiner Herkunft) steht im Log. Siehe
+  [Benachrichtigungen](notifications.md#2-was-gemeldet-wird).
 
 ### Nur im Simulator geprüft
 
