@@ -35,16 +35,21 @@ neither lets a load rise on missing data:
   runs the scope stays ``NORMAL``, :meth:`Watchdog.check_device` returns no fault (so the gate
   releases nothing) and :meth:`Watchdog.grace_reason` names the bridged entity; the gate rejects
   every load increase for the device meanwhile (``invariants.check_sensor_grace``). A fault that
-  outlasts the grace period trips the device as before. ``invalid`` and ``stale`` faults trip at
-  once, and so does *any* fault while the scope is ``SAFE`` or in its cool-down: a flapping
-  sensor cannot shorten the cool-down. Site signals have no grace period.
+  outlasts the grace period trips the device as before. The clock is dropped only when the input
+  has been back for ``device_grace_s`` without a gap; until then the device still counts as
+  bridged and a new dropout runs on the same clock, so an input that comes and goes trips
+  ``device_grace_s`` after its first dropout. ``invalid`` and ``stale`` faults trip at once, and
+  so does *any* fault while the scope is ``SAFE`` or in its cool-down: a flapping sensor cannot
+  shorten the cool-down. Site signals have no grace period.
 * **Start-up grace** (``startup_grace_s``): from :meth:`Watchdog.begin_startup` (the first
   connect, every restored connection) until :meth:`Watchdog.end_startup` (Home Assistant reports
   that it is running) or the time limit, every scope is paused with ``safety.ha_starting`` and
   ``unavailable`` faults of the site and of devices are not counted: Home Assistant restores its
   entities as ``unavailable`` until their integration has loaded. Other fault kinds trip as
-  before. When the start-up ends, a cool-down that is running restarts, so control resumes
-  ``safe_state_cooldown_s`` after Home Assistant is up.
+  before. When the start-up ends, a cool-down that is running restarts and a scope whose
+  ``unavailable`` fault was waived enters one, so control resumes ``safe_state_cooldown_s``
+  after Home Assistant is up. A scope that was ``NORMAL`` with all inputs present throughout
+  (SunCore restarted beside a running Home Assistant) is not delayed.
 
 The cool-down that follows a connection loss alone reports ``safety.reconnect_cooldown``; it is
 not a plausibility trip.
@@ -137,12 +142,15 @@ class _Scope:
     """What a paused device shows during the cool-down (set when the faults clear)."""
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(slots=True)
 class _Grace:
     """A running device grace: since when, and the first entity (or the device id) bridged."""
 
     since: datetime
     subject: str
+    ok_since: datetime | None = None
+    """Since when the input is back without a gap (``None`` = it is missing right now). The
+    grace ends, and a later dropout gets a new clock, only after ``device_grace_s`` of that."""
 
 
 class Watchdog:
@@ -161,6 +169,8 @@ class Watchdog:
         """Device scope -> its running grace period (only while the scope is ``NORMAL``)."""
         self._startup_until: datetime | None = None
         """End of the start-up grace; ``None`` = none is running."""
+        self._waived: set[str] = set()
+        """Scopes for which the running start-up grace has waived an ``unavailable`` fault."""
 
     # --- configuration --------------------------------------------------------
 
@@ -191,6 +201,7 @@ class Watchdog:
     def connection_lost(self, now: datetime) -> None:
         self._connected = False
         self._startup_until = None  # a new start-up grace begins with the next connect
+        self._waived.clear()
         self._update(
             SITE_SCOPE,
             (Fault(FaultKind.CONNECTION_LOST, SITE_SCOPE, REASON_CONNECTION_LOST),),
@@ -212,21 +223,30 @@ class Watchdog:
         """Start the start-up grace (a connect); ``startup_grace_s == 0`` starts none."""
         grace = self._settings.startup_grace_s
         self._startup_until = now + timedelta(seconds=grace) if grace > 0 else None
+        self._waived.clear()
 
     def end_startup(self, now: datetime) -> None:
         """Home Assistant reports that it is running: the strict checks apply from now on.
 
-        A cool-down that is running restarts here, so a fault that was only waived because of
-        the start-up has ``safe_state_cooldown_s`` of plausible data behind it before control
-        resumes (no cool-down completes while the start-up runs, ``_cooldown_over``). A scope
-        that is ``NORMAL`` (the first connect) stays so.
+        Every scope the start-up touched has ``safe_state_cooldown_s`` of plausible data behind
+        it before control resumes: a cool-down that is running restarts here (none completes
+        while the start-up runs, ``_cooldown_over``), and a ``NORMAL`` scope for which an
+        ``unavailable`` fault was waived enters one (the first connect: its inputs were missing
+        a moment ago). A cool-down never moves backwards: ``now`` may be the time limit, noticed
+        late. A ``NORMAL`` scope without a waived fault stays ``NORMAL``.
         """
         if self._startup_until is None:
             return
         self._startup_until = None
-        for entry in self._scopes.values():
+        waived, self._waived = self._waived, set()
+        for scope, entry in self._scopes.items():
             if entry.state is ScopeState.COOLDOWN:
+                if entry.cleared_at is None or entry.cleared_at < now:
+                    entry.cleared_at = now
+            elif entry.state is ScopeState.NORMAL and scope in waived:
+                entry.state = ScopeState.COOLDOWN
                 entry.cleared_at = now
+                entry.cooldown_reason = REASON_RECONNECT_COOLDOWN
 
     def startup_active(self, now: datetime) -> bool:
         """Whether the start-up grace is running; ends it when its time limit has passed."""
@@ -276,7 +296,7 @@ class Watchdog:
                 )
             )
         if self.startup_active(now):
-            faults = [f for f in faults if f.kind is not FaultKind.UNAVAILABLE]
+            faults = self._waive(SITE_SCOPE, faults)
         if not faults and site.house is not None:
             balance = self._check_balance(site, samples)
             if balance is not None:
@@ -313,7 +333,7 @@ class Watchdog:
             )
         if self.startup_active(now):
             # Not counted and not timed: the device grace starts when the start-up is over.
-            faults = [f for f in faults if f.kind is not FaultKind.UNAVAILABLE]
+            faults = self._waive(device_id, faults)
             self._grace.pop(device_id, None)
         elif self._bridged(now, device_id, faults):
             return ()
@@ -321,27 +341,49 @@ class Watchdog:
         self._update(device_id, result, now)
         return result
 
+    def _waive(self, scope: str, faults: list[Fault]) -> list[Fault]:
+        """The start-up grace: drop the ``unavailable`` faults and remember that ``scope`` had
+        some (:meth:`end_startup` gives it a cool-down)."""
+        kept = [f for f in faults if f.kind is not FaultKind.UNAVAILABLE]
+        if len(kept) != len(faults):
+            self._waived.add(scope)
+        return kept
+
     def _bridged(self, now: datetime, device_id: str, faults: list[Fault]) -> bool:
         """Whether the device grace covers ``faults`` (and keep its clock).
 
-        Only for a scope that is ``NORMAL`` and only when every fault is ``unavailable``; the
-        clock starts with the first such check and is dropped by any check without faults.
+        Only for a scope that is ``NORMAL`` and only when every fault is ``unavailable``. The
+        clock starts with the first such check and keeps running while the input comes and
+        goes: the grace ends when the input has been back for ``device_grace_s`` without a gap,
+        so a flapping input trips ``device_grace_s`` after its first dropout instead of getting
+        a new grace period each time (control-safety review of PR 8-A, F2). Until then the
+        device counts as bridged (:meth:`grace_reason`): no load increase.
         """
-        soft = bool(faults) and all(f.kind is FaultKind.UNAVAILABLE for f in faults)
-        if not soft or self.state(device_id, now) is not ScopeState.NORMAL:
+        limit = self._settings.device_grace_s
+        grace = self._grace.get(device_id)
+        if not faults:
+            if grace is not None:
+                if grace.ok_since is None:
+                    grace.ok_since = now
+                if (now - grace.ok_since).total_seconds() >= limit:
+                    self._grace.pop(device_id, None)
+            return False
+        soft = all(f.kind is FaultKind.UNAVAILABLE for f in faults)
+        if not soft or limit <= 0 or self.state(device_id, now) is not ScopeState.NORMAL:
             self._grace.pop(device_id, None)
             return False
-        grace = self._grace.get(device_id)
         if grace is None:
             grace = _Grace(now, faults[0].entity_id or device_id)
             self._grace[device_id] = grace
-        if (now - grace.since).total_seconds() < self._settings.device_grace_s:
+        grace.ok_since = None
+        if (now - grace.since).total_seconds() < limit:
             return True
         self._grace.pop(device_id, None)
         return False
 
     def grace_reason(self, device_id: str) -> Reason | None:
-        """Why load increases of ``device_id`` are refused right now (device grace), else
+        """Why load increases of ``device_id`` are refused right now (device grace: an input is
+        missing, or was a moment ago and has not been back for ``device_grace_s`` yet), else
         ``None``. Reflects the latest :meth:`check_device`."""
         grace = self._grace.get(device_id)
         return None if grace is None else sensor_grace_reason(grace.subject)
@@ -396,8 +438,10 @@ class Watchdog:
     def pause_reason(self, device_id: str, now: datetime) -> Reason | None:
         """The first reason a device is paused, ``None`` if it is not.
 
-        Site before device, as before Phase 8. During the start-up grace a scope in ``SAFE``
-        still names its fault (a real one: ``unavailable`` is waived then); a cool-down and a
+        Site before device, as before Phase 8: a site cool-down (or, during the start-up
+        grace, ``safety.ha_starting`` for a site that is not ``SAFE``) is shown before a
+        device's own fault. During the start-up grace a scope in ``SAFE`` names its fault once
+        its turn comes (a real one: ``unavailable`` is waived then); a cool-down and a
         ``NORMAL`` scope show ``safety.ha_starting``.
         """
         if not self._connected:

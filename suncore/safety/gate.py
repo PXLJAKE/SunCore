@@ -154,6 +154,7 @@ from suncore.safety.invariants import (
     InvariantContext,
     action_matches,
     action_turns_on,
+    check_sensor_grace,
     evaluate,
     expected_power_w,
     is_switch_transition,
@@ -2177,7 +2178,9 @@ class SafetyGate:
         context_id: str | None = None
         async with self._lock(device_id):
             runtime = self._runtimes.get(device_id, runtime)
-            blocked = self._blocked(intent, runtime, now)
+            blocked = self._blocked(intent, runtime, now) or self._grace_blocked(
+                intent, device, runtime, now
+            )
             if blocked is not None:
                 return await self._decide(intent, DecisionKind.REJECTED, now, (blocked,), mode)
             previous_slot = self._limiter.last_write(device_id)
@@ -2193,7 +2196,10 @@ class SafetyGate:
                         intent, DecisionKind.REJECTED, now, (REASON_STATE_UNKNOWN,), mode
                     )
                 # The read-back awaited: anything may have changed in between.
-                blocked = self._blocked(intent, self._runtimes.get(device_id, runtime), now)
+                current = self._runtimes.get(device_id, runtime)
+                blocked = self._blocked(intent, current, now) or self._grace_blocked(
+                    intent, device, current, now
+                )
                 if blocked is not None:
                     self._limiter.release_slot(device_id, previous_slot)
                     return await self._decide(intent, DecisionKind.REJECTED, now, (blocked,), mode)
@@ -2331,6 +2337,16 @@ class SafetyGate:
         if runtime.is_held(now) and intent.origin is not Origin.USER:
             return REASON_OVERRIDE_HELD
         return None
+
+    def _grace_blocked(
+        self, intent: Intent, device: DeviceConfig, runtime: DeviceRuntime, now: datetime
+    ) -> Reason | None:
+        """W1 again, right before ``apply()``: an input of the device may have dropped out
+        since the invariants ran (a check of another task while this one waited for the lock
+        or for the read-back). Without a running grace nothing is judged twice."""
+        if self._watchdog.grace_reason(device.id) is None:
+            return None
+        return check_sensor_grace(self._context(intent, device, runtime, now))
 
     # --- release -------------------------------------------------------------------------
 

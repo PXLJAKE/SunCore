@@ -781,7 +781,7 @@
   "safety.release_timeout": "Returning the device to its previous state did not finish in time.",
   "safety.released": "The device was returned to its previous state.",
   "safety.repeated_failures": "Several writes failed in a row: the device is paused.",
-  "safety.sensor_grace": "Not raised: {entity_id} is not reporting right now. SunCore keeps the current level and waits.",
+  "safety.sensor_grace": "Not raised: {entity_id} is not reporting or has only just come back. SunCore keeps the current level until the value is stable.",
   "safety.shutdown": "SunCore is stopping: the device was returned to its previous state.",
   "safety.state_unknown": "Not written: the device state is unknown, so no baseline could be recorded.",
   "safety.surplus_unknown": "Not switched on: the surplus is unknown or its inputs are not reliable.",

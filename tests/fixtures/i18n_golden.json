@@ -8601,7 +8601,7 @@
   "args": {
    "entity_id": "abc"
   },
-  "expected": "Not raised: abc is not reporting right now. SunCore keeps the current level and waits."
+  "expected": "Not raised: abc is not reporting or has only just come back. SunCore keeps the current level until the value is stable."
  },
  {
   "lang": "en",
@@ -8609,7 +8609,7 @@
   "args": {
    "entity_id": 42
   },
-  "expected": "Not raised: 42 is not reporting right now. SunCore keeps the current level and waits."
+  "expected": "Not raised: 42 is not reporting or has only just come back. SunCore keeps the current level until the value is stable."
  },
  {
   "lang": "en",
@@ -17439,7 +17439,7 @@
   "args": {
    "entity_id": "abc"
   },
-  "expected": "Nicht erhöht: abc liefert gerade keinen Wert. SunCore hält den aktuellen Stand und wartet."
+  "expected": "Nicht erhöht: abc liefert gerade keinen Wert oder ist eben erst zurück. SunCore hält den aktuellen Stand, bis der Wert stabil ist."
  },
  {
   "lang": "de",
@@ -17447,7 +17447,7 @@
   "args": {
    "entity_id": 42
   },
-  "expected": "Nicht erhöht: 42 liefert gerade keinen Wert. SunCore hält den aktuellen Stand und wartet."
+  "expected": "Nicht erhöht: 42 liefert gerade keinen Wert oder ist eben erst zurück. SunCore hält den aktuellen Stand, bis der Wert stabil ist."
  },
  {
   "lang": "de",

@@ -781,7 +781,7 @@
   "safety.release_timeout": "Das Zurücksetzen des Geräts in den vorherigen Zustand wurde nicht rechtzeitig fertig.",
   "safety.released": "Das Gerät wurde in den vorherigen Zustand zurückgesetzt.",
   "safety.repeated_failures": "Mehrere Schreibvorgänge nacheinander fehlgeschlagen: Das Gerät pausiert.",
-  "safety.sensor_grace": "Nicht erhöht: {entity_id} liefert gerade keinen Wert. SunCore hält den aktuellen Stand und wartet.",
+  "safety.sensor_grace": "Nicht erhöht: {entity_id} liefert gerade keinen Wert oder ist eben erst zurück. SunCore hält den aktuellen Stand, bis der Wert stabil ist.",
   "safety.shutdown": "SunCore wird beendet: Das Gerät wurde in den vorherigen Zustand zurückgesetzt.",
   "safety.state_unknown": "Nicht geschrieben: Der Gerätezustand ist unbekannt, es konnte kein Ausgangszustand gemerkt werden.",
   "safety.surplus_unknown": "Nicht eingeschaltet: Der Überschuss ist unbekannt oder seine Eingänge sind nicht verlässlich.",

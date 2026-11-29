@@ -437,6 +437,13 @@ Neither lets a load rise on missing data.
   power model bridges with its last good value and a growing uncertainty. A fault that outlasts
   the grace period trips the device as before. `invalid` and `stale` inputs, and any fault during
   a safe state or cool-down, trip at once. Site signals have no grace period.
+  The period is per episode: the clock is dropped only when the input has been back for
+  `device_grace_s` without a gap. Until then the device still counts as bridged (W1 applies) and
+  a new dropout runs on the same clock, so a flapping input trips `device_grace_s` after its
+  first dropout. Without a usable power estimate, `power_delta_w` judges a change against the
+  level the device is observed at (`observed_level_w`: step, value, mode, charging current),
+  so a step up or a higher value is an increase for W1 and for the surplus and grid rules. The
+  gate judges W1 again right before `apply()`.
 - *Start-up grace* (`startup_grace_s`, at most 180 s): from the first connect and from every
   restored connection until Home Assistant reports `state: RUNNING` in `get_config` (polled by
   `ControlStack._poll_startup` at the connect and before every tick), every scope is paused with
@@ -444,8 +451,11 @@ Neither lets a load rise on missing data.
   Home Assistant restores entities as `unavailable` until their integration has loaded
   (research/ha-websocket-api.md). Other fault kinds trip as before. No cool-down completes while
   it runs, and a running cool-down restarts when it ends, so control resumes
-  `safe_state_cooldown_s` after Home Assistant is up. A reply without `state` ends the grace at
-  once (strict checks, the behaviour before Phase 8).
+  `safe_state_cooldown_s` after Home Assistant is up. A scope for which an `unavailable` fault
+  was waived enters the cool-down at that moment too (also on the first connect); a scope whose
+  inputs were present throughout is not delayed. A reply without `state` ends the grace at
+  once (strict checks, the behaviour before Phase 8). The poll has its own short timeout
+  (`STARTUP_POLL_TIMEOUT_S`, 2 s): a slow answer leaves the grace running and the tick goes on.
 
 The cool-down that follows a connection loss alone shows `safety.reconnect_cooldown`, not
 `safety.watchdog_cooldown`: it is not a plausibility trip, and the notification rules, which

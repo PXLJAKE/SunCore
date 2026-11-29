@@ -2,9 +2,11 @@
 """Closed loop for the grace periods of Phase 8 (plan package 1, PR 8-A).
 
 ``device_dropout``: a 10 s dropout of a controlled unit is bridged, a 120 s dropout trips it
-after the grace period. ``ha_restart``: a Home Assistant restart whose entities come back 40 s
-after the connection causes no watchdog trip and no notification. Each scenario is also played
-with the grace periods switched off, to show that it bites without them.
+after the grace period. ``device_flapping``: an input that comes and goes every few seconds
+gets one grace period, not one per dropout. ``ha_restart``: a Home Assistant restart whose
+entities come back 40 s after the connection causes no watchdog trip and no notification. Each
+scenario is also played with the grace periods switched off, to show that it bites without
+them.
 """
 
 from __future__ import annotations
@@ -159,7 +161,9 @@ def test_a_ten_second_dropout_is_bridged() -> None:
     window = p.bridged["ac"][start // TICK : end // TICK + 1]
     assert any(window)
     assert p.writes("ac", start, end + TICK) == []
-    assert not any(p.bridged["ac"][(end + 2 * TICK) // TICK : LONG[0] // TICK])
+    # no raise until the value has been back for a full grace period, then it is over
+    assert all(p.bridged["ac"][(end + TICK) // TICK : int(end + GRACE - TICK) // TICK])
+    assert not any(p.bridged["ac"][int(end + GRACE + 2 * TICK) // TICK : LONG[0] // TICK])
     # the unit keeps the level SunCore had set, and control simply goes on afterwards
     assert setpoint(p, end + 2 * TICK) == setpoint(p, start - TICK)
     assert setpoint(p, end + 60) != 24.0
@@ -208,12 +212,56 @@ def test_the_other_device_is_never_affected() -> None:
 
 def test_no_load_is_raised_while_any_input_is_bridged() -> None:
     """W1 in the closed loop: no accepted write of a bridged unit that is not a release."""
-    for name in ("device_dropout", "ha_restart"):
+    for name in ("device_dropout", "device_flapping", "ha_restart"):
         p = play(name)
         for device_id, flags in p.bridged.items():
             for i, flag in enumerate(flags):
                 if flag:
                     assert p.writes(device_id, i * TICK, (i + 1) * TICK) == []
+
+
+# --- flapping input: gone for 5 s every 20 s, for three minutes -----------------------------
+
+FLAPPING = (1800, 1965)
+"""First dropout and the end of the last one."""
+
+
+def test_a_flapping_input_is_bridged_once_and_then_trips() -> None:
+    """Review of PR 8-A, F2. Counted on what was written, not on the watchdog's own flags."""
+    p = play("device_flapping")
+    start, end = FLAPPING
+    assert setpoint(p, start - TICK) != 24.0  # under control when it begins
+    # one grace period from the first dropout: no pause and no release during it ...
+    assert p.pause_keys("ac", start, start + GRACE - TICK) == [None]
+    assert p.releases("ac", start, start + GRACE - TICK) == []
+    # ... and no write at all from the first dropout until control resumes: the unit is never
+    # raised between two dropouts
+    resume = end + COOLDOWN
+    assert p.writes("ac", start, resume - TICK) == []
+    # the trip comes one grace period after the first dropout, not after the last
+    tripped = p.pauses["ac"].index("safety.watchdog_unavailable", start // TICK) * TICK
+    assert start + GRACE - TICK <= tripped <= start + GRACE + 2 * TICK
+    # from then on the unit is paused without a gap until the dropouts are over and cooled down
+    paused = p.pauses["ac"][tripped // TICK : int(resume - 2 * TICK) // TICK]
+    assert set(paused) == {"safety.watchdog_unavailable", "safety.watchdog_cooldown"}
+    # it was handed back exactly once (the first attempt may fail while it is unreachable)
+    released = [d for d in p.releases("ac", start, resume) if d.kind is DecisionKind.ACCEPTED]
+    assert len(released) == 1
+    assert setpoint(p, p.seconds(released[0]) + 2 * TICK) == 24.0
+    assert setpoint(p, resume - 2 * TICK) == 24.0
+    # control resumes after the cool-down
+    again = [p.seconds(d) for d in p.writes("ac", end)]
+    assert again
+    assert min(again) >= resume - TICK
+    # the other device never notices
+    assert p.pause_keys("pool", 0, 5400) == [None]
+    assert not any(p.bridged["pool"])
+
+
+def test_without_the_grace_period_the_flapping_input_trips_at_once() -> None:
+    p = play("device_flapping", grace=False)
+    start, _ = FLAPPING
+    assert p.pause_keys("ac", start, start + TICK + 1)[-1] == "safety.watchdog_unavailable"
 
 
 # --- Home Assistant restart: entities 40 s late ----------------------------------------------

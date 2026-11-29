@@ -65,6 +65,17 @@ notification. Everything here touches `safety/` and needs the `control-safety` r
   (release, cool-down). `invalid` and `stale` faults trip at once, and so does any fault while the
   scope is in its safe state or cool-down (a flapping sensor cannot shorten the cool-down). A
   per-device override is deferred to the device PR (8-G), which touches the device form anyway.
+  - *One period per episode* (safety review F2): the clock is dropped only when the input has
+    been back for `device_grace_s` without a gap. Until then the device still counts as bridged
+    (no increase) and a new dropout runs on the same clock, so an input that comes and goes
+    trips `device_grace_s` after its first dropout instead of being bridged for ever.
+  - *What an increase is, without a measurement* (safety review F1): while the power sensor is
+    bridged there is no usable estimate, and the size of a change is judged against the level
+    the device is observed at (step, value, mode, charging current, SG-ready state), not against
+    its nominal power. A step up, a higher value or a higher current is an increase and is
+    refused by W1 and by the surplus and grid rules.
+  - W1 is judged again right before the write (safety review F4): a dropout that begins while a
+    submission waits for the device lock or the baseline read-back still blocks the increase.
 - **Start-up grace.** `ControlSettings.startup_grace_s` (default 180, hard range 0 to 300). It
   begins at the first connect and at every restored connection. While it runs every scope is
   paused with `safety.ha_starting` and `unavailable` faults of the site *and* the devices are not
@@ -73,6 +84,14 @@ notification. Everything here touches `safety/` and needs the `control-safety` r
   information, the strict checks apply as before this change), or after the time limit. A
   cool-down that was running (the one after a connection loss) restarts at that moment, so
   control resumes `safe_state_cooldown_s` after Home Assistant is up, never earlier than before.
+  - A scope for which an `unavailable` fault was waived enters the cool-down when the start-up
+    ends, also on the first connect (safety review F3): its inputs were missing a moment ago.
+    A scope whose inputs were present throughout (SunCore restarted beside a running Home
+    Assistant) is not delayed. A device whose input is still missing when the start-up ends
+    therefore trips at once; it gets no device grace on top.
+  - A cool-down is never moved backwards when the time limit is noticed late (F5), and the
+    poll gives up after 2 s (`STARTUP_POLL_TIMEOUT_S`, never longer than a tick) instead of the
+    30 s command timeout, because it runs ahead of the plausibility checks (F6).
 - **Honest reasons.** The cool-down after a connection loss shows `safety.reconnect_cooldown`
   instead of `safety.watchdog_cooldown`; it is not a watchdog trip and the notification rules no
   longer treat it as one.
@@ -194,8 +213,12 @@ goals page, 8-H/8-I and 8-K to 8-M swap places.
 - A grace period hides a real outage for up to its length. Bounded: no increase during it,
   decreases stay allowed, the hard maximum is 300 s, and grid, PV and battery sensors are not
   covered.
-- Home Assistant may report `RUNNING` while a cloud integration still retries its set-up. Then
-  the device grace applies, and after it the device trips as before.
+- Home Assistant may report `RUNNING` while a cloud integration still retries its set-up. A
+  device whose entities were `unavailable` during the start-up is in its cool-down then and
+  trips at once (paused with the entity named; PR 8-B announces it only after 5 minutes).
+- A sensor that drops out again and again (more often than once per `device_grace_s`) pauses its
+  device after the first grace period and keeps it paused while that goes on. Intended: such an
+  input is not a basis for raising a load. The pause names the entity.
 - The start-up grace pauses control for up to 180 s when Home Assistant hangs in `STARTING`.
   Accepted: nothing would be controllable in that state anyway.
 
@@ -226,3 +249,10 @@ The German originals are in the Claude Doc and in the PR descriptions.
 - New in 8-A although the plan listed it under 1.3: the cool-down after a connection loss has its
   own reason (`safety.reconnect_cooldown`). Without it every reconnect still announced every
   device, which made the "no notification" criterion of 1.2 unreachable.
+- From the `control-safety` review (two rounds, findings F1 to F7), beyond the plan text: the
+  grace period is per episode, not per dropout (F2); a scope with a waived fault cools down
+  after the start-up, also on the first connect (F3); the size of a change without a measurement
+  is judged against the observed level for every control kind (F1), which also tightens the
+  surplus and grid rules outside a grace period whenever a device has no usable estimate.
+- Third simulator scenario `device_flapping` (gone for 5 s every 20 s): one grace period, then
+  the trip; nothing is written in between.

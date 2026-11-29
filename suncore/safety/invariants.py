@@ -43,7 +43,9 @@ from suncore.core.devices import (
     DeviceKind,
     LoadpointControl,
     ModeControl,
+    RelaysControl,
     SgReadyControl,
+    StepsControl,
     program_peak_w,
     step_power_w,
 )
@@ -292,12 +294,52 @@ def power_delta_w(ctx: InvariantContext) -> float | None:
     if has_estimate and ctx.estimate is not None:
         current = ctx.estimate.lower_w
     else:
-        on = device_is_on(ctx.state)
-        if on is True and ctx.device.power_model.nominal_w is not None:
-            current = ctx.device.power_model.nominal_w
+        level = observed_level_w(ctx)
+        if level is not None:
+            current = level
         else:
-            current = 0.0  # off or unknown: assume nothing is running (conservative)
+            on = device_is_on(ctx.state)
+            if on is True and ctx.device.power_model.nominal_w is not None:
+                current = ctx.device.power_model.nominal_w
+            else:
+                current = 0.0  # off or unknown: assume nothing is running (conservative)
     return expected - current
+
+
+def observed_level_w(ctx: InvariantContext) -> float | None:  # noqa: PLR0911 - one per control
+    """Power of the level the device is observed at, read from its control; ``None`` for a
+    control without levels (on/off, set-point, loadpoint) or an unknown state.
+
+    The stand-in for the current power when there is no usable estimate. A stepped, continuous
+    or mode-controlled load, an SG-ready heat pump and a charger say what they are set to;
+    taking the nominal power for a running one would call every step up "no increase"
+    (control-safety review of PR 8-A, F1: reachable while the power sensor is bridged). An
+    unreadable level counts as 0 W, the conservative direction for an increase.
+    """
+    control = ctx.device.control
+    nominal = ctx.device.power_model.nominal_w
+    if isinstance(control, ChargerControl):
+        observed = ctx.ev.observed
+        if observed is None:
+            return 0.0
+        phases = active_phases(control, None, observed)
+        return charge_power_w(observed.effective_current_a, phases, control.voltage_v)
+    state = ctx.state
+    if state is None or not state.known:
+        return None
+    if isinstance(control, SgReadyControl):
+        raised = state.step is not None and state.step > SG_NORMAL
+        return nominal if raised and nominal is not None else 0.0
+    if isinstance(control, StepsControl | RelaysControl):
+        stepped = None if state.step is None else step_power_w(control, state.step)
+        return 0.0 if stepped is None else stepped
+    if isinstance(control, ContinuousControl):
+        return 0.0 if state.value is None else value_to_power_w(state.value, control, nominal)
+    if isinstance(control, ModeControl):
+        if state.mode is None or state.mode == HVAC_OFF:
+            return 0.0
+        return next((e.power_w for e in control.modes if e.value == state.mode), 0.0)
+    return None
 
 
 def _toward_base(action: SetpointAction, runtime: DeviceRuntime, state: DeviceState | None) -> bool:

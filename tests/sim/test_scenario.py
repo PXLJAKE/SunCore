@@ -15,6 +15,7 @@ BUNDLED = [
     "climate_min_run",
     "cloud_flicker",
     "device_dropout",
+    "device_flapping",
     "ev_arrives_late",
     "ev_min_pv",
     "ev_para14a",

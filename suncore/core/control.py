@@ -203,7 +203,8 @@ jitter of the 60 s resync (release/resume churn); above 3 a 300 s counter may be
 The balance tolerances above 1000 W / 30 % stop catching a battery sign error of ~1.5 kW.
 ``device_grace_s`` and ``startup_grace_s`` (Phase 8) only delay a *release*: while a grace period
 runs no load is raised, so 0 (the behaviour before Phase 8) is allowed and 300 s is the longest a
-device may keep its level on a missing sensor or SunCore may wait for a starting Home Assistant."""
+device may keep its level after an input first went missing (an input that comes and goes does
+not get a new period each time) or SunCore may wait for a starting Home Assistant."""
 
 INPUTS_MAX_AGE_LIMIT_S: Final = 180.0
 """Hard bound of ``inputs_max_age_ticks * tick_s``: the age at which the gate's flows and

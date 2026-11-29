@@ -23,15 +23,25 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
   integration has loaded.
   - `ControlSettings.device_grace_s` (60 s, 0 to 300) and `startup_grace_s` (180 s, 0 to 300),
     both expert parameters with hard limits; 0 is the behaviour before Phase 8.
-  - Watchdog: device grace (only `unavailable`, only from `normal`, no grace in a cool-down),
-    start-up grace (pause with `safety.ha_starting`, `unavailable` waived for site and devices,
-    ends on `get_config` `state == RUNNING` or the time limit, a running cool-down restarts),
-    and `safety.reconnect_cooldown` for the cool-down after a connection loss alone.
+  - Watchdog: device grace (only `unavailable`, only from `normal`, no grace in a cool-down;
+    one period per episode: the clock is dropped only after the input has been back for
+    `device_grace_s`, so a flapping input trips 60 s after its first dropout), start-up grace
+    (pause with `safety.ha_starting`, `unavailable` waived for site and devices, ends on
+    `get_config` `state == RUNNING` or the time limit; a running cool-down restarts and a scope
+    with a waived fault enters one, also on the first connect), and
+    `safety.reconnect_cooldown` for the cool-down after a connection loss alone.
   - New invariant **W1** (`check_sensor_grace`): no load increase while an input of the device
-    is bridged; lowering, switching off and releasing stay possible.
+    is bridged; lowering, switching off and releasing stay possible. Judged again right before
+    the write. Without a usable estimate `power_delta_w` now compares against the observed
+    level (`observed_level_w`), for every control kind and also outside a grace period.
   - Simulator: fault kind `starting`, scenarios `device_dropout` (10 s bridged, 120 s trips
-    after 60 s) and `ha_restart` (entities 40 s late: no trip, no notification); each is also
-    played without grace periods to show that it bites.
+    after 60 s), `device_flapping` (5 s gone every 20 s: one grace period, then the trip) and
+    `ha_restart` (entities 40 s late: no trip, no notification); each is also played without
+    grace periods to show that it bites.
+  - `control-safety` review: round 1 rejected the first version (F1 blocking: a step up or a
+    higher value passed W1 and the grid rule while the power sensor was bridged; F2 flapping
+    reset the clock; F3 no cool-down after waived faults on the first connect; F4 to F6 low).
+    All fixed with tests; the second round is recorded in the PR.
   - Not in 8-A: the per-device grace override (moves to 8-G with the device form); the
     notification rules themselves (8-B: nothing under 5 minutes, one message per cause).
   - `UNVERIFIED`: the behaviour on a real restart of the maintainer's Home Assistant (how early
@@ -41,6 +51,12 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
   - Observation, not changed: a watched power sensor that is *absent* from Home Assistant (not
     `unavailable`) is not judged by the device check (`ControlStack.tick` passes only existing
     samples); the power model then falls back to the nominal power.
+  - Observation, not changed (review F7): the scope names `site`, `battery` and `inverter` are
+    not reserved as device ids; a device with such an id would share that scope's watchdog
+    state. To be closed with the device form (8-G).
+  - Observation, not changed: a release that fails because the unit is unreachable is retried
+    with a growing delay (30 s, 60 s, 120 s); with a flapping entity a retry can meet the next
+    dropout, so the hand-back may come minutes after the trip.
 
 ## 1.0 candidate (7-P, branch `phase-7/p-release`)
 

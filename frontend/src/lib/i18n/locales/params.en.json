@@ -30,7 +30,7 @@
   "param.controller.safe_state_cooldown_s.name": "Safe-state cooldown",
   "param.controller.safe_state_cooldown_s.help": "After a fault has cleared, control only resumes once the fault has stayed away for this long. A shorter time resumes control sooner, so it cannot go below the hard limit.",
   "param.controller.device_grace_s.name": "Grace period for device sensors",
-  "param.controller.device_grace_s.help": "If a device's sensor or control entity is missing or unavailable, SunCore keeps the device at its current level for this long before it pauses the device and hands it back. No load is raised during that time; lowering and switching off stay possible. 0 pauses at once. Grid, PV and battery sensors have no grace period.",
+  "param.controller.device_grace_s.help": "If a device's sensor or control entity is missing or unavailable, SunCore keeps the device at its current level for this long before it pauses the device and hands it back. No load is raised during that time, nor until the value has been back for as long; lowering and switching off stay possible. A value that keeps dropping out does not get a new period each time. 0 pauses at once. Grid, PV and battery sensors have no grace period.",
   "param.controller.startup_grace_s.name": "Start-up grace after connecting",
   "param.controller.startup_grace_s.help": "After connecting, SunCore waits at most this long for Home Assistant to finish starting before missing entities count as a fault. Nothing is switched during that time. 0 does not wait.",
   "param.controller.stale_cadence_factor.name": "Staleness factor",

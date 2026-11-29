@@ -687,7 +687,7 @@
   "safety.release_timeout": "Das Zurücksetzen des Geräts in den vorherigen Zustand wurde nicht rechtzeitig fertig.",
   "safety.released": "Das Gerät wurde in den vorherigen Zustand zurückgesetzt.",
   "safety.repeated_failures": "Mehrere Schreibvorgänge nacheinander fehlgeschlagen: Das Gerät pausiert.",
-  "safety.sensor_grace": "Nicht erhöht: {entity_id} liefert gerade keinen Wert. SunCore hält den aktuellen Stand und wartet.",
+  "safety.sensor_grace": "Nicht erhöht: {entity_id} liefert gerade keinen Wert oder ist eben erst zurück. SunCore hält den aktuellen Stand, bis der Wert stabil ist.",
   "safety.sg_action_invalid": "Nicht geschrieben: Eine SG-Ready-Wärmepumpe wird nur zwischen ihren SG-Zuständen umgeschaltet.",
   "safety.sg_dwell": "Nicht geschrieben: SG-Ready-Zustand {state} wartet auf die Mindestverweildauer, noch {remaining_s} s.",
   "safety.sg_forced_not_allowed": "Nicht geschrieben: SG-Ready-Zustand 4 (Zwangsein) ist für diese Wärmepumpe nicht freigegeben.",

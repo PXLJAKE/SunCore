@@ -480,6 +480,33 @@ async def test_emergency_stop_restores_the_baseline_and_blocks() -> None:
     assert keys(await r.submit(BatteryAction(max_discharge_w=0))) == ["safety.emergency_stop"]
 
 
+async def test_a_restart_of_home_assistant_ends_the_lease_until_it_is_up_again() -> None:
+    """Phase 8: the battery scope has no grace period. The lease ends with the connection, the
+    baseline is restored at the reconnect, and neither a heartbeat nor a new lease is written
+    while Home Assistant starts or during the cool-down after it."""
+    battery = FakeBattery(caps=ALL | {BatteryCapability.HARDWARE_FALLBACK}, beat=20)
+    r = rig(battery, fallback_verified=True)
+    assert (await r.submit(BatteryAction(max_discharge_w=0))).kind is DecisionKind.ACCEPTED
+    await r.gate.connection_lost()
+    r.clock.advance(60)
+    await r.gate.connection_restored()
+    assert battery.released == [BASE]
+    assert r.gate.startup_active()
+    beats, applied = battery.beats, len(battery.applied)
+    for _ in range(8):  # 40 s of start-up
+        await r.tick(5)
+    assert keys(await r.submit(BatteryAction(max_discharge_w=0))) == ["safety.ha_starting"]
+    r.gate.ha_running()
+    assert keys(await r.submit(BatteryAction(max_discharge_w=0))) == ["safety.reconnect_cooldown"]
+    cooldown = int(r.gate.settings.safe_state_cooldown_s)
+    for _ in range(cooldown // 5 - 1):
+        await r.tick(5)
+    assert (battery.beats, len(battery.applied)) == (beats, applied)
+    await r.tick(5)
+    r.plans["now"] = plan(now=r.clock.now, grid_charge_max_w=3000, discharge_lock=True)
+    assert (await r.submit(BatteryAction(max_discharge_w=0))).kind is DecisionKind.ACCEPTED
+
+
 async def test_mode_to_shadow_releases() -> None:
     r = rig()
     await r.submit(BatteryAction(max_discharge_w=0))

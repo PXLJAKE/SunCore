@@ -4,9 +4,12 @@
 Both only delay a trip. What these tests pin down:
 
 * the device grace bridges ``unavailable`` and nothing else, only from ``NORMAL``, never longer
-  than ``device_grace_s``, and reports itself so the gate can refuse load increases;
+  than ``device_grace_s`` after the first dropout (an input that comes and goes gets no new
+  period until it has been back for ``device_grace_s``), and reports itself so the gate can
+  refuse load increases;
 * the start-up grace pauses everything, waives ``unavailable`` for the site and the devices,
-  ends on "running" or its time limit, and restarts a running cool-down when it ends;
+  ends on "running" or its time limit, and when it ends restarts a running cool-down and starts
+  one for every scope it waived a fault for;
 * the cool-down after a connection loss alone is not reported as a watchdog trip.
 """
 
@@ -75,10 +78,16 @@ def test_a_short_dropout_is_bridged_and_reported() -> None:
         assert wd.pause_reason("ac", at(seconds)) is None
         assert wd.grace_reason("ac") == sensor_grace_reason(POWER)
         assert wd.grace_since("ac") == at(5)
-    assert check(wd, 62) == []  # the value is back: the clock is dropped
+    # The value is back, but not for long enough yet: still bridged, no increase (W1).
+    for seconds in (62, 90, 121):
+        assert check(wd, seconds) == []
+        assert wd.state("ac", at(seconds)) is ScopeState.NORMAL
+        assert wd.grace_reason("ac") == sensor_grace_reason(POWER)
+        assert wd.grace_since("ac") == at(5)
+    assert check(wd, 62 + GRACE) == []  # back for 60 s without a gap: the clock is dropped
     assert wd.grace_reason("ac") is None
     assert wd.grace_since("ac") is None
-    assert wd.state("ac", at(62)) is ScopeState.NORMAL
+    assert wd.state("ac", at(62 + GRACE)) is ScopeState.NORMAL
 
 
 def test_a_dropout_that_outlasts_the_grace_period_trips() -> None:
@@ -99,14 +108,51 @@ def test_a_dropout_that_outlasts_the_grace_period_trips() -> None:
     assert wd.state("ac", at(70 + COOLDOWN)) is ScopeState.NORMAL
 
 
-def test_every_new_dropout_gets_the_full_grace_period() -> None:
+def test_a_new_dropout_before_the_input_was_stable_runs_on_the_same_clock() -> None:
+    """Review of PR 8-A, F2: a short return of the value does not buy a new grace period."""
     wd = Watchdog(SETTINGS)
     assert check(wd, 0, ok=False) == []
     assert check(wd, 50, ok=False) == []
     assert check(wd, 55) == []
-    assert check(wd, 60, ok=False) == []  # a new dropout: 60 s from here
-    assert check(wd, 115, ok=False) == []
-    assert check(wd, 120, ok=False) == ["unavailable"]
+    assert check(wd, 58, ok=False) == []  # still inside the 60 s that began at 0
+    assert wd.grace_since("ac") == at(0)
+    assert check(wd, 60, ok=False) == ["unavailable"]
+    assert wd.state("ac", at(60)) is ScopeState.SAFE
+
+
+def test_a_dropout_right_after_a_long_one_trips_at_once() -> None:
+    wd = Watchdog(SETTINGS)
+    assert check(wd, 0, ok=False) == []
+    assert check(wd, 55, ok=False) == []
+    assert check(wd, 58) == []
+    assert check(wd, 100) == []  # back for 42 s: not stable yet
+    assert check(wd, 105, ok=False) == ["unavailable"]  # 105 s after the first dropout
+
+
+def test_a_dropout_after_a_stable_period_gets_a_new_grace_period() -> None:
+    wd = Watchdog(SETTINGS)
+    assert check(wd, 0, ok=False) == []
+    assert check(wd, 10) == []
+    assert check(wd, 40) == []
+    assert check(wd, 10 + GRACE) == []  # back for 60 s: the clock is dropped
+    assert wd.grace_since("ac") is None
+    assert check(wd, 75, ok=False) == []
+    assert wd.grace_since("ac") == at(75)
+    assert check(wd, 75 + GRACE - 1, ok=False) == []
+    assert check(wd, 75 + GRACE, ok=False) == ["unavailable"]
+
+
+def test_a_flapping_input_trips_one_grace_period_after_its_first_dropout() -> None:
+    """Gone for 5 s, back for 5 s, for ever: bridged for 60 s in total, not for ever."""
+    wd = Watchdog(SETTINGS)
+    seconds = 0
+    while seconds < GRACE:
+        missing = (seconds // 5) % 2 == 0
+        assert check(wd, seconds, ok=not missing) == []
+        assert wd.grace_reason("ac") is not None  # no increase at any time in between
+        seconds += 5
+    assert check(wd, GRACE, ok=False) == ["unavailable"]
+    assert wd.state("ac", at(GRACE)) is ScopeState.SAFE
 
 
 def test_a_missing_control_entity_is_bridged_and_names_the_device() -> None:
@@ -201,12 +247,17 @@ def test_grace_never_outlasts_its_limit_and_always_blocks_increases(
     steps: list[tuple[int, bool]], grace: float
 ) -> None:
     """For any sequence of checks: a device whose input is missing is either tripped or
-    reported as bridged (so the gate refuses increases); a bridge never lasts ``device_grace_s``
-    or longer; and a device that was not ``NORMAL`` before a missing check is ``SAFE`` after it.
+    reported as bridged (so the gate refuses increases); the bridge is bounded however the
+    input comes and goes - a missing check ``device_grace_s`` or longer after the first dropout
+    of an episode trips, and an episode only ends once the input has been back for
+    ``device_grace_s`` without a gap or the device has tripped; the device stays reported as
+    bridged for the whole episode; and a device that was not ``NORMAL`` before a missing check
+    is ``SAFE`` after it.
     """
     wd = Watchdog(SETTINGS.model_copy(update={"device_grace_s": grace}))
     seconds = 0
-    missing_since: int | None = None
+    episode: int | None = None  # the first dropout of the running episode
+    back_since: int | None = None  # since when the input is back without a gap
     for dt, missing in steps:
         seconds += dt
         t = at(seconds)
@@ -214,22 +265,29 @@ def test_grace_never_outlasts_its_limit_and_always_blocks_increases(
         faults = wd.check_device(t, "ac", power(t, ok=not missing), ON)
         after = wd.state("ac", t)
         if not missing:
-            missing_since = None
             assert faults == ()
-            assert wd.grace_reason("ac") is None
             assert after is not ScopeState.SAFE
+            if episode is not None:
+                back_since = seconds if back_since is None else back_since
+                if seconds - back_since >= grace:
+                    episode = back_since = None
+            assert (wd.grace_reason("ac") is not None) == (episode is not None)
             continue
-        if missing_since is None:
-            missing_since = seconds
+        back_since = None
+        if episode is None and before is ScopeState.NORMAL and grace > 0:
+            episode = seconds
         if after is ScopeState.NORMAL:
             assert faults == ()
             assert wd.grace_reason("ac") is not None
-            assert seconds - missing_since < grace
             assert before is ScopeState.NORMAL
+            assert episode is not None
+            assert seconds - episode < grace
         else:
             assert after is ScopeState.SAFE
             assert kinds(faults) == ["unavailable"]
             assert wd.grace_reason("ac") is None
+            assert episode is None or seconds - episode >= grace
+            episode = None
         if before is not ScopeState.NORMAL:
             assert after is ScopeState.SAFE
 
@@ -267,14 +325,63 @@ def test_other_fault_kinds_trip_during_the_start_up() -> None:
     assert kinds(faults) == ["invalid"]
 
 
-def test_running_ends_the_start_up_without_a_cool_down_on_the_first_connect() -> None:
+def test_running_ends_the_start_up_without_a_cool_down_when_nothing_was_missing() -> None:
+    """SunCore restarted beside a running Home Assistant: every input was there throughout."""
     wd = Watchdog(SETTINGS)
     wd.begin_startup(T0)
+    assert wd.check_site(T0, site(), samples(T0)) == ()
+    assert check(wd, 0) == []
     wd.end_startup(at(1))
     assert not wd.startup_active(at(1))
     assert not wd.is_paused("ac", at(1))
     assert wd.pause_reason("ac", at(1)) is None
     wd.end_startup(at(2))  # idempotent
+
+
+def test_a_waived_site_fault_on_the_first_connect_gets_the_cool_down() -> None:
+    """Review of PR 8-A, F3: site sensors that were unavailable until just before "running"
+    have ``safe_state_cooldown_s`` of plausible data behind them before anything is written."""
+    wd = Watchdog(SETTINGS)
+    wd.begin_startup(T0)
+    t = at(20)
+    assert wd.check_site(t, site(), samples(t, grid=None)) == ()
+    assert check(wd, 20) == []  # the device's own input is there
+    t = at(29)
+    assert wd.check_site(t, site(), samples(t)) == ()  # back just before "running"
+    wd.end_startup(at(30))
+    assert wd.state(SITE_SCOPE, at(30)) is ScopeState.COOLDOWN
+    assert wd.pause_reason("ac", at(30)) == REASON_RECONNECT_COOLDOWN
+    assert wd.is_paused("ac", at(30 + COOLDOWN - 1))
+    assert not wd.is_paused("ac", at(30 + COOLDOWN))
+    assert wd.pause_reason("ac", at(30 + COOLDOWN)) is None
+
+
+def test_a_waived_device_fault_gets_the_cool_down_and_other_devices_do_not() -> None:
+    wd = Watchdog(SETTINGS)
+    wd.begin_startup(T0)
+    assert check(wd, 10, ok=False) == []
+    t = at(10)
+    assert wd.check_device(t, "pool", {"sensor.pool": Sample(700.0, Unit.W, t)}, ON) == ()
+    assert check(wd, 20) == []
+    wd.end_startup(at(30))
+    assert wd.state("ac", at(30)) is ScopeState.COOLDOWN
+    assert wd.pause_reason("ac", at(30)) == REASON_RECONNECT_COOLDOWN
+    assert not wd.is_paused("pool", at(30))
+    assert wd.state("ac", at(30 + COOLDOWN)) is ScopeState.NORMAL
+
+
+def test_a_new_start_up_forgets_what_the_last_one_waived() -> None:
+    wd = Watchdog(SETTINGS)
+    wd.begin_startup(T0)
+    assert check(wd, 10, ok=False) == []
+    wd.connection_lost(at(20))
+    wd.connection_restored(at(30))
+    assert check(wd, 40) == []
+    wd.end_startup(at(50))
+    assert wd.state("ac", at(50)) is ScopeState.NORMAL  # only the site cools down
+    assert wd.pause_reason("ac", at(50)) == REASON_RECONNECT_COOLDOWN
+    wd.forget(SITE_SCOPE)
+    assert wd.pause_reason("ac", at(50)) is None
 
 
 def test_the_start_up_ends_at_its_time_limit_and_the_checks_are_strict_again() -> None:
@@ -289,15 +396,46 @@ def test_the_start_up_ends_at_its_time_limit_and_the_checks_are_strict_again() -
     assert wd.state(SITE_SCOPE, t) is ScopeState.SAFE
 
 
-def test_a_device_that_stays_away_gets_its_grace_period_after_the_start_up() -> None:
+def test_a_device_that_stays_away_after_the_start_up_trips_at_once() -> None:
+    """Its fault was waived, so it is in the cool-down when the start-up ends: no grace."""
     wd = Watchdog(SETTINGS)
     wd.begin_startup(T0)
     assert check(wd, 30, ok=False) == []
+    wd.end_startup(at(40))
+    assert wd.state("ac", at(40)) is ScopeState.COOLDOWN
+    assert check(wd, 45, ok=False) == ["unavailable"]
+    assert wd.grace_since("ac") is None
+    reason = wd.pause_reason("ac", at(45))
+    assert reason is not None
+    assert reason.key == "safety.watchdog_unavailable"
+    assert check(wd, 50) == []
+    assert wd.pause_reason("ac", at(50)) == REASON_COOLDOWN
+    assert wd.state("ac", at(50 + COOLDOWN)) is ScopeState.NORMAL
+
+
+def test_a_device_that_drops_out_after_the_start_up_gets_its_grace_period() -> None:
+    wd = Watchdog(SETTINGS)
+    wd.begin_startup(T0)
+    assert check(wd, 30) == []
     wd.end_startup(at(40))
     assert check(wd, 45, ok=False) == []
     assert wd.grace_since("ac") == at(45)
     assert check(wd, 45 + GRACE - 1, ok=False) == []
     assert check(wd, 45 + GRACE, ok=False) == ["unavailable"]
+
+
+def test_the_time_limit_noticed_late_never_moves_a_cool_down_backwards() -> None:
+    """Review of PR 8-A, F5: the start-up is ended lazily at its limit. A cool-down that began
+    after the limit (a scope fed by ``report``, which does not look at the start-up) keeps its
+    own, later start."""
+    wd = Watchdog(SETTINGS)
+    wd.begin_startup(T0)
+    wd.trip("battery", REASON_COOLDOWN, at(100))
+    late = at(STARTUP + 50)
+    assert wd.report("battery", (), late) == ()  # faults clear 50 s after the limit
+    assert not wd.startup_active(late)  # ...and only now is the start-up ended, at its limit
+    assert wd.state("battery", at(STARTUP + 50 + COOLDOWN - 1)) is ScopeState.COOLDOWN
+    assert wd.state("battery", at(STARTUP + 50 + COOLDOWN)) is ScopeState.NORMAL
 
 
 def test_a_start_up_grace_of_zero_starts_none() -> None:
@@ -332,7 +470,9 @@ def test_a_restart_shows_connection_lost_then_starting_then_the_reconnect_cool_d
     wd.end_startup(at(110))
     t = at(111)
     assert wd.check_site(t, site(), samples(t)) == ()
+    assert check(wd, 111) == []
     assert wd.pause_reason("ac", t) == REASON_RECONNECT_COOLDOWN
+    assert wd.state("ac", t) is ScopeState.COOLDOWN  # its own inputs were away as well
     # the cool-down counts from the end of the start-up, not from the reconnect
     assert wd.is_paused("ac", at(110 + COOLDOWN - 1))
     assert not wd.is_paused("ac", at(110 + COOLDOWN))

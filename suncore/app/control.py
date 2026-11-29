@@ -142,6 +142,10 @@ DEFAULT_POWER_SAVE_INTERVAL_S: Final = 300.0
 """The learned power models are saved this often (and on shutdown)."""
 DEVIATION_HISTORY: Final = 100
 HA_STATE_RUNNING: Final = "RUNNING"
+STARTUP_POLL_TIMEOUT_S: Final = 2.0
+"""Longest wait for the answer to the start-up poll (never longer than a tick): the poll runs
+inside the tick, ahead of the plausibility checks, and must not hold them up for the command
+timeout of the connection (30 s)."""
 """``get_config`` ``state`` of a Home Assistant that has finished starting (``CoreState.running``;
 the other values are ``NOT_RUNNING``, ``STARTING``, ``STOPPING``, ``FINAL_WRITE``, ``STOPPED``)."""
 BATTERY_FLOW_SEEN_W: Final = 1.0
@@ -904,12 +908,14 @@ class ControlStack:
         ``get_config`` carries ``state`` (``CoreState``: ``RUNNING`` once every integration had
         its chance to load; verified in research/ha-websocket-api.md). A server that does not
         send the field gives no information: the grace ends and the strict checks apply, as
-        before Phase 8. A failed call leaves the grace running until its time limit.
+        before Phase 8. A failed or slow call (``STARTUP_POLL_TIMEOUT_S``) leaves the grace
+        running until its time limit; the next tick asks again.
         """
         if not self.gate.startup_active():
             return
+        timeout = min(STARTUP_POLL_TIMEOUT_S, self._settings.tick_s)
         try:
-            config = await self._connection.get_config()
+            config = await asyncio.wait_for(self._connection.get_config(), timeout)
         except asyncio.CancelledError:
             raise
         except Exception as exc:
