@@ -26,7 +26,7 @@ Demo backend: `SUNCORE_DEMO=1 SUNCORE_STATIC_DIR=frontend/dist uv run python -m 
 - One WebSocket (`src/lib/stores/live.svelte.ts`) feeds all views; reconnect with jittered
   exponential back-off (`src/lib/api/ws.ts`). Flow lines use CSS animations on quantised speed
   levels, so a new value never restarts an animation unless the power class changes.
-- Bundle budget (`npm run size`): everything except ECharts < 250 kB gzip, first paint < 125 kB,
+- Bundle budget (`npm run size`): everything except ECharts < 250 kB gzip, first paint < 130 kB,
   the on-demand ECharts chunk (plan view only, never in the first paint) < 200 kB.
 - `.npmrc` sets `legacy-peer-deps=true`: npm 10.9 crashes (`edgesOut` of null in arborist) when
   resolving vitest's optional peer set. All peers we need are listed explicitly in `package.json`.

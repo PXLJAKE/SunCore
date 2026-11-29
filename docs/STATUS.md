@@ -77,6 +77,9 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
     and base; nothing reaches the store when the block comes before the save). Re-checked on
     `c98b327`: **approved with notes**, nothing blocking and nothing new opened; the notes are
     older than Phase 8 and joined the follow-up below.
+  - Bundle: the three new pause reasons brought the first paint to 125.06 kB, 60 bytes over
+    its budget. Maintainer decision of 2026-11-29: the first-paint budget is 130 kB (was 125).
+    Loading reason texts on demand stays an option if it fills up again.
   - Not in 8-A: the per-device grace override (moves to 8-G with the device form); the
     notification rules themselves (8-B: nothing under 5 minutes, one message per cause).
   - `UNVERIFIED`: the behaviour on a real restart of the maintainer's Home Assistant (how early
