@@ -57,9 +57,9 @@ self-sufficiency keeps the plan sensible when prices are flat (see
 The **Plan** view shows a chart of the next 24 or 48 hours (solar with its P10 to P90 band,
 house load, battery power, grid import and export, the planned charge with the morning buffer
 and evening target as lines, and the import and export price), the planner's status (last run,
-trigger, next run, failures), **The plan right now** and **Planned next** with **Why?**, a table version of the
-chart for screen readers and the panel **Forecasts and accuracy**. The plan is a plan, not a
-switching command: every device still follows its own operating mode.
+trigger, next run, failures), **The plan right now** and **Planned next** with **Why?**, a table
+version of the chart for screen readers and the panel **Forecasts and accuracy**. The plan is a
+plan, not a switching command: every device still follows its own operating mode.
 
 ## 2. Forecasts
 
@@ -333,8 +333,8 @@ section 7 needs the evening instead), with the battery well above its reserve an
    (see [section 7](#7-adapters)). In step 3 enter your **import limit**. Export a backup under
    **Settings**.
 2. **Stay in shadow.** Open the **Plan** view for a day or two. Does the chart look plausible?
-   Read the reasons under **The plan right now** and **Planned next**. Is the evening target near what the night
-   really needs? Does the plan say "Rule-based" or show warnings (see
+   Read the reasons under **The plan right now** and **Planned next**. Is the evening target near
+   what the night really needs? Does the plan say "Rule-based" or show warnings (see
    [Troubleshooting](#9-troubleshooting))? On the **Now** view the battery card shows
    **Current limits** (what the inverter has now) and, when relevant, **SunCore would set**.
 3. **Check the forecasts.** After the first night look at **Forecasts and accuracy**. A source

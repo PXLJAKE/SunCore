@@ -352,10 +352,11 @@ während du zu Hause bist.
    [Abschnitt 7](#7-adapter)). Trage in Schritt 3 deine **Anschlussgrenze für Bezug** ein. Exportiere
    unter **Einstellungen** eine Sicherung.
 2. **Im Schatten bleiben.** Sieh dir die Ansicht **Plan** einen oder zwei Tage an. Wirkt das
-   Diagramm plausibel? Lies die Gründe unter **Laut Plan jetzt** und **Als Nächstes geplant**. Liegt das Abendziel
-   nahe an dem, was die Nacht wirklich braucht? Steht im Plan „Regelbasiert“ oder gibt es Warnungen
-   (siehe [Fehlersuche](#9-fehlersuche))? In der Ansicht **Jetzt** zeigt die Akku-Karte **Aktuelle
-   Grenzen** (was der Wechselrichter jetzt hat) und, wenn es passt, **SunCore würde setzen**.
+   Diagramm plausibel? Lies die Gründe unter **Laut Plan jetzt** und **Als Nächstes geplant**.
+   Liegt das Abendziel nahe an dem, was die Nacht wirklich braucht? Steht im Plan „Regelbasiert“
+   oder gibt es Warnungen (siehe [Fehlersuche](#9-fehlersuche))? In der Ansicht **Jetzt** zeigt
+   die Akku-Karte **Aktuelle Grenzen** (was der Wechselrichter jetzt hat) und, wenn es passt,
+   **SunCore würde setzen**.
 3. **Prognosen prüfen.** Sieh dir nach der ersten Nacht **Prognosen und Genauigkeit** an. Eine
    Quelle mit riesigem Bias oder sehr alten Daten solltest du zuerst in Ordnung bringen.
 4. **Akku auf assistiert stellen.** Wähle auf der Akku-Karte **Assistierter Modus**, lies den Dialog
