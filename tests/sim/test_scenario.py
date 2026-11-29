@@ -30,6 +30,7 @@ BUNDLED = [
     "grid_outage_island",
     "ha_disconnect",
     "ha_restart",
+    "ha_restart_late",
     "heat_pump_dhw_lift",
     "heat_pump_sg_ready_surplus",
     "import_limit_fuse_shed",

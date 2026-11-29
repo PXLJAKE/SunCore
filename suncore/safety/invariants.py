@@ -749,14 +749,56 @@ def is_load_increase(ctx: InvariantContext) -> bool:
     return delta is None or delta > POWER_TOLERANCE_W
 
 
+def command_raises(ctx: InvariantContext) -> bool:  # noqa: PLR0911 - one per control
+    """Whether the command itself asks for more than the device is observed at.
+
+    Judged from the control alone, never from a power estimate: an estimate is exactly what is
+    missing or out of date while an input is bridged (control-safety review of PR 8-A, round 2:
+    a measured model that has not seen a sample yet expects 0 W from a switch-on, and a learned
+    model's lower bound can sit above the level a load is set to). So:
+
+    * a release, a switch-off and a set-point moved toward the user's base never raise;
+    * a set-point moved away from the base always does;
+    * a stepped, continuous or mode-controlled load and a charger raise when the commanded
+      level is above the observed one (an unreadable level counts as 0 W, an unknown commanded
+      power as a raise), an SG-ready heat pump when the state goes above normal and above the
+      observed state;
+    * everything else (on/off, a mode without a power table) raises unless the device is
+      observed on already, and a change to another running mode counts as a raise.
+    """
+    action = ctx.action
+    if isinstance(action, ReleaseAction | BatteryAction):
+        return False
+    if isinstance(action, LoadpointAction):
+        return loadpoint_raises(action, ctx.lp.observed)
+    if action_turns_on(action, ctx.device) is False:
+        return False
+    state = ctx.state if ctx.state is not None and ctx.state.known else None
+    if isinstance(action, SetpointAction):
+        # an unreadable set-point counts as the base: only a move onto the base is no raise
+        return not _toward_base(action, ctx.runtime, state)
+    if isinstance(ctx.device.control, SgReadyControl) and isinstance(action, StepAction):
+        if action.step <= SG_NORMAL:
+            return False
+        return state is None or state.step is None or action.step > state.step
+    level = observed_level_w(ctx)
+    if level is None:
+        if device_is_on(state) is not True:
+            return True
+        return isinstance(action, ModeAction) and (state is None or state.mode != action.mode)
+    commanded = expected_power_w(action, ctx.device, None, ctx.ev.observed, ctx.lp.observed)
+    return commanded is None or commanded > level + POWER_TOLERANCE_W
+
+
 def check_sensor_grace(ctx: InvariantContext) -> Reason | None:
     """W1 (Phase 8): no load increase while an input of the device is bridged.
 
     The watchdog's device grace keeps a device at its level for a short dropout instead of
     releasing it. The price is that SunCore knows less than usual, so it may lower the load or
-    switch off, never raise it; an increase of unknown size counts as an increase.
+    switch off, never raise it. What counts as raising is read from the command and the
+    observed control state (:func:`command_raises`), not from the power the models expect.
     """
-    if ctx.sensor_grace is None or not is_load_increase(ctx):
+    if ctx.sensor_grace is None or not command_raises(ctx):
         return None
     return ctx.sensor_grace
 
@@ -909,8 +951,10 @@ __all__ = [
     "check_loadpoint",
     "check_min_run_pause",
     "check_program",
+    "check_sensor_grace",
     "check_switch_rate",
     "check_write_rate",
+    "command_raises",
     "device_is_on",
     "evaluate",
     "expected_power_w",

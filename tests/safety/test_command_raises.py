@@ -1,0 +1,534 @@
+# SPDX-License-Identifier: Apache-2.0
+"""W1 reads the direction of a command from the control, never from a power estimate.
+
+Second control-safety review of PR 8-A. While an input of a device is bridged, the power
+models know least, and two of them let a raise through as "no increase":
+
+* a measured model without a nominal power that has not seen a sample yet expects 0 W from a
+  switch-on or a set-point shift;
+* a learned model keeps estimating from the on/off state, and its lower bound can sit above the
+  level a load is set to.
+
+So W1 (``invariants.command_raises``) compares the commanded level with the observed one. The
+oracles in this file are physical (tables, currents, set-points) and written out by hand.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import dataclasses
+from typing import Final
+
+import pytest
+from hypothesis import given, settings
+
+from suncore.core.control import ControlSettings, DeviceState, GateInputs, PowerEstimate
+from suncore.core.decisions import (
+    Action,
+    ChargeAction,
+    DecisionKind,
+    ModeAction,
+    PowerSetpointAction,
+    ReleaseAction,
+    SetpointAction,
+    StepAction,
+    SwitchAction,
+)
+from suncore.core.devices import (
+    ContinuousControl,
+    DeviceConfig,
+    OnOffControl,
+    SetpointControl,
+    StepsControl,
+)
+from suncore.core.signals import Quality, Sample
+from suncore.core.units import Unit
+from suncore.devices.power.factory import create_power_model
+from suncore.safety.flex import EvSafety
+from suncore.safety.invariants import (
+    SETPOINT_TOLERANCE_C,
+    InvariantContext,
+    check_sensor_grace,
+    command_raises,
+    device_is_on,
+    evaluate,
+    power_delta_w,
+)
+from suncore.safety.watchdog import sensor_grace_reason
+from tests.controller.test_levels import mode_device, relays_device
+from tests.safety.helpers import (
+    T0,
+    climate_device,
+    continuous_device,
+    flows,
+    make_intent,
+    runtime,
+    steps_device,
+    surplus,
+    surpluses,
+    switch_device,
+)
+from tests.safety.test_ev_gate import charger
+from tests.safety.test_gate import make_harness
+from tests.safety.test_heatpump import sg_device
+from tests.safety.test_invariants import SETTINGS, contexts
+
+GRACE: Final = sensor_grace_reason("sensor.x_power")
+FAST: Final = ControlSettings(min_write_interval_s=1.0, default_settle_s=0)
+STEP_W: Final = (0.0, 1000.0, 3000.0)
+"""The table of ``steps_device`` and of ``relays_device``."""
+UNPRIMED: Final = PowerEstimate(value_w=0.0, uncertainty_w=0.0, quality=Quality.UNAVAILABLE)
+"""A measured model before its first sample, its sensor unavailable (pinned below)."""
+LEARNED: Final = PowerEstimate(value_w=3000.0, uncertainty_w=1500.0, quality=Quality.OK)
+"""A learned model of a 3 kW load: it only knows "on", so 1500 W is its lower bound."""
+ESTIMATES: Final = (None, UNPRIMED, LEARNED)
+
+
+def bridged(
+    device: DeviceConfig,
+    state: DeviceState | None,
+    action: Action,
+    estimate: PowerEstimate | None = None,
+    *,
+    observed: ChargeAction | None = None,
+) -> InvariantContext:
+    return InvariantContext(
+        action=action,
+        device=device,
+        state=state,
+        runtime=runtime(device.id),
+        now=T0,
+        settings=SETTINGS,
+        estimate=estimate,
+        flows=flows(),
+        surplus=surplus(9000.0, 100.0),
+        ev=EvSafety(observed=observed),
+        sensor_grace=GRACE,
+    )
+
+
+def refused(c: InvariantContext) -> bool:
+    verdict = check_sensor_grace(c)
+    assert verdict in (None, GRACE)
+    assert (GRACE in evaluate(c)) is (verdict == GRACE)
+    return verdict == GRACE
+
+
+# --- the two gaps of the second review ---------------------------------------------------------
+
+
+def without_nominal(device: DeviceConfig) -> DeviceConfig:
+    """A measured power model as the set-up form writes it: a power sensor, no nominal power."""
+    raw = device.model_dump(mode="json")
+    raw["entities"]["power"] = {"entity_id": f"sensor.{device.id}_power"}
+    raw["power_model"] = {"kind": "measured", "power_role": "power", "nominal_w": None}
+    return DeviceConfig.model_validate(raw)
+
+
+def test_a_measured_model_without_a_sample_estimates_nothing() -> None:
+    """The premise: 0 W, unusable. ``expected_power_w`` falls back to its upper bound, 0 W."""
+    pump = without_nominal(switch_device())
+    model = create_power_model(pump)
+    gone = {"power": Sample(None, Unit.W, T0, Quality.UNAVAILABLE)}
+    off = DeviceState(on=False)
+    model.observe(T0, off, gone)
+    assert model.estimate(T0, off, gone) == UNPRIMED
+    assert power_delta_w(bridged(pump, off, SwitchAction(on=True), UNPRIMED)) == 0.0
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_a_switch_on_is_a_raise_whatever_the_model_expects(
+    estimate: PowerEstimate | None,
+) -> None:
+    pump = without_nominal(switch_device())
+    assert refused(bridged(pump, DeviceState(on=False), SwitchAction(on=True), estimate))
+    assert refused(bridged(pump, None, SwitchAction(on=True), estimate))
+    unknown = DeviceState(quality=Quality.UNAVAILABLE)
+    assert refused(bridged(pump, unknown, SwitchAction(on=True), estimate))
+    # already on: nothing is added; off and release: never a raise
+    assert not refused(bridged(pump, DeviceState(on=True), SwitchAction(on=True), estimate))
+    assert not refused(bridged(pump, DeviceState(on=True), SwitchAction(on=False), estimate))
+    assert not refused(bridged(pump, DeviceState(on=True), ReleaseAction(), estimate))
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_a_set_point_away_from_the_base_is_a_raise_whatever_the_model_expects(
+    estimate: PowerEstimate | None,
+) -> None:
+    ac = without_nominal(climate_device())
+    cooling = DeviceState(on=True, mode="cool", setpoint_c=24.0)
+    assert refused(bridged(ac, cooling, SetpointAction(setpoint_c=22.0, base_c=24.0), estimate))
+    shifted = DeviceState(on=True, mode="cool", setpoint_c=22.0)
+    assert refused(bridged(ac, shifted, SetpointAction(setpoint_c=21.0, base_c=24.0), estimate))
+    assert not refused(bridged(ac, shifted, SetpointAction(setpoint_c=23.0, base_c=24.0), estimate))
+    assert not refused(bridged(ac, shifted, SetpointAction(setpoint_c=24.0, base_c=24.0), estimate))
+
+
+@pytest.mark.parametrize("quality", [Quality.UNAVAILABLE, Quality.INVALID])
+def test_a_set_point_of_an_unreadable_unit_is_judged_against_the_base(quality: Quality) -> None:
+    """The control entity is the bridged input: the set-point it still shows is not trusted.
+    Only a move onto the base is certain not to raise."""
+    ac = climate_device()
+    unreadable = DeviceState(on=None, setpoint_c=22.0, quality=quality)
+    assert refused(bridged(ac, unreadable, SetpointAction(setpoint_c=22.0, base_c=24.0)))
+    assert refused(bridged(ac, unreadable, SetpointAction(setpoint_c=23.0, base_c=24.0)))
+    assert not refused(bridged(ac, unreadable, SetpointAction(setpoint_c=24.0, base_c=24.0)))
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_a_command_of_unknown_power_is_a_raise(estimate: PowerEstimate | None) -> None:
+    """A mode outside the power table on a device without a nominal power: what it draws is
+    unknown, and no estimate may stand in for it (the unprimed one says 0 W)."""
+    hp = without_nominal(mode_device())
+    running = DeviceState(on=True, mode="normal")
+    assert refused(bridged(hp, running, ModeAction(mode="turbo"), estimate))
+    assert not refused(bridged(hp, running, ModeAction(mode="off"), estimate))
+
+
+def test_a_higher_value_is_a_raise_below_the_lower_bound_of_a_learned_model() -> None:
+    """500 W -> 1400 W is 900 W more, although the learned model says "at least 1500 W now"."""
+    dimmer = continuous_device()
+    running = DeviceState(on=True, value=500.0)
+    up = bridged(dimmer, running, PowerSetpointAction(power_w=1400.0), LEARNED)
+    delta = power_delta_w(up)
+    assert delta is not None
+    assert delta < 0  # what the estimate makes of it
+    assert refused(up)
+    assert not refused(bridged(dimmer, running, PowerSetpointAction(power_w=300.0), LEARNED))
+
+
+def gate_verdict(
+    device: DeviceConfig,
+    state: DeviceState,
+    observed: Action,
+    action: Action,
+    estimate: PowerEstimate,
+) -> tuple[DecisionKind, list[str], int]:
+    """Through the real gate with plenty of surplus: only W1 can stand in the way."""
+    inputs = GateInputs(
+        flows=flows(), surplus=surplus(9000.0, 100.0), estimates={device.id: estimate}
+    )
+    h = make_harness((device,), settings=FAST, inputs=inputs, observed={device.id: observed})
+    h.states[device.id] = state
+    h.clock.advance(5)
+    sensor = f"sensor.{device.id}_power"
+    gone = {sensor: Sample(None, Unit.W, h.clock.now, Quality.UNAVAILABLE)}
+    assert asyncio.run(h.gate.check_device(device.id, gone, state)) == ()
+    assert h.gate.watchdog.grace_reason(device.id) is not None
+    d = asyncio.run(
+        h.gate.submit(make_intent(action, asset_id=device.id, intent_id="up", ts=h.clock.now))
+    )
+    return d.kind, [r.key for r in d.reasons], len(h.actuators[device.id].applied)
+
+
+def test_the_gate_refuses_a_switch_on_of_an_unprimed_measured_device() -> None:
+    pump = without_nominal(switch_device())
+    verdict = gate_verdict(
+        pump, DeviceState(on=False), SwitchAction(on=False), SwitchAction(on=True), UNPRIMED
+    )
+    assert verdict == (DecisionKind.REJECTED, ["safety.sensor_grace"], 0)
+
+
+def test_the_gate_refuses_a_set_point_shift_of_an_unprimed_measured_device() -> None:
+    ac = without_nominal(climate_device())
+    verdict = gate_verdict(
+        ac,
+        DeviceState(on=True, mode="cool", setpoint_c=24.0),
+        SetpointAction(setpoint_c=24.0, base_c=24.0),
+        SetpointAction(setpoint_c=22.0, base_c=24.0),
+        UNPRIMED,
+    )
+    assert verdict == (DecisionKind.REJECTED, ["safety.sensor_grace"], 0)
+
+
+def test_the_gate_refuses_a_higher_value_under_a_learned_model() -> None:
+    verdict = gate_verdict(
+        continuous_device(),
+        DeviceState(on=True, value=500.0),
+        PowerSetpointAction(power_w=500.0),
+        PowerSetpointAction(power_w=1400.0),
+        LEARNED,
+    )
+    assert verdict == (DecisionKind.REJECTED, ["safety.sensor_grace"], 0)
+
+
+def test_the_gate_still_lowers_under_a_learned_model() -> None:
+    kind, reasons, written = gate_verdict(
+        continuous_device(),
+        DeviceState(on=True, value=1400.0),
+        PowerSetpointAction(power_w=1400.0),
+        PowerSetpointAction(power_w=500.0),
+        LEARNED,
+    )
+    assert kind is DecisionKind.ACCEPTED
+    assert "safety.sensor_grace" not in reasons
+    assert written == 1
+
+
+# --- properties ----------------------------------------------------------------------------------
+
+
+@settings(max_examples=300, deadline=None)
+@given(contexts, surpluses, surpluses)
+def test_property_the_verdict_never_depends_on_the_power_estimate(
+    c: InvariantContext, first: PowerEstimate | None, second: PowerEstimate | None
+) -> None:
+    a = dataclasses.replace(c, sensor_grace=GRACE, estimate=first)
+    b = dataclasses.replace(c, sensor_grace=GRACE, estimate=second)
+    assert check_sensor_grace(a) == check_sensor_grace(b)
+
+
+def physically_raises(c: InvariantContext) -> bool | None:  # noqa: PLR0911
+    """The hand-written oracle for the devices of ``contexts``; ``None`` = a pair the gate
+    rejects elsewhere (a step for a pump), or a value inside the tolerance band."""
+    action, control = c.action, c.device.control
+    state = c.state if c.state is not None and c.state.known else None
+    match action:
+        case ReleaseAction() | SwitchAction(on=False) | ModeAction(mode="off"):
+            return False
+        case SwitchAction() if isinstance(control, OnOffControl | SetpointControl):
+            return device_is_on(state) is not True
+        case SetpointAction() if isinstance(control, SetpointControl):
+            base = c.runtime.base_setpoint_c
+            base = action.base_c if base is None else base
+            current = base if state is None or state.setpoint_c is None else state.setpoint_c
+            gap = abs(action.setpoint_c - base) - abs(current - base)
+            if abs(gap - SETPOINT_TOLERANCE_C) < 1e-6:
+                return None
+            return gap > SETPOINT_TOLERANCE_C
+        case StepAction(step=step) if isinstance(control, StepsControl):
+            if state is None:
+                return STEP_W[step] > 0
+            return STEP_W[step] > STEP_W[state.step or 0]
+        case PowerSetpointAction(power_w=target) if isinstance(control, ContinuousControl):
+            if target <= 0:
+                return False
+            if state is None:
+                return True
+            now_w = state.value or 0.0
+            if not 0 <= now_w <= 3000 or not 0 <= target <= 3000:
+                return None  # clamped by the control: not the point here
+            if abs(target - now_w) <= 50.0:
+                return None
+            return target > now_w
+    return None
+
+
+@settings(max_examples=600, deadline=None)
+@given(contexts)
+def test_property_w1_follows_the_physical_direction(c: InvariantContext) -> None:
+    expected = physically_raises(c)
+    c = dataclasses.replace(c, sensor_grace=GRACE)
+    if expected is not None:
+        assert command_raises(c) is expected
+        assert (GRACE in evaluate(c)) is expected
+    assert check_sensor_grace(dataclasses.replace(c, sensor_grace=None)) is None
+
+
+# --- every control with levels -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+@pytest.mark.parametrize("observed", [0, 1, 2])
+@pytest.mark.parametrize("target", [0, 1, 2])
+def test_relays_follow_their_table(
+    observed: int, target: int, estimate: PowerEstimate | None
+) -> None:
+    rod = relays_device()
+    state = DeviceState(on=observed > 0, step=observed)
+    c = bridged(rod, state, StepAction(step=target), estimate)
+    assert refused(c) is (STEP_W[target] > STEP_W[observed])
+    if estimate is None:
+        assert power_delta_w(c) == STEP_W[target] - STEP_W[observed]
+
+
+def test_relays_with_an_unreadable_step_count_as_off() -> None:
+    rod = relays_device()
+    c = bridged(rod, DeviceState(on=None, mode="relays:r2"), StepAction(step=1))
+    assert refused(c)
+    assert power_delta_w(c) == 1000.0
+    assert not refused(bridged(rod, DeviceState(on=None, mode="relays:r2"), StepAction(step=0)))
+
+
+MODE_W: Final = {"off": 0.0, "normal": 1000.0, "boost": 2000.0}
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+@pytest.mark.parametrize("observed", list(MODE_W))
+@pytest.mark.parametrize("target", list(MODE_W))
+def test_modes_follow_their_table(
+    observed: str, target: str, estimate: PowerEstimate | None
+) -> None:
+    hp = mode_device()
+    state = DeviceState(on=observed != "off", mode=observed)
+    c = bridged(hp, state, ModeAction(mode=target), estimate)
+    assert refused(c) is (MODE_W[target] > MODE_W[observed])
+    if estimate is None:
+        assert power_delta_w(c) == MODE_W[target] - MODE_W[observed]
+
+
+def test_an_unknown_mode_counts_as_off() -> None:
+    hp = mode_device()
+    for state in (DeviceState(on=True, mode=None), DeviceState(on=True, mode="defrost")):
+        c = bridged(hp, state, ModeAction(mode="normal"))
+        assert refused(c)
+        assert power_delta_w(c) == 1000.0
+    assert refused(bridged(hp, None, ModeAction(mode="normal")))
+
+
+def test_a_mode_without_a_power_table_raises_unless_it_is_the_observed_one() -> None:
+    """An air conditioner asked for another running mode: the added demand is unknown."""
+    ac = climate_device("ac_on", allow_switch_on=True)
+    cooling = DeviceState(on=True, mode="cool", setpoint_c=24.0)
+    assert refused(bridged(ac, cooling, ModeAction(mode="heat")))
+    assert not refused(bridged(ac, cooling, ModeAction(mode="cool")))
+    assert not refused(bridged(ac, cooling, ModeAction(mode="off")))
+    assert refused(bridged(ac, DeviceState(on=False, mode="off"), ModeAction(mode="cool")))
+
+
+SG_NORMAL, SG_MORE, SG_FORCED = 0, 1, 2
+"""Steps of an SG-ready control: SG states 2, 3 and 4. The utility block (state 1) and an
+unmapped contact pair have no step; they read back as a mode, the step is ``None``."""
+
+
+def sg_state(step: int | None) -> DeviceState:
+    return DeviceState(
+        on=None, step=step, mode=None if step is not None else "sg:10", temperature_c=45.0
+    )
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+@pytest.mark.parametrize(
+    ("observed", "target", "raises"),
+    [
+        (SG_NORMAL, SG_MORE, True),
+        (SG_NORMAL, SG_FORCED, True),
+        (SG_MORE, SG_FORCED, True),
+        (None, SG_MORE, True),  # blocked by the utility, or unreadable
+        (SG_MORE, SG_MORE, False),
+        (SG_FORCED, SG_MORE, False),
+        (SG_MORE, SG_NORMAL, False),
+        (SG_FORCED, SG_NORMAL, False),
+        (SG_NORMAL, SG_NORMAL, False),
+        (None, SG_NORMAL, False),  # the heat pump's own operation, nothing SunCore adds
+    ],
+)
+def test_sg_ready_follows_its_state(
+    observed: int | None, target: int, raises: bool, estimate: PowerEstimate | None
+) -> None:
+    hp = sg_device(allow_forced=True)
+    c = bridged(hp, sg_state(observed), StepAction(step=target), estimate)
+    assert command_raises(c) is raises
+    assert check_sensor_grace(c) == (GRACE if raises else None)
+
+
+def test_sg_ready_with_an_unknown_state_raises() -> None:
+    hp = sg_device(allow_forced=True)
+    assert command_raises(bridged(hp, None, StepAction(step=SG_MORE)))
+    unknown = DeviceState(quality=Quality.UNAVAILABLE)
+    assert command_raises(bridged(hp, unknown, StepAction(step=SG_MORE)))
+    assert not command_raises(bridged(hp, unknown, StepAction(step=SG_NORMAL)))
+
+
+@pytest.mark.parametrize(
+    ("observed", "target", "delta_w"),
+    [
+        (SG_NORMAL, SG_MORE, 2000.0),
+        (None, SG_MORE, 2000.0),
+        (SG_MORE, SG_MORE, 0.0),
+        (SG_MORE, SG_FORCED, 0.0),
+        (SG_FORCED, SG_MORE, 0.0),
+        (SG_MORE, SG_NORMAL, -2000.0),
+        (SG_NORMAL, SG_NORMAL, 0.0),
+    ],
+)
+def test_the_power_of_an_sg_ready_state_is_nominal_only_above_normal(
+    observed: int | None, target: int, delta_w: float
+) -> None:
+    """``observed_level_w`` for the grid rules: the nominal 2000 W in states 3 and 4."""
+    hp = sg_device(allow_forced=True)
+    c = bridged(hp, sg_state(observed), StepAction(step=target))
+    assert power_delta_w(c) == delta_w
+
+
+def charging(current_a: float, phases: int = 3) -> ChargeAction:
+    return ChargeAction(current_a=current_a, phases=phases)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+@pytest.mark.parametrize(
+    ("observed", "action", "raises", "delta_w"),
+    [
+        (charging(6), charging(10), True, 4 * 3 * 230.0),
+        (charging(10), charging(6), False, -4 * 3 * 230.0),
+        (charging(10), charging(10), False, 0.0),
+        (charging(10, 1), charging(10, 3), True, 2 * 10 * 230.0),
+        (charging(10, 3), charging(10, 1), False, -2 * 10 * 230.0),
+        (charging(10, 1), ChargeAction(current_a=10), False, 0.0),  # stays on one phase
+        (charging(6), ChargeAction(current_a=0), False, -6 * 3 * 230.0),
+        (ChargeAction(current_a=0), charging(6), True, 6 * 3 * 230.0),
+        (None, charging(6), True, 6 * 3 * 230.0),  # nothing observed: counts as not charging
+        (None, ChargeAction(current_a=0), False, 0.0),
+    ],
+)
+def test_a_charger_follows_its_current_and_phases(
+    observed: ChargeAction | None,
+    action: ChargeAction,
+    raises: bool,
+    delta_w: float,
+    estimate: PowerEstimate | None,
+) -> None:
+    wallbox = charger()
+    state = DeviceState(on=observed is not None, phases=3, connected=True)
+    c = bridged(wallbox, state, action, estimate, observed=observed)
+    assert command_raises(c) is raises
+    assert check_sensor_grace(c) == (GRACE if raises else None)
+    if estimate is None:
+        assert power_delta_w(c) == pytest.approx(delta_w)
+
+
+# --- the gate judges W1 before it takes a write slot ---------------------------------------------
+
+
+def test_a_dropout_while_the_write_waits_for_the_device_blocks_it() -> None:
+    """Review of PR 8-A, F4: a device already under control has no read-back before the write,
+    so the check at the head of the write path is the only one between a dropout that begins
+    while the write waits for the device lock and ``apply()``. No write slot is used either."""
+    heater = steps_device()
+    low = DeviceState(on=True, step=1)
+    inputs = GateInputs(flows=flows(), surplus=surplus(9000.0, 100.0))
+    h = make_harness(
+        (heater,), settings=FAST, inputs=inputs, observed={heater.id: StepAction(step=0)}
+    )
+    h.states[heater.id] = DeviceState(on=False, step=0)
+    spy = h.actuators[heater.id]
+
+    async def scenario() -> tuple[object, object]:
+        first = await h.gate.submit(
+            make_intent(StepAction(step=1), asset_id=heater.id, intent_id="one", ts=h.clock.now)
+        )
+        assert first.kind is DecisionKind.ACCEPTED
+        h.states[heater.id] = low
+        h.clock.advance(10)
+        lock = h.gate._lock(heater.id)
+        await lock.acquire()
+        up = asyncio.ensure_future(
+            h.gate.submit(
+                make_intent(StepAction(step=2), asset_id=heater.id, intent_id="up", ts=h.clock.now)
+            )
+        )
+        for _ in range(20):
+            await asyncio.sleep(0)  # the submit passes the invariants and waits for the lock
+        assert not up.done()
+        gone = {"sensor.heater_power": Sample(None, Unit.W, h.clock.now, Quality.UNAVAILABLE)}
+        assert await h.gate.check_device(heater.id, gone, low) == ()
+        slot = h.gate._limiter.last_write(heater.id)
+        lock.release()
+        decision = await up
+        return decision, slot == h.gate._limiter.last_write(heater.id)
+
+    decision, slot_untouched = asyncio.run(scenario())
+    assert decision.kind is DecisionKind.REJECTED  # type: ignore[attr-defined]
+    assert [r.key for r in decision.reasons] == ["safety.sensor_grace"]  # type: ignore[attr-defined]
+    assert [i.action for i in spy.applied] == [StepAction(step=1)]
+    assert slot_untouched

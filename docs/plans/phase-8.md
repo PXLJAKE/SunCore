@@ -60,8 +60,8 @@ notification. Everything here touches `safety/` and needs the `control-safety` r
   (a watched sensor or the control state) starts a clock; while it runs the device scope stays
   `normal`, nothing is released and the watchdog reports the grace
   (`Watchdog.grace_reason`). The gate passes it to the invariants; the new invariant
-  `check_sensor_grace` rejects every load increase (`is_load_increase`, unknown size counts as an
-  increase) with `safety.sensor_grace`. After the grace period the device trips as before
+  `check_sensor_grace` rejects every command that raises the load (`command_raises`, a command of
+  unknown power counts as a raise) with `safety.sensor_grace`. After the grace period the device trips as before
   (release, cool-down). `invalid` and `stale` faults trip at once, and so does any fault while the
   scope is in its safe state or cool-down (a flapping sensor cannot shorten the cool-down). A
   per-device override is deferred to the device PR (8-G), which touches the device form anyway.
@@ -74,6 +74,13 @@ notification. Everything here touches `safety/` and needs the `control-safety` r
     the device is observed at (step, value, mode, charging current, SG-ready state), not against
     its nominal power. A step up, a higher value or a higher current is an increase and is
     refused by W1 and by the surplus and grid rules.
+  - *W1 reads the command, not the power models* (safety review round 2, N1 and N2): a measured
+    model without a nominal power that has not seen a sample yet expects 0 W from a switch-on,
+    and a learned model's lower bound can sit above the level a load is set to, so both called a
+    raise "no increase". W1 therefore compares the commanded level with the observed control
+    state (`command_raises`): switching on what is not observed on, a set-point moved away from
+    the base, a higher step, value, mode power, current or SG-ready state. No estimate enters.
+    The surplus and grid rules keep judging by the power delta (`is_load_increase`).
   - W1 is judged again right before the write (safety review F4): a dropout that begins while a
     submission waits for the device lock or the baseline read-back still blocks the increase.
 - **Start-up grace.** `ControlSettings.startup_grace_s` (default 180, hard range 0 to 300). It
@@ -87,8 +94,12 @@ notification. Everything here touches `safety/` and needs the `control-safety` r
   - A scope for which an `unavailable` fault was waived enters the cool-down when the start-up
     ends, also on the first connect (safety review F3): its inputs were missing a moment ago.
     A scope whose inputs were present throughout (SunCore restarted beside a running Home
-    Assistant) is not delayed. A device whose input is still missing when the start-up ends
-    therefore trips at once; it gets no device grace on top.
+    Assistant) is not delayed.
+  - A device whose input is still missing when the start-up ends is bridged by the device grace
+    inside that cool-down (safety review round 2, N3): an integration may deliver its entities
+    a little after Home Assistant reports that it is running. The device stays paused, every
+    bridged check restarts the cool-down, and after `device_grace_s` it trips like any other
+    dropout. Only this cool-down is bridged, never the one after a plausibility trip.
   - A cool-down is never moved backwards when the time limit is noticed late (F5), and the
     poll gives up after 2 s (`STARTUP_POLL_TIMEOUT_S`, never longer than a tick) instead of the
     30 s command timeout, because it runs ahead of the plausibility checks (F6).
@@ -204,7 +215,10 @@ goals page, 8-H/8-I and 8-K to 8-M swap places.
   always follows a fault that outlasts it, no fault kind other than `unavailable` is ever
   bridged), invariant tests for `check_sensor_grace`, gate tests (no release during the grace
   period, increases rejected, decreases accepted), control stack tests for the start-up poll, and
-  simulator scenarios: 10 s dropout, 120 s dropout, HA restart with entities 40 s late.
+  simulator scenarios: 10 s dropout, 120 s dropout, a flapping input, HA restart with entities
+  40 s late and one with a unit whose entities arrive 30 s after `RUNNING`. W1 has hand-written
+  physical oracles per control kind (`tests/safety/test_command_raises.py`), and the fixes of
+  both review rounds are pinned by mutation (each mutant fails a test).
 - 8-B: the restarts of 2026-11-29 as a notification test (0 messages).
 - 8-C: generator check "every plan reason has a kind"; the plan of 2026-11-29 as a fixture.
 
@@ -214,8 +228,9 @@ goals page, 8-H/8-I and 8-K to 8-M swap places.
   decreases stay allowed, the hard maximum is 300 s, and grid, PV and battery sensors are not
   covered.
 - Home Assistant may report `RUNNING` while a cloud integration still retries its set-up. A
-  device whose entities were `unavailable` during the start-up is in its cool-down then and
-  trips at once (paused with the entity named; PR 8-B announces it only after 5 minutes).
+  device whose entities were `unavailable` during the start-up is in its cool-down then; the
+  device grace bridges up to `device_grace_s` more, after that it trips (paused with the entity
+  named; PR 8-B announces it only after 5 minutes).
 - A sensor that drops out again and again (more often than once per `device_grace_s`) pauses its
   device after the first grace period and keeps it paused while that goes on. Intended: such an
   input is not a basis for raising a load. The pause names the entity.
@@ -256,3 +271,6 @@ The German originals are in the Claude Doc and in the PR descriptions.
   surplus and grid rules outside a grace period whenever a device has no usable estimate.
 - Third simulator scenario `device_flapping` (gone for 5 s every 20 s): one grace period, then
   the trip; nothing is written in between.
+- From the second review round: W1 is judged by the direction of the command instead of the
+  power delta (N1, N2), and the device grace also bridges inside the cool-down that follows the
+  start-up grace (N3), with the scenario `ha_restart_late`.

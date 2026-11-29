@@ -4,7 +4,9 @@
 ``device_dropout``: a 10 s dropout of a controlled unit is bridged, a 120 s dropout trips it
 after the grace period. ``device_flapping``: an input that comes and goes every few seconds
 gets one grace period, not one per dropout. ``ha_restart``: a Home Assistant restart whose
-entities come back 40 s after the connection causes no watchdog trip and no notification. Each
+entities come back 40 s after the connection causes no watchdog trip and no notification;
+``ha_restart_late``: neither does a unit whose entities arrive 30 s after Home Assistant
+reports that it is running. Each
 scenario is also played with the grace periods switched off, to show that it bites without
 them.
 """
@@ -212,7 +214,7 @@ def test_the_other_device_is_never_affected() -> None:
 
 def test_no_load_is_raised_while_any_input_is_bridged() -> None:
     """W1 in the closed loop: no accepted write of a bridged unit that is not a release."""
-    for name in ("device_dropout", "device_flapping", "ha_restart"):
+    for name in ("device_dropout", "device_flapping", "ha_restart", "ha_restart_late"):
         p = play(name)
         for device_id, flags in p.bridged.items():
             for i, flag in enumerate(flags):
@@ -317,3 +319,40 @@ def test_the_start_up_ends_when_home_assistant_reports_running() -> None:
     assert STARTING[1] - 2 * TICK <= last_starting <= STARTING[1] + TICK
     last_paused = max(i for i, key in enumerate(pauses) if key is not None) * TICK
     assert STARTING[1] + COOLDOWN - 2 * TICK <= last_paused <= STARTING[1] + COOLDOWN + 2 * TICK
+
+
+# --- Home Assistant restart: one integration delivers its entities after "running" ---------------
+
+LATE = 1930
+"""The air conditioner's entities arrive 30 s after Home Assistant reports that it is running."""
+
+
+def last_paused(p: Played, device_id: str) -> int:
+    return max(i for i, key in enumerate(p.pauses[device_id]) if key is not None) * TICK
+
+
+def test_entities_that_arrive_after_running_cause_no_trip_and_no_notification() -> None:
+    p = play("ha_restart_late")
+    for device_id in ("pool", "ac"):
+        keys = p.pause_keys(device_id, DOWN[0], LATE + COOLDOWN + 6 * TICK)
+        assert keys == [
+            "safety.connection_lost",
+            "safety.ha_starting",
+            "safety.reconnect_cooldown",
+            None,
+        ], device_id
+        assert not any(
+            key is not None and key.startswith(WATCHDOG_PREFIX) for key in p.pauses[device_id]
+        )
+    assert p.events == []
+
+
+def test_the_late_unit_waits_one_cool_down_from_the_arrival_of_its_entities() -> None:
+    p = play("ha_restart_late")
+    resume = LATE + COOLDOWN
+    assert resume - 2 * TICK <= last_paused(p, "ac") <= resume + 2 * TICK
+    assert p.writes("ac", DOWN[0], resume - 2 * TICK) == []
+    assert p.writes("ac", resume - 2 * TICK) != []
+    # the pump was complete when Home Assistant was running and is not held back by the other
+    on_time = STARTING[1] + COOLDOWN
+    assert on_time - 2 * TICK <= last_paused(p, "pool") <= on_time + 2 * TICK

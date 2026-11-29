@@ -32,6 +32,7 @@ from suncore.core.units import Unit
 from suncore.safety.invariants import (
     InvariantContext,
     check_sensor_grace,
+    command_raises,
     evaluate,
     is_load_increase,
     power_delta_w,
@@ -111,11 +112,12 @@ def test_w1_counts_an_increase_of_unknown_size_as_an_increase() -> None:
 @settings(max_examples=300, deadline=None)
 @given(contexts)
 def test_w1_property_no_increase_passes_while_an_input_is_bridged(c: InvariantContext) -> None:
-    """For any context: with the grace set, whatever passes every invariant is not a load
-    increase; the grace never removes another violation; without it nothing changes."""
+    """For any context: with the grace set, whatever passes every invariant is not a command
+    that raises; the grace never removes another violation; without it nothing changes. (What
+    "raises" means physically: ``tests/safety/test_command_raises.py``.)"""
     bridged = dataclasses.replace(c, sensor_grace=GRACE)
     violations = evaluate(bridged)
-    if is_load_increase(c):
+    if command_raises(c):
         assert GRACE in violations
     else:
         assert GRACE not in violations

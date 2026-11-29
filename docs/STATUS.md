@@ -23,7 +23,8 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
   integration has loaded.
   - `ControlSettings.device_grace_s` (60 s, 0 to 300) and `startup_grace_s` (180 s, 0 to 300),
     both expert parameters with hard limits; 0 is the behaviour before Phase 8.
-  - Watchdog: device grace (only `unavailable`, only from `normal`, no grace in a cool-down;
+  - Watchdog: device grace (only `unavailable`, only from `normal` or from the cool-down that
+    follows the start-up grace, no grace in the cool-down after a trip;
     one period per episode: the clock is dropped only after the input has been back for
     `device_grace_s`, so a flapping input trips 60 s after its first dropout), start-up grace
     (pause with `safety.ha_starting`, `unavailable` waived for site and devices, ends on
@@ -31,17 +32,25 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
     with a waived fault enters one, also on the first connect), and
     `safety.reconnect_cooldown` for the cool-down after a connection loss alone.
   - New invariant **W1** (`check_sensor_grace`): no load increase while an input of the device
-    is bridged; lowering, switching off and releasing stay possible. Judged again right before
-    the write. Without a usable estimate `power_delta_w` now compares against the observed
+    is bridged; lowering, switching off and releasing stay possible. It reads the direction from
+    the command and the observed control state (`command_raises`), never from a power estimate.
+    Judged again at the head of the write path and right before the write. Without a usable estimate `power_delta_w` now compares against the observed
     level (`observed_level_w`), for every control kind and also outside a grace period.
   - Simulator: fault kind `starting`, scenarios `device_dropout` (10 s bridged, 120 s trips
     after 60 s), `device_flapping` (5 s gone every 20 s: one grace period, then the trip) and
-    `ha_restart` (entities 40 s late: no trip, no notification); each is also played without
-    grace periods to show that it bites.
+    `ha_restart` (entities 40 s late: no trip, no notification) and `ha_restart_late` (one
+    unit's entities 30 s after `RUNNING`: no trip, it resumes one cool-down after they arrived);
+    the first three are also played without grace periods to show that they bite.
   - `control-safety` review: round 1 rejected the first version (F1 blocking: a step up or a
     higher value passed W1 and the grid rule while the power sensor was bridged; F2 flapping
     reset the clock; F3 no cool-down after waived faults on the first connect; F4 to F6 low).
-    All fixed with tests; the second round is recorded in the PR.
+    All fixed with tests. Round 2 was cut off by a usage limit before its verdict; its probes
+    showed two more ways past W1 (N1: a measured model without nominal power and without a
+    sample expects 0 W from a switch-on; N2: a learned model's lower bound above the set level)
+    and one behaviour (N3: an entity that arrives after `RUNNING` tripped at once). Fixed: W1 by
+    command direction, the device grace inside the start-up cool-down, and tests for the
+    mutants that had survived (the re-check at the head of the write path, the level of
+    chargers, SG-ready, relays and modes). The completed review is recorded in the PR.
   - Not in 8-A: the per-device grace override (moves to 8-G with the device form); the
     notification rules themselves (8-B: nothing under 5 minutes, one message per cause).
   - `UNVERIFIED`: the behaviour on a real restart of the maintainer's Home Assistant (how early
@@ -54,6 +63,16 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
   - Observation, not changed (review F7): the scope names `site`, `battery` and `inverter` are
     not reserved as device ids; a device with such an id would share that scope's watchdog
     state. To be closed with the device form (8-G).
+  - Observation, not changed (review round 2, older than Phase 8): the surplus and grid rules
+    (G1, G3 to G6) judge an increase by the power delta (`is_load_increase`). For a device with
+    a measured model and **no nominal power**, a switch-on is expected to draw only the
+    estimate's upper bound: about 10 W after a 0 W sample (accepted on 15 W of surplus), and
+    0 W while the estimate is unusable (no sample yet, or a power sensor that is absent from
+    Home Assistant and therefore not judged by the device check), which is "no increase" for
+    those rules. A learned model's lower bound can likewise make a higher value look like a
+    reduction. W1 no longer depends on any of it. Proposed follow-up (question to the
+    maintainer in PR 8-A): let the grid rules treat an unusable estimate as unknown power and
+    read the command direction as W1 does.
   - Observation, not changed: a release that fails because the unit is unreachable is retried
     with a growing delay (30 s, 60 s, 120 s); with a flapping entity a retry can meet the next
     dropout, so the hand-back may come minutes after the trip.

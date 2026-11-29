@@ -39,8 +39,11 @@ neither lets a load rise on missing data:
   has been back for ``device_grace_s`` without a gap; until then the device still counts as
   bridged and a new dropout runs on the same clock, so an input that comes and goes trips
   ``device_grace_s`` after its first dropout. ``invalid`` and ``stale`` faults trip at once, and
-  so does *any* fault while the scope is ``SAFE`` or in its cool-down: a flapping sensor cannot
-  shorten the cool-down. Site signals have no grace period.
+  so does *any* fault while the scope is ``SAFE`` or in the cool-down after a trip: a flapping
+  sensor cannot shorten the cool-down. The one cool-down that is bridged is the one a device
+  enters when the start-up grace ends (below): an entity that arrives late keeps the device
+  paused, restarts that cool-down and trips after ``device_grace_s`` like any other dropout.
+  Site signals have no grace period.
 * **Start-up grace** (``startup_grace_s``): from :meth:`Watchdog.begin_startup` (the first
   connect, every restored connection) until :meth:`Watchdog.end_startup` (Home Assistant reports
   that it is running) or the time limit, every scope is paused with ``safety.ha_starting`` and
@@ -166,7 +169,8 @@ class Watchdog:
         self._frozen_since: dict[str, tuple[float, datetime]] = {}
         self._connected = True
         self._grace: dict[str, _Grace] = {}
-        """Device scope -> its running grace period (only while the scope is ``NORMAL``)."""
+        """Device scope -> its running grace period (while the scope is ``NORMAL`` or in the
+        cool-down after the start-up grace)."""
         self._startup_until: datetime | None = None
         """End of the start-up grace; ``None`` = none is running."""
         self._waived: set[str] = set()
@@ -369,7 +373,9 @@ class Watchdog:
                     self._grace.pop(device_id, None)
             return False
         soft = all(f.kind is FaultKind.UNAVAILABLE for f in faults)
-        if not soft or limit <= 0 or self.state(device_id, now) is not ScopeState.NORMAL:
+        state = self.state(device_id, now)
+        settling = state is ScopeState.COOLDOWN and self._settling(device_id)
+        if not soft or limit <= 0 or not (state is ScopeState.NORMAL or settling):
             self._grace.pop(device_id, None)
             return False
         if grace is None:
@@ -377,9 +383,25 @@ class Watchdog:
             self._grace[device_id] = grace
         grace.ok_since = None
         if (now - grace.since).total_seconds() < limit:
+            if settling:
+                # Still paused, and the cool-down counts from the last missing value.
+                self._scopes[device_id].cleared_at = now
             return True
         self._grace.pop(device_id, None)
         return False
+
+    def _settling(self, device_id: str) -> bool:
+        """The device's cool-down is the one :meth:`end_startup` gave it for a waived fault.
+
+        An integration may deliver its entities a little after Home Assistant reports that it
+        is running (a cloud integration waits for its first answer). That is the same missing
+        input the start-up grace waived, so the device grace bridges it here as well instead of
+        reporting a trip for a device that never worked since the restart. The device stays
+        paused throughout, and every bridged check restarts the cool-down. A plausibility
+        cool-down (``safety.watchdog_cooldown``) is never bridged.
+        """
+        entry = self._scopes.get(device_id)
+        return entry is not None and entry.cooldown_reason == REASON_RECONNECT_COOLDOWN
 
     def grace_reason(self, device_id: str) -> Reason | None:
         """Why load increases of ``device_id`` are refused right now (device grace: an input is

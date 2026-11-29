@@ -396,21 +396,90 @@ def test_the_start_up_ends_at_its_time_limit_and_the_checks_are_strict_again() -
     assert wd.state(SITE_SCOPE, t) is ScopeState.SAFE
 
 
-def test_a_device_that_stays_away_after_the_start_up_trips_at_once() -> None:
-    """Its fault was waived, so it is in the cool-down when the start-up ends: no grace."""
+def test_an_entity_that_arrives_after_the_start_up_is_bridged_in_its_cool_down() -> None:
+    """A cloud integration delivers its entities a little after Home Assistant is running. The
+    device was waived, so it is in the reconnect cool-down: the device grace bridges the rest
+    of the wait there, the device stays paused and the cool-down counts from the last gap."""
     wd = Watchdog(SETTINGS)
     wd.begin_startup(T0)
     assert check(wd, 30, ok=False) == []
     wd.end_startup(at(40))
     assert wd.state("ac", at(40)) is ScopeState.COOLDOWN
-    assert check(wd, 45, ok=False) == ["unavailable"]
+    for seconds in (45, 50, 55, 60):
+        assert check(wd, seconds, ok=False) == []
+        assert wd.state("ac", at(seconds)) is ScopeState.COOLDOWN
+        assert wd.is_paused("ac", at(seconds))
+        assert wd.pause_reason("ac", at(seconds)) == REASON_RECONNECT_COOLDOWN
+    assert wd.grace_since("ac") == at(45)
+    assert check(wd, 65) == []
+    # counted from the last missing value (60 s), not from the end of the start-up (40 s)
+    assert wd.state("ac", at(40 + COOLDOWN)) is ScopeState.COOLDOWN
+    assert wd.state("ac", at(60 + COOLDOWN - 1)) is ScopeState.COOLDOWN
+    assert wd.pause_reason("ac", at(60 + COOLDOWN - 1)) == REASON_RECONNECT_COOLDOWN
+    assert wd.state("ac", at(60 + COOLDOWN)) is ScopeState.NORMAL
+
+
+def test_an_entity_that_stays_away_after_the_start_up_trips_after_the_grace_period() -> None:
+    wd = Watchdog(SETTINGS)
+    wd.begin_startup(T0)
+    assert check(wd, 30, ok=False) == []
+    wd.end_startup(at(40))
+    assert check(wd, 45, ok=False) == []
+    assert check(wd, 45 + GRACE - 1, ok=False) == []
+    assert check(wd, 45 + GRACE, ok=False) == ["unavailable"]
     assert wd.grace_since("ac") is None
-    reason = wd.pause_reason("ac", at(45))
+    reason = wd.pause_reason("ac", at(45 + GRACE))
     assert reason is not None
     assert reason.key == "safety.watchdog_unavailable"
-    assert check(wd, 50) == []
-    assert wd.pause_reason("ac", at(50)) == REASON_COOLDOWN
-    assert wd.state("ac", at(50 + COOLDOWN)) is ScopeState.NORMAL
+    back = 45 + GRACE + 5
+    assert check(wd, back) == []
+    assert wd.pause_reason("ac", at(back)) == REASON_COOLDOWN
+    # a plausibility cool-down is never bridged
+    assert check(wd, back + 5, ok=False) == ["unavailable"]
+    assert check(wd, back + 10) == []
+    assert wd.state("ac", at(back + 10 + COOLDOWN - 1)) is ScopeState.COOLDOWN
+    assert wd.state("ac", at(back + 10 + COOLDOWN)) is ScopeState.NORMAL
+
+
+def test_a_late_entity_that_flaps_gets_one_grace_period_and_never_shortens_the_cool_down() -> None:
+    wd = Watchdog(SETTINGS)
+    wd.begin_startup(T0)
+    assert check(wd, 30, ok=False) == []
+    wd.end_startup(at(40))
+    seconds = 45.0
+    tripped_at = None
+    while seconds < 200:
+        ok = int(seconds) % 20 == 0  # back for one check in four
+        if check(wd, seconds, ok=ok):
+            tripped_at = seconds
+            break
+        assert wd.is_paused("ac", at(seconds))  # never NORMAL in between
+        seconds += 5
+    assert tripped_at == 45 + GRACE  # one period from the first gap after the start-up
+
+
+def test_only_unavailable_is_bridged_in_the_start_up_cool_down() -> None:
+    wd = Watchdog(SETTINGS)
+    wd.begin_startup(T0)
+    assert check(wd, 30, ok=False) == []
+    wd.end_startup(at(40))
+    t = at(45)
+    assert kinds(wd.check_device(t, "ac", power(t, quality=Quality.INVALID), ON)) == ["invalid"]
+    assert wd.state("ac", t) is ScopeState.SAFE
+
+
+def test_a_cool_down_after_a_trip_before_the_restart_is_not_bridged() -> None:
+    """The device tripped for real before Home Assistant restarted: the start-up restarts that
+    cool-down but does not turn it into one that bridges."""
+    wd = Watchdog(SETTINGS)
+    check(wd, 0, ok=False)
+    assert check(wd, 60, ok=False) == ["unavailable"]
+    assert check(wd, 65) == []
+    wd.connection_lost(at(70))
+    wd.connection_restored(at(100))
+    assert check(wd, 105, ok=False) == []  # waived
+    wd.end_startup(at(120))
+    assert check(wd, 125, ok=False) == ["unavailable"]
 
 
 def test_a_device_that_drops_out_after_the_start_up_gets_its_grace_period() -> None:
