@@ -34,8 +34,9 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
   - New invariant **W1** (`check_sensor_grace`): no load increase while an input of the device
     is bridged; lowering, switching off and releasing stay possible. It reads the direction from
     the command and the observed control state (`command_raises`), never from a power estimate.
-    Judged again at the head of the write path and right before the write. Without a usable estimate `power_delta_w` now compares against the observed
-    level (`observed_level_w`), for every control kind and also outside a grace period.
+    Judged again at the head of the write path and right before the write. Without a usable
+    estimate `power_delta_w` now compares against the observed level (`observed_level_w`), for
+    every control kind and also outside a grace period.
   - Simulator: fault kind `starting`, scenarios `device_dropout` (10 s bridged, 120 s trips
     after 60 s), `device_flapping` (5 s gone every 20 s: one grace period, then the trip) and
     `ha_restart` (entities 40 s late: no trip, no notification) and `ha_restart_late` (one

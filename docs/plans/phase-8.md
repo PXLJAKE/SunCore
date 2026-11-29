@@ -60,8 +60,9 @@ notification. Everything here touches `safety/` and needs the `control-safety` r
   (a watched sensor or the control state) starts a clock; while it runs the device scope stays
   `normal`, nothing is released and the watchdog reports the grace
   (`Watchdog.grace_reason`). The gate passes it to the invariants; the new invariant
-  `check_sensor_grace` rejects every command that raises the load (`command_raises`, a command of
-  unknown power counts as a raise) with `safety.sensor_grace`. After the grace period the device trips as before
+  `check_sensor_grace` rejects every command that raises the load (`command_raises`, a command
+  of unknown power counts as a raise) with `safety.sensor_grace`. After the grace period the
+  device trips as before
   (release, cool-down). `invalid` and `stale` faults trip at once, and so does any fault while the
   scope is in its safe state or cool-down (a flapping sensor cannot shorten the cool-down). A
   per-device override is deferred to the device PR (8-G), which touches the device form anyway.
