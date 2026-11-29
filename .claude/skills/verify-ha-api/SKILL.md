@@ -11,7 +11,7 @@ prices). Never rely on memory for names and shapes.
 ## Sources, in order of authority
 
 | Topic | Primary source | GitHub mirror (works when the sites are blocked) |
-|---|---|---|
+| --- | --- | --- |
 | App config, ingress, Supervisor API | developers.home-assistant.io/docs/apps/… and /docs/api/supervisor/endpoints | `home-assistant/developers.home-assistant` `docs/apps/*.md`, `docs/api/supervisor/endpoints.md`; schema in `home-assistant/supervisor` `supervisor/apps/validate.py` |
 | WebSocket commands | developers.home-assistant.io/docs/api/websocket | `home-assistant/core` `homeassistant/components/websocket_api/commands.py`, `…/<domain>/websocket_api.py` |
 | Services/actions and responses | integration page on home-assistant.io | `home-assistant/core` `homeassistant/components/<domain>/services.py` and `services.yaml` |

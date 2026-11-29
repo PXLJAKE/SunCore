@@ -9,7 +9,7 @@ tut, was der **Regler** tut, was die **Sicherheitsschicht** garantiert und was d
 SunCore arbeitet auf zwei Zeitskalen.
 
 | Teil | Zeitskala | Aufgabe |
-|---|---|---|
+| --- | --- | --- |
 | Prognosen | Stunden bis Tage | Erwartete Solarerzeugung, Hausverbrauch und Preise. |
 | Planer | alle 15 Minuten und bei Ereignissen | Ein Plan für die nächsten 48 Stunden in 15-Minuten-Schritten. |
 | Regler | alle 5 Sekunden | Verteilt den echten Überschuss auf Geräte und Akku. |
@@ -64,7 +64,7 @@ mit einem Grund ablehnen. Sie bietet außerdem:
 Es gibt drei Modi, je Gerät und für das ganze System (der Gesamtmodus).
 
 | Modus | Was SunCore tut |
-|---|---|
+| --- | --- |
 | **Schatten** (Standard) | Berechnet und protokolliert, was es getan **hätte**. Schreibt nichts. |
 | **Assistiert** | Schlägt Aktionen im Panel vor und wartet auf deine Bestätigung. |
 | **Automatik** | Handelt selbstständig innerhalb aller Grenzen. |

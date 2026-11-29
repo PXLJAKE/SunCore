@@ -38,7 +38,7 @@ Per plan (harness cadence), SoC rebuilt from the charger trace, need = `(80 % - 
 the charger can still deliver in it.
 
 | Plan made | SoC % | Need Wh | Slot 0 booked Wh | Slot 0 possible Wh | Later slots Wh |
-|-----------|------:|--------:|-----------------:|-------------------:|---------------:|
+| --------- | ----: | ------: | ---------------: | -----------------: | -------------: |
 | 02:14:30  | 50.42 | 19717   | 2760             | 92                 | 16865          |
 | 03:14:30  | 65.69 |  9540   | 2760             | 92                 |  6688          |
 | 03:44:30  | 73.97 |  4020   | 2760             | 92                 |  1168          |
@@ -54,7 +54,7 @@ is only the first slot that is fictitious.
 Candidates checked:
 
 | Candidate | Result | Numbers |
-|-----------|--------|---------|
+| --------- | ------ | ------- |
 | Charging losses, planner vs sim | ruled out | both 0.9; stored = drawn * 0.9 to 1e-6 |
 | Capacity, origin of target | ruled out | 60 kWh in sim and spec; target 80 %, start 30 % |
 | 6 A floor | not causal | floor 4140 W used at 03:45-04:15 only as the plan's band |
@@ -144,7 +144,7 @@ regression `test_late_plans_still_bring_the_car_to_its_target` (`LATE_PLAN_EVERY
 Results:
 
 | Run | Final SoC | Drawn | Rejected / failed |
-|-----|----------:|------:|------------------:|
+| --- | --------: | ----: | ----------------: |
 | Service cadence (quarter + 20 s) | 81.15 % | 34098 Wh | 0 / 0 |
 | Late plans (870 s into the slot), before the fix | 77.35 % | 31567 Wh | 0 / 0 |
 | Late plans (870 s into the slot), after the fix | 79.94 % | 33293 Wh | 0 / 0 |

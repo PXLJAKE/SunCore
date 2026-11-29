@@ -9,7 +9,7 @@ modes** mean. The guides linked at the end go into detail.
 SunCore works on two time scales.
 
 | Part | Time scale | Job |
-|---|---|---|
+| --- | --- | --- |
 | Forecasts | hours to days | Expected solar production, house load and prices. |
 | Planner | every 15 minutes and on events | A plan for the next 48 hours in 15 minute steps. |
 | Controller | every 5 seconds | Distributes the real surplus to devices and the battery. |
@@ -62,7 +62,7 @@ It also provides:
 There are three modes, per device and for the whole system (the overall mode).
 
 | Mode | What SunCore does |
-|---|---|
+| --- | --- |
 | **Shadow** (default) | Calculates and logs what it **would have** done. Writes nothing. |
 | **Assisted** | Proposes actions in the panel and waits for your confirmation. |
 | **Automatic** | Acts on its own within all limits. |

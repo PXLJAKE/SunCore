@@ -37,7 +37,7 @@ Phase 3 write paths of devices (question 2).
 Where the concept and revision 1 overlapped or disagreed, the better solution was kept:
 
 | Topic | Revision 1 | Concept | Kept, and why |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Uncertainty | P10 PV in target constraints, flat "safety discount" | learnt error distribution per weather class, risk level cautious/balanced/bold → P10/P25/P50 | **Concept**, refined: the quantile is taken from the learnt distribution of the **net** energy error (PV error − load error) per weather class, not P10 PV and P90 load separately – taking both extremes at once double-counts caution and would keep the battery needlessly full. Solcast's own P10/P90 are used until 30 days of history exist. The flat discount is dropped. |
 | Risk default | – | open question | **cautious** (maintainer, 2026-10-16): targets met in 90 % of cases. |
 | "Battery first" | `prefer_full` strategy for the maintainer, controller rule from Phase 3 | morning buffer "battery first until X %", X rises with uncertainty; consumers before battery while the evening target is still reached; battery wins when the target gets tight | **Both combined:** the plan sends `BatteryBand.priority_until_soc_pct` = X. The controller compares it with the **live** SoC every tick (robust when the day deviates from the plan); above X, surplus goes to consumers while the plan says the evening target is reachable; when it is not, the plan sets the device bands to `allowed=False`/`max_power_w`. `prefer_full` = X is the max SoC (always battery first) – the maintainer's "always full when possible". |
@@ -280,7 +280,7 @@ Small stacked PRs (maintainer, 2026-10-16). 4-A uses the session branch; the oth
 code additionally the `control-safety` sign-off.
 
 | PR | Content | Depends on |
-|---|---|---|
+| --- | --- | --- |
 | 4-A `feat(core)` contracts | plan, WP1, WP2 | – |
 | 4-B `feat(storage)` time series | WP3 | 4-A |
 | 4-C `feat(tariff)` | WP4 | 4-B |
@@ -304,7 +304,7 @@ each PR under "Offene Fragen an den Maintainer".
 ## 4. Tests and verification
 
 | Layer | Tool | What |
-|---|---|---|
+| --- | --- | --- |
 | Series/contracts | pytest, hypothesis | resampling preserves energy, quantiles monotone, mixed 15/60 grids, DST days |
 | Adapters | pytest with fixtures from verified shapes | every forecast and price adapter; missing/partial data |
 | Blending/calibration/load | pytest, hypothesis | weights sum to 1, bias bounded, clipping excluded, controlled loads subtracted |
@@ -324,7 +324,7 @@ shadow and assisted run is the acceptance test.
 ## 5. Risks
 
 | # | Risk | Impact | Mitigation |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R1 | A battery write empties the battery or charges from the grid at the wrong time | money, backup reserve | battery starts in shadow, assisted needs confirmation, invariants property-tested, reserve + drift margin, `control-safety` sign-off, §3.5 fallback timer as hardware watchdog |
 | R2 | Kostal Modbus timeout and enabling unverified | adapter does nothing or does not fall back | §3.5 limits first; §3.4 out of scope; measurement before automatic |
 | R3 | Solve time on a Pi 4 > 10 s | stale plans | LP first, few binaries, warm start, budget 8 s + heuristic; CI arm runner as proxy (budget 3 s); the maintainer runs amd64, a Pi 4 needs a volunteer |

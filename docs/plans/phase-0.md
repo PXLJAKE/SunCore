@@ -46,7 +46,7 @@ Short, sourced notes. Each note ends with a "Verified on <date> against
 go into the ADRs.
 
 | File | Content | Primary sources |
-|---|---|---|
+| --- | --- | --- |
 | `ha-apps.md` | App (add-on) repository layout, `config.yaml` keys (`ingress`, `panel_admin`, `watchdog`, `services: mqtt:want`, `map`, `backup_exclude`, `image`, `arch`), Supervisor API (info, services/mqtt, addons/self), builder action, app linter, supported architectures | developers.home-assistant.io (add-ons section), `home-assistant/builder`, `frenck/action-addon-linter`, `home-assistant/addons-example` |
 | `ha-websocket-api.md` | Auth with Supervisor token vs long-lived token, `subscribe_entities`/`subscribe_trigger`, `call_service`, entity/device/area registries, `energy/get_prefs`, `recorder/statistics_during_period`, `recorder/import_statistics`, `weather/get_forecasts` action | developers.home-assistant.io (WebSocket API), HA core source for message shapes |
 | `mqtt-discovery.md` | Discovery payload format (device-based discovery), availability, retained config, supported platforms for our entities (sensor, binary_sensor, switch, select, number, button), how an app gets broker credentials via Supervisor services API | home-assistant.io/integrations/mqtt, developers docs |
@@ -67,7 +67,7 @@ maintainer accepts or changes it in PR review. Current leanings, to be
 confirmed by WP1:
 
 | ADR | Topic | Leaning |
-|---|---|---|
+| --- | --- | --- |
 | 0001 | Backend stack | Python 3.12+, asyncio, FastAPI, Pydantic v2, structlog |
 | 0002 | Frontend framework and charts | Svelte 5 + Vite + TypeScript, Apache ECharts |
 | 0003 | Optimiser / solver | HiGHS via `highspy` (LP first, MILP where needed), heuristic fallback; decision depends on `solver-on-aarch64.md` |
@@ -134,7 +134,7 @@ scaffold if the framework decision changes).
 ### WP6 – CI workflows (`.github/workflows/`)
 
 | Workflow | Jobs | Must be green in the Phase 0 PR |
-|---|---|---|
+| --- | --- | --- |
 | `ci.yml` | ruff check + format, mypy, pytest with coverage upload as artifact | yes |
 | `addon-lint.yml` | `frenck/action-addon-linter` for `addon/suncore` and `addon/suncore-beta` | yes |
 | `docs-lint.yml` | markdownlint, link check for `docs/` (internal links only, external links in warn mode) | yes |
@@ -199,7 +199,7 @@ level in this session. No parallel fan-out larger than two subagents.
 ## 5. Risks
 
 | Risk | Impact | Mitigation |
-|---|---|---|
+| --- | --- | --- |
 | Network policy of the cloud session blocks developer docs or PyPI | research incomplete | mark `UNVERIFIED`, list in the PR, re-verify in a session with access |
 | `highspy` has no usable aarch64 wheel or is too slow on a Pi 4 | solver choice changes | ADR-0003 documents the fallback (scipy `milp`/HiGHS bundled in scipy, OR-Tools) and a benchmark task in Phase 4 |
 | HA renames or changes app keys again (Add-ons → Apps naming) | scaffold rejected by linter | app linter in CI, research note pinned to a documentation date |

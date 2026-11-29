@@ -12,7 +12,7 @@ A short description of the plug and the safety net is also in
 ## 1. Start methods
 
 | Method (template) | How SunCore starts the appliance |
-|---|---|
+| --- | --- |
 | **Smart plug** (`generic.program_plug`) | A `switch` plug in front of the appliance. SunCore switches the plug **off** right after arming (while the appliance still draws almost nothing) and **on** at the planned start. The appliance must resume its programme when power returns. |
 | **Remote start** (`generic.program_remote`) | A `switch` entity that starts the appliance. It is switched on once and **never off**. A `button` entity is not supported yet. |
 | **Notify** (`generic.program_notify`) | SunCore writes nothing. At the planned start it sends a "start the washing machine now" notification and you start the appliance. |

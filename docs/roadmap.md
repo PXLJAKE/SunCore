@@ -10,7 +10,7 @@ acceptance criteria. Status legend: ⬜ not started · 🟨 in progress ·
 Goal: an approved, verifiable plan. No feature code.
 
 | Milestone | Acceptance |
-|---|---|
+| --- | --- |
 | Research notes | `docs/research/` complete, every fact sourced or `UNVERIFIED` |
 | ADRs 0001–0011 | each with recommendation; maintainer accepted or amended |
 | Architecture, roadmap, STATUS | `docs/architecture.md` renders (8 Mermaid diagrams verified), roadmap and STATUS exist |
@@ -25,7 +25,7 @@ Goal: installable app that connects to HA and shows the "Now" view in shadow
 mode.
 
 | Milestone | Acceptance |
-|---|---|
+| --- | --- |
 | Image build and publish | multi-arch images on GHCR, Cosign-signed, beta app installs from the repository on HA OS |
 | HA connector | authenticates via Supervisor, `subscribe_entities` with staleness tracking, reconnect with back-off, `/health` reflects state |
 | Storage | config store with migrations, export/import JSON |
@@ -43,7 +43,7 @@ hand in a minimal settings page, sees live flows.
 Implemented in PRs 2-A to 2-D; waiting for the maintainer's test on HA OS.
 
 | Milestone | Acceptance | Status |
-|---|---|---|
+| --- | --- | --- |
 | Wizard steps 1–6, 9, 10 | region, energy-dashboard import, grid, PV, battery, tariff, mode, summary with system check | ✅ |
 | Entity auto-detection | candidates ranked by device class, unit, integration, area; sign check live | ✅ |
 | Device model + template schema v1 | Pydantic models, generated JSON Schema, CI validation | ✅ |
@@ -62,7 +62,7 @@ Implemented in PRs 3-A to 3-C; waiting for the maintainer's shadow-mode test and
 switched to automatic.
 
 | Milestone | Acceptance | Status |
-|---|---|---|
+| --- | --- | --- |
 | Controller | surplus computation, priority allocation, hysteresis, min run/pause, no oscillation (simulator test with cloud flicker) | ✅ |
 | Safety | invariants property-tested, modes shadow/assisted/automatic per device, override detection, watchdogs, fail-safe | ✅ |
 | Power models | measured, counter-derived (LG ThinQ Wh), learned, nominal – equal behaviour in simulator | ✅ |
@@ -82,7 +82,7 @@ Implemented in the stacked PRs 4-A…4-I ([`plans/phase-4.md`](plans/phase-4.md)
 the plan in shadow mode and the battery to assisted).
 
 | Milestone | Acceptance | Status |
-|---|---|---|
+| --- | --- | --- |
 | Forecast adapters | Solcast, Forecast.Solar, Open-Meteo Solar Forecast, generic attribute; blending and bias calibration; accuracy stats (the built-in fallback moved to Phase 6) | ✅ |
 | Load forecast | profiles from statistics (weekday/holiday/temperature), controlled loads excluded | ✅ |
 | Risk model and buffers | learnt net error per weather class, risk level cautious/balanced/bold, morning buffer, evening target | ✅ |
@@ -104,7 +104,7 @@ in shadow, enabling the Kostal `Battery:MinSoc` entity, the battery to assisted)
 Plan: [`plans/phase-5.md`](plans/phase-5.md) (stacked PRs 5-A…5-L, #38–#50).
 
 | Milestone | Acceptance | |
-|---|---|---|
+| --- | --- | --- |
 | Plan chart | price, P10–P90 PV, load, SoC, flows, device Gantt, zoom/pan, tooltips with reasons | ✅ |
 | History | day/week/month/year, autarky, self-consumption, cost vs baselines, Sankey, heatmap, cycles, forecast skill | ✅ |
 | Decision log UI | filters, "why did X switch at Y" | ✅ |
@@ -126,7 +126,7 @@ HA entities for grid, EV, program and heat pump, the inverter verification dialo
 for a few per-device grid settings (see `STATUS.md`, "Open - Phase 7").
 
 | Milestone | Acceptance |
-|---|---|
+| --- | --- |
 | MQTT discovery | entities, switches, selects, numbers, buttons, events; works without broker (hint) |
 | Notifications | errors, cheap windows, "start washing machine now" |
 | Wallbox / EV | modes, 1/3-phase, target SoC by time, evcc as actor |
@@ -137,7 +137,7 @@ for a few per-device grid settings (see `STATUS.md`, "Open - Phase 7").
 ## Phase 7 – Release 1.0 ⬜
 
 | Milestone | Acceptance |
-|---|---|
+| --- | --- |
 | Docs site | MkDocs Material, en + de, screenshots from demo mode |
 | Weblate | project live, badge in README |
 | Community files complete | templates, discussions, compatibility list generated |

@@ -34,7 +34,7 @@ assistiert gehst.**
 ## 2. Was SunCore tut
 
 | Aspekt | Verhalten |
-|---|---|
+| --- | --- |
 | SG-Zustand 2 (normal) | Der Ruhezustand. |
 | SG-Zustand 3 (verstärkt) | Bei Überschuss und wenn der Speicher unter dem Maximum des Komfortbands liegt. |
 | SG-Zustand 4 (Zwang ein) | **Nur mit deiner ausdrücklichen Freigabe** (`allow_forced`). Standardmäßig aus. |

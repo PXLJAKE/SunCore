@@ -129,7 +129,7 @@ rules, all enforced by AST tests:
 Package map (ADR-0001):
 
 | Package | Responsibility | Depends on |
-|---|---|---|
+| --- | --- | --- |
 | `suncore/core` | Domain model: `Site`, `Asset`, `Signal`, `Capability`, `Plan`, `Intent`, `Decision`, `Reason`, units and signs; config sections (`mqtt`, `notifications`, `inverter`, grid with peak shaving, §14a, backup); `grid` resolvers; `flex` (EV modes and targets, program jobs); `thermal` (RC model, COP); `sgready`; `inverter` helpers | stdlib, pydantic |
 | `suncore/ha` | `HAConnection` (Supervisor or Direct transport), entity subscription with staleness tracking, service calls with read-back, write rate limiter, registry queries, notify allowlist | core, aiohttp, templates |
 | `suncore/ha/mqtt` | The HA entity surface (ADR-0016): broker lookup (Supervisor or manual), discovery payloads from a catalogue, state publisher with deadbands, event entity, command handler (parse, validate, rate limit, dispatch to a port), `no_broker` status and hint | core, ha, i18n, aiomqtt |
@@ -430,7 +430,7 @@ for `safe_state_cooldown_s` (120 s).
 takeover (climate: set-point and HVAC mode). Paths:
 
 | Trigger | Urgency | Notes |
-|---|---|---|
+| --- | --- | --- |
 | Emergency stop, shutdown, crash recovery, site trip, three failed writes | at once | bounded by `release_deadline_s` (10 s) where it blocks a stop |
 | Mode lowered to shadow, device trip, restored connection, pause | deferred | writing stops at once; the write waits for the device's min run or pause time (`release_due_ts`, persisted, executed by `poll`) |
 | Configuration change (`gate.handover(keep)`) | unchanged devices deferred, changed ones at once | the successor stack executes the deferral (`recover(after_handover=True)`); a failed release survives in `predecessor` |

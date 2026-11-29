@@ -180,7 +180,7 @@ Proposed: **1A, 2B, 3B, 4B, 5B, 6B.**
 `safety.battery_*`):
 
 | # | Invariant |
-|---|---|
+| --- | --- |
 | B1 | `min_soc_pct` written (after rounding to the device step, rounded up) is never below `effective_reserve_pct` |
 | B2 | `grid_charge_w ≤ min(model.max_charge_w, adapter limit, band.grid_charge_max_w, import headroom)`; 0 when any bound is unknown |
 | B3 | `grid_charge_w > 0` only with a fresh plan interval allowing it, the live policy check, SoC below max |

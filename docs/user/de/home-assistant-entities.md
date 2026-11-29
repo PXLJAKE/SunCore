@@ -47,7 +47,7 @@ die Sprache von Home Assistant). Automationen, die einen Aufzählungszustand wie
 prüfen, hängen deshalb an der Sprache. Nimm stattdessen die Binärsensoren und den Schalter.
 
 | Entität | Art | Bedeutung |
-|---|---|---|
+| --- | --- | --- |
 | Status | Sensor | Startet, läuft, Not-Aus, Home Assistant nicht erreichbar |
 | Betriebsmodus | Sensor | Schatten, assistiert oder automatisch (Gesamtmodus) |
 | Verfügbarer Überschuss | Sensor | Der sichere Überschuss, den die Steuerung sieht, in W |
@@ -100,7 +100,7 @@ nachgeholt: Eines, das länger als fünf Minuten auf den Broker wartete, entfäl
 ## 3. Befehle und was abgelehnt wird
 
 | Befehl | Ergebnis |
-|---|---|
+| --- | --- |
 | Not-Aus | Immer ausgeführt, nie begrenzt, nie abgelehnt. |
 | „Automatisch“ ausschalten (gesamt oder je Gerät) | Immer ausgeführt. Absenken geht in den Schatten. |
 | Pause, Boost, Fortsetzen, Neu planen | Wie im Panel ausgeführt. Ein Gerät im Schatten wird trotzdem nicht beschrieben. |

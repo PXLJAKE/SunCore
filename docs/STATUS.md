@@ -2053,7 +2053,7 @@ Each was built with the proposed default; the answer may change that default.
 ## Known problems and `UNVERIFIED` items
 
 | Item | Where | Needed to resolve |
-|---|---|---|
+| --- | --- | --- |
 | 7-O security: whether an app with `NET_ADMIN` on the `hassio` bridge can spoof the ingress peer 172.30.32.2; Docker applying `docker-default` AppArmor when the Supervisor names no profile; whether HA onboarding sets a backup encryption key by default; the affected option of the ECharts advisory GHSA-fgmj-fm8m-jvvx; keyless Cosign in the HA builder; the Mosquitto ACL default (from its docs) | `docs/security/review-1.0.md` | Docker and builder source; the advisory text; maintainer's HA backup settings |
 | 7-O: the action SHA pins were resolved with `git ls-remote` but not run in CI in the session | `.github/workflows/*.yml` | first CI run of the 7-O PR |
 | 7-I diagnostics: the HA core version is read from the `version` key of `get_config` (documented in `docs/research/ha-websocket-api.md`, verified there against `Config.as_dict`) with `auth_ok` `ha_version` as the fallback; the simulator's `get_config` has neither, so the demo shows `null` until a test sets it | `suncore/app/runtime.py` `_remember_ha_version` | Look at the export on a real Home Assistant |

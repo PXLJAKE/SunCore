@@ -277,7 +277,7 @@ CLAUDE.md asks for one topic per PR. Proposal – four PRs, each reviewed by
 `control-safety`:
 
 | PR | Content | Depends on |
-|---|---|---|
+| --- | --- | --- |
 | 1-A `feat(core,safety,storage)` | WP1, WP2, WP4 | – |
 | 1-B `feat(ha,api,sim)` | WP3, WP5, WP6 | 1-A |
 | 1-C `feat(frontend)` | WP7, WP8 | 1-B |
@@ -300,7 +300,7 @@ frontend checks after every WP and commit per WP.
 ## 4. Tests and verification
 
 | Layer | Tool | What |
-|---|---|---|
+| --- | --- | --- |
 | Python unit | pytest, hypothesis, pytest-asyncio | core units/signs/balance, safety gate properties, storage migrations, WS protocol, back-off, redaction |
 | Python integration | pytest + fake HA WS server; `-m simulator` | connector end-to-end, demo-mode stack, scenarios |
 | API | httpx ASGI client | all endpoints, peer check, live WS |
@@ -316,7 +316,7 @@ validated by CI only; everything else runs locally before each push.
 ## 5. Risks
 
 | # | Risk | Impact | Mitigation |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R1 | A dependency has no musllinux aarch64 wheel | image build fails | check wheels per dependency before adding; drop optional extras (`uvloop`, `httptools`); Debian base image is ADR-0001's escape hatch |
 | R2 | Ingress iframe does not expose HA theme variables | UI does not follow the user's HA theme | own light/dark defaults via `prefers-color-scheme`; spike result recorded in STATUS |
 | R3 | `init: false` vs s6-overlay of the base image behaves differently than assumed | app does not start or ignores SIGTERM | verify against base image source before changing; smoke test catches start failures |

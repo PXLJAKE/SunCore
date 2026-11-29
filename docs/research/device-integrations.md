@@ -27,7 +27,7 @@ A role matcher is therefore a conjunction of these fields, and entities of
 the same physical unit are tied together by the **same `device_id`**:
 
 | Role | domain | platform | translation_key | device_class | unit |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | LG air conditioner (control) | `climate` | `lg_thinq` | `climate_air_conditioner` | – | – |
 | LG energy today | `sensor` | `lg_thinq` | `energy_usage_today` | `energy` | `Wh` |
 | LG energy yesterday | `sensor` | `lg_thinq` | `energy_usage_yesterday` | `energy` | `Wh` |
@@ -226,7 +226,7 @@ They are created for **every** ThinQ device whose API exposes the
 not only air conditioners. Four sensors per property:
 
 | `key` | translation_key (`strings.json` name) | state_class | update |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `today` | `energy_usage_today` ("Energy today") | `total`, `last_reset` at local midnight | hourly |
 | `yesterday` | `energy_usage_yesterday` ("Energy yesterday") | `total` | daily |
 | `this_month` | `energy_usage_this_month` ("Energy this month") | `total_increasing` | daily |
@@ -333,7 +333,7 @@ The service device is named **"Solcast PV Forecast"**, manufacturer `BJReplay`,
 `translations/en.json`; not observed live).
 
 | translation_key (= `unique_id`) | Name | Unit | device_class | state_class | Notes |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | `total_kwh_forecast_today` | Forecast Today | kWh | energy | total | day total, attributes below |
 | `total_kwh_forecast_tomorrow` | Forecast Tomorrow | kWh | energy | total | attributes below |
 | `total_kwh_forecast_d3` … `_d7` | Forecast Day 3 … | kWh | energy | total | number controlled by the advanced option `forecast_day_entities` (min 8, max 14, default 8, i.e. `d3`..`d7` by default; verified 2026-10-16 at tag `v4.6.1`, see `integrations.md`) |

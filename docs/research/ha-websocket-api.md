@@ -42,7 +42,7 @@ the connector takes the URL and token as parameters.
 ## Commands SunCore needs
 
 | Type | Fields | Use |
-|---|---|---|
+| --- | --- | --- |
 | `subscribe_entities` | `entity_ids` (optional list) | live states of the configured sensors, compressed format below |
 | `subscribe_events` | `event_type` (one per call) | `state_changed` fallback, `call_service` observation |
 | `subscribe_trigger` | `trigger` (automation trigger syntax) | manual-override detection (numeric/state triggers) |
@@ -82,7 +82,7 @@ relative to `homeassistant/`; line numbers refer to that commit.
 ### Commands and admin requirement
 
 | Type | Source | Admin | Result |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `config/entity_registry/list_for_display` | `components/config/entity_registry.py:70-95` | no | `{entity_categories, entities[]}` compact, **without disabled entities** |
 | `config/entity_registry/list` | `components/config/entity_registry.py:39-67` | no | array of full-ish entries |
 | `config/entity_registry/get` / `get_entries` | same file, `:98-150` | no | `get` returns the extended dict (adds `device_class`, `original_device_class`, `capabilities`, `aliases`, `original_icon`) |
@@ -103,7 +103,7 @@ use all list commands above because none of them is gated.
 are **absent** when empty:
 
 | Key | Meaning |
-|---|---|
+| --- | --- |
 | `ei` | `entity_id` |
 | `pl` | `platform` (integration domain, e.g. `lg_thinq`) |
 | `di` | `device_id` |
@@ -166,7 +166,7 @@ The displayed device name is `name_by_user` or else `name`.
 ### Registry update events
 
 | Event type | Constant | `data` | Source |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `entity_registry_updated` | `helpers/entity_registry.py:85-87` | `{action: create\|remove\|update, entity_id, changes?, old_entity_id?}` (`changes` only for `update`, `old_entity_id` on rename) | `:155-170` |
 | `device_registry_updated` | `helpers/device_registry.py:79-81` | `{action: create\|remove\|update, device_id, changes?, device?}` (`device` only on `remove`) | `:335-360` |
 | `area_registry_updated` | `helpers/area_registry.py:36-38` | `{action: create\|remove\|update\|reorder, area_id}` (`area_id` null for `reorder`) | `:66-70` |
@@ -237,7 +237,7 @@ battery and device entries. For grid and battery a `power_config` may be
 present (`PowerConfig`, `data.py:66-96`), exactly one of:
 
 | Form | Keys | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | standard | `stat_rate` | single sensor, positive = discharge / from grid, negative = charge / to grid |
 | inverted | `stat_rate_inverted` | single sensor with opposite polarity |
 | two sensors | `stat_rate_from` + `stat_rate_to` | both positive; net = from − to (battery: discharge − charge; grid: consumption − return) |
@@ -356,7 +356,7 @@ Read from `home-assistant/core` `dev` `5cfe9aad7cb428c2c2ebb449719ae81976780de1`
 **`recorder/statistics_during_period`** (`websocket_api.py:288-311`), not admin-gated:
 
 | Field | Type | Notes |
-|---|---|---|
+| --- | --- | --- |
 | `type` | `"recorder/statistics_during_period"` | |
 | `start_time` | string, required | `dt_util.parse_datetime`; a value **without UTC offset is read in the HA time zone** (`dt_util.as_utc` assumes `DEFAULT_TIME_ZONE`); send ISO 8601 with offset. Invalid -> error `invalid_start_time` |
 | `end_time` | string, optional | exclusive end; omitted = everything from `start_time` on; invalid -> `invalid_end_time` |
@@ -504,7 +504,7 @@ Read from `home-assistant/core` `dev` `5cfe9aad7cb428c2c2ebb449719ae81976780de1`
   `services.yaml`):
 
   | Field | Type | Notes |
-  |---|---|---|
+  | --- | --- | --- |
   | `address` | int >= 0, required | register address; the schema has **no upper bound or 16-bit check** (`cv.positive_int`) |
   | `value` | required | either a single non-negative int, or a list of non-negative ints; **each is one 16-bit register word as an unsigned int** (negative numbers are rejected by `NonNegative`, so signed values (S16) must be sent as two's complement `v & 0xFFFF`); a value above 65535 is not range-checked by HA and fails inside pymodbus |
   | `slave` **or** `unit` | int >= 0, optional, mutually exclusive (`Exclusive(…, "unit")`) | Modbus device/unit id; `slave` is the documented field (`services.yaml` min 1 max 255), `unit` is an accepted alias (`ATTR_UNIT = "unit"`); default **1** when both are absent (`service.data.get(ATTR_SLAVE, service.data.get(ATTR_UNIT, 1))`). The hub's own `slave` config option is **not** used as default for the service |
@@ -578,7 +578,7 @@ run against a live HA unless it says so.
 ### Services and fields
 
 | Service | Fields (exact names) | Registration / validation (source) |
-|---|---|---|
+| --- | --- | --- |
 | `switch.turn_on`, `switch.turn_off` | none (target only) | `switch/services.py`; `ToggleEntity.async_turn_on/off`; no `required_features` |
 | `input_boolean.turn_on`, `input_boolean.turn_off` | none (target only) | `input_boolean/services.py` (`component.async_register_entity_service(SERVICE_TURN_ON, None, "async_turn_on")`) |
 | `climate.set_temperature` | `temperature` (float), or `target_temp_low` + `target_temp_high` (both floats, `Inclusive` group), optional `hvac_mode` (`Coerce(HVACMode)`) | `climate/services.py` `SET_TEMPERATURE_SCHEMA`; `required_features` = `[TARGET_TEMPERATURE, TARGET_TEMPERATURE_RANGE]` (either) |
@@ -708,7 +708,7 @@ Error result (`websocket_api/messages.py` `error_message`):
 (`websocket_api/const.py`, mapping in `handle_call_service`):
 
 | Cause | `error.code` | message |
-|---|---|---|
+| --- | --- | --- |
 | Service does not exist | `not_found` | "Service {domain}.{service} not found." |
 | Schema error (`probatio.Invalid`: missing/extra/mistyped field, bad `HVACMode`) | `invalid_format` | `str(err)` of the schema error |
 | `ServiceValidationError` (range, unknown option/mode, `ServiceNotSupported`, missing feature, integration validation) | `service_validation_error` | "Validation error: {text}" |
@@ -734,8 +734,8 @@ Facts from `helpers/service.py`, `helpers/entity.py`, `core.py`, `websocket_api/
    dropped and the new state gets a fresh `Context(id=<ULID>)` with `user_id = None` and
    `parent_id = None`.
 3. The state's context is only replaced when the state actually changes. If a write has the same
-   state and the same attributes, no `state_changed` event is fired and the stored state (including its
-   context) is kept; only `last_reported` moves (`core.py:2485-2502`).
+   state and the same attributes, no `state_changed` event is fired and the stored state (including
+   its context) is kept; only `last_reported` moves (`core.py:2485-2502`).
 4. State changes that an integration produces itself (push from the cloud or the device, polling,
    coordinator refresh) are written without a context: `Context(id=<ULID>)`, `user_id = None`,
    `parent_id = None` (`core.py:2482-2483`). A change started in the HA frontend has `user_id` =

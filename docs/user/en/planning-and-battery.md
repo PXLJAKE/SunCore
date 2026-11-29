@@ -62,7 +62,7 @@ SunCore does not call a weather service by itself. It reads the forecasts of int
 have installed, in setup step 4 (**Solar**, section **Forecast sources**):
 
 | Source | Notes |
-|---|---|
+| --- | --- |
 | Solcast | Reads the integration's forecast attributes (P10, P50, P90), or its read-only query action. SunCore never calls the Solcast API. |
 | Forecast.Solar | The core integration, read through the Energy dashboard. With several entries you choose the one for this plant. |
 | Open-Meteo Solar Forecast | The HACS integration. |
@@ -161,8 +161,8 @@ price contains** choose **Spot price only (fees and taxes on top)**, switch on *
 price into my end price** and enter the multiplier, grid fee, levies, margin and VAT (end price =
 (spot × multiplier + grid fee + levies + margin) × (1 + VAT)); optional time-variable grid fees
 (section 14a EnWG module 3) can be added as time windows. The formula is **only for spot
-prices**: Tibber's `price` is an all-in end price (choose **End price (everything included)**), and a
-fixed price needs no formula. A source that delivers bare spot prices **without** a formula is
+prices**: Tibber's `price` is an all-in end price (choose **End price (everything included)**), and
+a fixed price needs no formula. A source that delivers bare spot prices **without** a formula is
 refused by the planner: it plans without price optimisation (self-sufficiency only) and says so
 ("delivers bare spot prices and no price formula is configured"), and the system check warns.
 
@@ -189,7 +189,7 @@ Forecasts are wrong sometimes, and the battery should not run empty because of i
 level** says how sure the plan must be to reach the battery targets:
 
 | Risk level | Plans for | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | **Cautious** (default) | a poor forecast (90 %) | The targets are met in about **9 of 10 cases**. |
 | **Balanced** | 75 % | The targets are met in about 3 of 4 cases. |
 | **Bold** | the median forecast | The targets are met in about half of the cases. |
@@ -223,7 +223,7 @@ you and always win over what is learnt.
 ### Strategies
 
 | Strategy (step 5) | What it does |
-|---|---|
+| --- | --- |
 | **Self-consumption** (default) | Learnt buffers as above; the battery covers the night and bridges a poor next day where that pays. |
 | **Keep the battery as full as possible** (`prefer_full`) | "Battery first" up to the maximum charge, always. Consumers only get surplus the battery cannot take. |
 | **Reach a target by a time** (`target_by_time`) | Uses the goal of step 8 (target charge and time) as a firm target, on top of the buffers. |
@@ -263,7 +263,7 @@ The battery has its own **Battery** card on the **Now** view and its own mode, l
 ![Battery card and next planned actions on the Now view](../assets/screenshots/now-battery-tablet-light-en.png)
 
 | Mode | What SunCore does with the battery |
-|---|---|
+| --- | --- |
 | **Shadow mode** (default) | Calculates and shows what it **would** set ("SunCore would set"). Writes nothing. |
 | **Assisted mode** | Proposes limits under **Suggestions waiting for you**; **Confirm** carries one out, and it still passes the safety checks. |
 | **Automatic mode** | Writes limits itself within all limits. |

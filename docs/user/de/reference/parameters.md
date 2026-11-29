@@ -19,7 +19,7 @@ Registry in `suncore/core/params.py` ist die einzige Quelle der Expertenseite, d
 ## Regler und Sicherheit
 
 | Schlüssel | Typ | Einheit | Standard | Bereich | Markierung | Beschreibung |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `controller.balance_tolerance_pct` | float | % | 20 | 5 – 30 | Sicherheit | **Toleranz der Leistungsbilanz in Prozent.** Relativer Anteil der Bilanztoleranz. Eine größere Toleranz akzeptiert schlechtere Daten und ist deshalb begrenzt. Gespeichert im Abschnitt `expert`. |
 | `controller.balance_tolerance_w` | float | W | 500 | 100 – 1000 | Sicherheit | **Toleranz der Leistungsbilanz.** Der gemessene Hausverbrauch darf um diesen Betrag von PV plus Netz minus Akku abweichen, bevor die Daten als widersprüchlich gelten. Eine größere Toleranz akzeptiert schlechtere Daten und ist deshalb begrenzt. Gespeichert im Abschnitt `expert`. |
 | `controller.default_hysteresis_delay_s` | float | s | 60 | 0 – 3600 | – | **Standard-Hysterese (Zeit).** Wie lange eine Bedingung gelten muss, bevor ein Gerät schaltet, für Geräte ohne eigene Einstellung. Gespeichert im Abschnitt `expert`. |
@@ -45,7 +45,7 @@ Registry in `suncore/core/params.py` ist die einzige Quelle der Expertenseite, d
 ## Planer und Solver
 
 | Schlüssel | Typ | Einheit | Standard | Bereich | Markierung | Beschreibung |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `planner.budget_s` | float | s | 8 | 0.5 – 120 | Was-wäre-wenn | **Zeitbudget des Solvers.** Zeit, die ein Planerlauf höchstens brauchen darf. Verfehlt der Solver sie, deckt der einfache Heuristik-Plan die Lücke. Gilt ab dem nächsten Lauf. Gespeichert im Abschnitt `expert`. |
 | `planner.min_event_gap_s` | float | s | 60 | 10 – 3600 | – | **Mindestabstand ausgelöster Läufe.** In dieser Zeit wird höchstens ein Planerlauf durch ein Ereignis gestartet (Preis, Prognose oder Konfigurationsänderung). Gespeichert im Abschnitt `expert`. |
 | `planner.mip_gap` | float | ratio | 0.01 | 0 – 0.5 | Was-wäre-wenn | **Optimalitätslücke des Solvers.** Relativer Abstand zum Optimum, bei dem der Solver aufhört. Kleiner ist genauer und langsamer. Gespeichert im Abschnitt `expert`. |
@@ -57,13 +57,13 @@ Registry in `suncore/core/params.py` ist die einzige Quelle der Expertenseite, d
 ## Tarif
 
 | Schlüssel | Typ | Einheit | Standard | Bereich | Markierung | Beschreibung |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `tariff.export.negative_reference_entity` | entity | – | nicht gesetzt | – | – | **Spotpreis-Sensor für die Negativpreis-Regel.** Optionaler Sensor mit dem Spotpreis je kWh. Bei einem All-in-Tarif wie Tibber ist der Spotpreis unbekannt, die Regel beurteilt dann den Endpreis des Bezugs. Mit diesem Sensor beurteilt sie für den aktuellen Zeitabschnitt den echten Spotpreis; spätere Abschnitte nutzen weiter den Endpreis. Leer belässt den Endpreis. Gespeichert im Abschnitt `tariff` unter `export.negative_reference_entity`. |
 | `tariff.export.remunerate_negative` | bool | – | aus | – | – | **Auch bei negativen Preisen vergütet.** Einschalten, wenn Ihre Anlage auch in Stunden mit negativem Spotpreis eine Einspeisevergütung erhält (zum Beispiel ältere Anlagen, für die § 51 EEG nicht gilt). Dann wird die Regel der Region „keine Vergütung“ nicht auf Ihren Einspeisepreis angewendet. Aus belässt die Regel der Region. Gespeichert im Abschnitt `tariff` unter `export.remunerate_negative`. |
 
 ## Prognose
 
 | Schlüssel | Typ | Einheit | Standard | Bereich | Markierung | Beschreibung |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `forecast.learning.load_ml_mode` | enum | – | shadow | `off` / `shadow` / `auto` | – | **ML-Lastmodell.** Aus: nicht verwendet. Schatten: läuft parallel und wird nur bewertet und angezeigt. Automatisch: wird verwendet, wenn es in der Genauigkeitsstatistik die Profilprognose schlägt. Gespeichert im Abschnitt `forecast` unter `learning.load_ml_mode`. |
 | `forecast.learning.min_history_days` | int | d | 30 | 1 – 365 | – | **Tage Historie vor dem Lernen.** Solange weniger Tage Historie vorliegen, sammeln Kalibrierung und das ML-Lastmodell nur Statistiken und ändern nichts. Gespeichert im Abschnitt `forecast` unter `learning.min_history_days`. |

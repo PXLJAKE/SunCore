@@ -24,7 +24,7 @@ Open **Settings → Notifications**.
 ## 2. What is announced
 
 | Category | Default | Examples | Quiet hours |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Errors | on, persistent | a device tripped by the watchdog, three failed writes in a row, the planner has produced no plan for 1 h, MQTT lost for 15 min | not held back |
 | Safety | on, persistent | emergency stop and its end, island operation and its end, grid operator limit (§14a) and its end, a Home Assistant raise that was refused | not held back |
 | Proposals | on | an assisted proposal, with buttons where possible | held back |

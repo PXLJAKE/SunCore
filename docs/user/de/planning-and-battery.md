@@ -65,7 +65,7 @@ SunCore ruft von sich aus keinen Wetterdienst auf. Es liest die Prognosen von In
 du installiert hast, im Einrichtungsschritt 4 (**Photovoltaik**, Abschnitt **Prognosequellen**):
 
 | Quelle | Hinweise |
-|---|---|
+| --- | --- |
 | Solcast | Liest die Prognose-Attribute der Integration (P10, P50, P90) oder deren lesende Abfrage-Aktion. SunCore ruft nie die Solcast-API auf. |
 | Forecast.Solar | Die Core-Integration, gelesen über das Energie-Dashboard. Bei mehreren Einträgen wählst du den für diese Anlage. |
 | Open-Meteo Solar Forecast | Die HACS-Integration. |
@@ -197,7 +197,7 @@ Prognosen liegen manchmal daneben, und der Akku soll deshalb nicht leerlaufen. D
 **Risikostufe** sagt, wie sicher der Plan die Akkuziele erreichen muss:
 
 | Risikostufe | Plant mit | Bedeutung |
-|---|---|---|
+| --- | --- | --- |
 | **Vorsichtig** (Standard) | einer schlechten Prognose (90 %) | Die Ziele werden in etwa **9 von 10 Fällen** erreicht. |
 | **Ausgewogen** | 75 % | Die Ziele werden in etwa 3 von 4 Fällen erreicht. |
 | **Mutig** | der mittleren Prognose (Median) | Die Ziele werden in etwa der Hälfte der Fälle erreicht. |
@@ -233,7 +233,7 @@ und sie gewinnen immer gegen das Gelernte.
 ### Strategien
 
 | Strategie (Schritt 5) | Was sie tut |
-|---|---|
+| --- | --- |
 | **Eigenverbrauch** (Standard) | Gelernte Puffer wie oben; der Akku deckt die Nacht und überbrückt einen schwachen Folgetag, wo es sich lohnt. |
 | **Akku möglichst voll halten** (`prefer_full`) | „Akku zuerst“ bis zum maximalen Ladestand, immer. Verbraucher bekommen nur Überschuss, den der Akku nicht aufnehmen kann. |
 | **Zielladestand zu einer Uhrzeit erreichen** (`target_by_time`) | Nutzt das Ziel aus Schritt 8 (Ziel-Ladestand und Uhrzeit) als festes Ziel, zusätzlich zu den Puffern. |
@@ -275,7 +275,7 @@ Gerät:
 ![Akku-Karte und nächste geplante Aktionen in der Ansicht Jetzt](../assets/screenshots/now-battery-tablet-light-de.png)
 
 | Modus | Was SunCore mit dem Akku tut |
-|---|---|
+| --- | --- |
 | **Schattenmodus** (Standard) | Berechnet und zeigt, was es setzen **würde** („SunCore würde setzen“). Schreibt nichts. |
 | **Assistierter Modus** | Schlägt Grenzen unter **Vorschläge warten auf dich** vor; **Bestätigen** führt einen aus, und er durchläuft trotzdem die Sicherheitsprüfungen. |
 | **Automatikmodus** | Schreibt Grenzen selbst, innerhalb aller Grenzen. |
@@ -596,8 +596,8 @@ eröffne ein Issue mit deinen Messwerten.
   Formulierungen und Menüpfade in dieser Anleitung wurden nicht in einem echten Home Assistant
   durchgeklickt.
 - **Kostal Modbus** läuft nur im Simulator: Wie das externe Batteriemanagement aktiviert wird, der
-  Rückfall-Timer des Wechselrichters und die Bytereihenfolge von Register 5 und des Timer-Registers 1288
-  sind unbestätigt. Das Verfahren oben soll den Timer messen.
+  Rückfall-Timer des Wechselrichters und die Bytereihenfolge von Register 5 und des Timer-Registers
+  1288 sind unbestätigt. Das Verfahren oben soll den Timer messen.
 - **Kostal REST:** Das Vorzeichen von Akku- und Netzleistung, wie schnell der Mindest-Ladestand
   zurückgelesen wird (35 Sekunden angenommen) und ob Werte außerhalb des Bereichs begrenzt werden,
   sind unbestätigt.
@@ -614,9 +614,9 @@ eröffne ein Issue mit deinen Messwerten.
   Standardbänder je Wetterklasse) sind begründet, nicht an echten Daten angepasst; sie brauchen
   deine 30 Tage.
 - **Tarife:** Wie die MwSt. auf negative Börsenpreise wirkt, ist angenommen; die Negativpreis-Regel
-  nutzt bei All-in-Quellen wie Tibber den Endpreis als Ersatz; die Veröffentlichungszeit der Preise für
-  morgen (13:00) ist angenommen; die Konfigurations-ID von Nord Pool musst du von Hand eintragen; die
-  amtliche deutsche Einspeisestufen-Tabelle ist nicht eingebaut.
+  nutzt bei All-in-Quellen wie Tibber den Endpreis als Ersatz; die Veröffentlichungszeit der Preise
+  für morgen (13:00) ist angenommen; die Konfigurations-ID von Nord Pool musst du von Hand
+  eintragen; die amtliche deutsche Einspeisestufen-Tabelle ist nicht eingebaut.
 - **Nicht modelliert:** das thermische Verhalten von Klimageräten und Warmwasserbereitern im Plan
   (sie bekommen nur den Überschuss). Einspeisebegrenzung über den Wechselrichter,
   Lastspitzenkappung, Wallbox, Wärmepumpe und verschiebbare Programme werden von eigenen

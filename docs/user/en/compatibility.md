@@ -21,7 +21,7 @@ a template only tested in the simulator has never run against real hardware.
 ## Devices
 
 | Id | Kind | Name | Integration / platforms | Capabilities | Tested with | Unverified |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `evcc.loadpoint` | device | evcc loadpoint (MQTT) | any | `ev_charging` | not tested on hardware | 9 |
 | `generic.climate` | device | Generic climate device | any | `energy_counter`, `hvac_modes`, `power_measured`, `temperature_setpoint` | not tested on hardware | 3 |
 | `generic.heat_pump_dhw_setpoint` | device | Heat pump hot-water set-point (water heater entity) | any | `power_measured`, `temperature_setpoint` | not tested on hardware | 4 |
@@ -39,7 +39,7 @@ a template only tested in the simulator has never run against real hardware.
 ## Batteries
 
 | Id | Kind | Name | Integration / platforms | Capabilities | Tested with | Unverified |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `generic.battery` | battery | Battery with number entities (generic) | any | `charge_limit`, `discharge_limit`, `grid_charge`, `min_soc_limit` | not tested on hardware | 3 |
 | `kostal.plenticore` | battery | KOSTAL PLENTICORE (Home Assistant integration, minimum SoC) | `kostal_plenticore` | `min_soc_limit` | not tested on hardware | 4 |
 | `kostal.plenticore_g3_modbus` | battery | KOSTAL PLENTICORE G3 battery limits over Modbus (§3.5) | `modbus` | `charge_limit`, `discharge_limit`, `hardware_fallback` | not tested on hardware | 5 |
@@ -47,7 +47,7 @@ a template only tested in the simulator has never run against real hardware.
 ## Inverter limits
 
 | Id | Kind | Name | Integration / platforms | Capabilities | Tested with | Unverified |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `generic.inverter_limit` | inverter | Inverter limit with a number entity (generic) | any | `ac_limit`, `export_limit` | not tested on hardware | 3 |
 | `kostal.plenticore_g3_modbus_limit` | inverter | KOSTAL PLENTICORE G3 active power set-point over Modbus (register 533) | `modbus` | `ac_limit` | not tested on hardware | 4 |
 | `kostal.plenticore_power_limit` | inverter | KOSTAL PLENTICORE active power limitation (Home Assistant integration) | `kostal_plenticore` | `export_limit` | not tested on hardware | 4 |
@@ -55,7 +55,7 @@ a template only tested in the simulator has never run against real hardware.
 ## Tariffs
 
 | Id | Kind | Name | Integration / platforms | Capabilities | Tested with | Unverified |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `entsoe.price` | tariff | ENTSO-E day-ahead price (kWh) | `entsoe` | `price_curve`, `price_now` | not tested on hardware | 4 |
 | `entsoe.price_mwh` | tariff | ENTSO-E day-ahead price (MWh scale) | `entsoe` | `price_curve`, `price_now` | not tested on hardware | 4 |
 | `epex_spot.market_price` | tariff | EPEX Spot market price | `epex_spot` | `price_curve`, `price_now` | not tested on hardware | 4 |
@@ -68,7 +68,7 @@ a template only tested in the simulator has never run against real hardware.
 ## PV forecasts
 
 | Id | Kind | Name | Integration / platforms | Capabilities | Tested with | Unverified |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `forecast_solar.pv` | forecast | Forecast.Solar PV forecast (Energy dashboard) | any | `pv_curve` | not tested on hardware | 8 |
 | `generic.pv_forecast` | forecast | Generic PV forecast (attribute of a template sensor) | `template` | `pv_curve` | not tested on hardware | 1 |
 | `open_meteo_solar_forecast.pv` | forecast | Open-Meteo Solar Forecast | `open_meteo_solar_forecast` | `pv_curve` | not tested on hardware | 5 |
@@ -77,6 +77,6 @@ a template only tested in the simulator has never run against real hardware.
 ## Regions
 
 | Id | Kind | Name | Integration / platforms | Capabilities | Tested with | Unverified |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `de` | region | Germany | – | `negative_price_rule` | – | 2 |
 | `generic` | region | Other country (neutral profile) | – | – | – | 1 |

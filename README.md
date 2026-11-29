@@ -46,7 +46,7 @@ while a safety layer guarantees hard limits are never crossed.
 ## Why another EMS?
 
 | | evcc | EMHASS | Predbat | SunCore |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Real-time surplus control | excellent (chargers, heaters, plugs) | – | – | yes, for all consumer types |
 | Forward-looking optimisation | cloud optimiser, sponsor-gated, informational | strong LP, you wire it up | strong for supported inverters | built in, local, explainable |
 | Setup | YAML + UI | JSON config + automations | HA entities + YAML | guided wizard, auto-detection, shadow mode |

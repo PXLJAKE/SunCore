@@ -6,7 +6,7 @@ primary source are marked `UNVERIFIED` and listed in
 [`../STATUS.md`](../STATUS.md).
 
 | Note | Covers |
-|---|---|
+| --- | --- |
 | [`ha-apps.md`](ha-apps.md) | App (formerly add-on) repository layout, `config.yaml`, ingress, Supervisor API, build and publish tooling, linter, architectures |
 | [`ha-websocket-api.md`](ha-websocket-api.md) | WebSocket API commands, entity subscription format, energy preferences, long-term statistics, weather forecasts |
 | [`device-integrations.md`](device-integrations.md) | Phase 2 template facts read from source: entity id regex, LG ThinQ climate and energy sensors, Tibber price sensor and `get_prices`, Solcast sensors and `detailedForecast` |

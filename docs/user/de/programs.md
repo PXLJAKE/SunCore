@@ -12,7 +12,7 @@ Eine kurze Beschreibung der Steckdose und des Sicherheitsnetzes steht auch in de
 ## 1. Startarten
 
 | Art (Vorlage) | Wie SunCore das Gerät startet |
-|---|---|
+| --- | --- |
 | **Smarte Steckdose** (`generic.program_plug`) | Ein `switch` als Steckdose vor dem Gerät. SunCore schaltet die Steckdose direkt nach dem Vormerken **aus** (solange das Gerät noch fast nichts zieht) und zum geplanten Start **ein**. Das Gerät muss sein Programm fortsetzen, wenn der Strom zurückkehrt. |
 | **Fernstart** (`generic.program_remote`) | Eine `switch`-Entität, die das Gerät startet. Sie wird einmal eingeschaltet und **nie ausgeschaltet**. Eine `button`-Entität wird noch nicht unterstützt. |
 | **Benachrichtigung** (`generic.program_notify`) | SunCore schreibt nichts. Zum geplanten Start schickt es eine Nachricht „Waschmaschine jetzt starten“, und du startest das Gerät. |

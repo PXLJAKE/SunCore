@@ -28,7 +28,7 @@ found.
 ## Findings
 
 | ID | Area | Finding | Severity | Status | Fix PR |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | SEC-01 | Secrets | A rejected import or a corrupt stored `mqtt` section put `str(ValidationError)` into `ConfigCorruptError`. That text repeats `input_value`, which is the whole body with the MQTT password in clear text. The API logs it at info level (`api/app.py:315`), and the chained exception carried it into tracebacks. | Medium | fixed | 7-O, `63c9b50` |
 | SEC-02 | Secrets | The MQTT broker password (manual, or the one from the Supervisor) was not registered with the log redaction. | Low | fixed | 7-O, `63c9b50` |
 | SEC-03 | Secrets | The redaction did not mask password-like keys (`password`, `secret`, `api_key`, ...) in free text, or the password in `scheme://user:passwordhost`. | Low | fixed | 7-O, `63c9b50` |

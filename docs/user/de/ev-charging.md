@@ -18,7 +18,7 @@ Wähle im Einrichtungsassistenten, Schritt *Verbraucher*, bei der Wallbox-Vorlag
 ordne zu:
 
 | Rolle | Entität | Nötig |
-|---|---|---|
+| --- | --- | --- |
 | Ladestrom | eine `number` in A | ja |
 | Pause/Fortsetzen | ein `switch` desselben Geräts | ja |
 | Phasen | ein `select` (1 oder 3 Phasen) | nur für die Phasenumschaltung |
@@ -41,7 +41,7 @@ Grenzen). Sieh in die [Kompatibilitätsliste](compatibility.md).
 Wähle den Modus auf der Karte des Laders in der Ansicht **Jetzt** (Standard **PV**).
 
 | Modus | Was SunCore tut |
-|---|---|
+| --- | --- |
 | **Aus** | Kein Laden. |
 | **Sofort** | Sofort der Maximalstrom. Darf Netzstrom beziehen, innerhalb deiner Anschlussgrenze. |
 | **Min + PV** | Mindestens der kleinste Strom (6 A, darf aus dem Netz kommen), der Rest aus Überschuss. |

@@ -44,7 +44,7 @@ language when it is set to automatic). Automations that test an enumerated state
 "Automatic" therefore depend on the language. Use the binary sensors and the switch instead.
 
 | Entity | Kind | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | Status | sensor | Starting, running, emergency stop, Home Assistant unavailable |
 | Operating mode | sensor | Shadow, assisted or automatic (overall mode) |
 | Available surplus | sensor | The safe surplus the controller sees, in W |
@@ -95,7 +95,7 @@ event. Events are not replayed: one that waited more than five minutes for the b
 ## 3. Commands and what is refused
 
 | Command | Result |
-|---|---|
+| --- | --- |
 | Emergency stop | Always carried out, never rate limited, never refused. |
 | Switch off "Automatic" (overall or per device) | Always carried out. Lowering goes to shadow. |
 | Pause, Boost, Resume, Replan | Carried out like the panel. A shadow device is still not written. |

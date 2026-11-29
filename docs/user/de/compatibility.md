@@ -21,7 +21,7 @@ Schattenmodus, und eine Vorlage, die nur im Simulator getestet wurde, lief nie a
 ## Geräte
 
 | Id | Art | Name | Integration / Plattformen | Fähigkeiten | Getestet mit | Ungeprüft |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `evcc.loadpoint` | device | evcc-Ladepunkt (MQTT) | beliebig | `ev_charging` | nicht auf Hardware getestet | 9 |
 | `generic.climate` | device | Allgemeines Klimagerät | beliebig | `energy_counter`, `hvac_modes`, `power_measured`, `temperature_setpoint` | nicht auf Hardware getestet | 3 |
 | `generic.heat_pump_dhw_setpoint` | device | Warmwasser-Sollwert der Wärmepumpe (Water-Heater-Entität) | beliebig | `power_measured`, `temperature_setpoint` | nicht auf Hardware getestet | 4 |
@@ -39,7 +39,7 @@ Schattenmodus, und eine Vorlage, die nur im Simulator getestet wurde, lief nie a
 ## Batterien
 
 | Id | Art | Name | Integration / Plattformen | Fähigkeiten | Getestet mit | Ungeprüft |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `generic.battery` | battery | Akku mit Zahlen-Entitäten (generisch) | beliebig | `charge_limit`, `discharge_limit`, `grid_charge`, `min_soc_limit` | nicht auf Hardware getestet | 3 |
 | `kostal.plenticore` | battery | KOSTAL PLENTICORE (Home-Assistant-Integration, Mindest-Ladestand) | `kostal_plenticore` | `min_soc_limit` | nicht auf Hardware getestet | 4 |
 | `kostal.plenticore_g3_modbus` | battery | KOSTAL PLENTICORE G3 Akku-Grenzen über Modbus (§3.5) | `modbus` | `charge_limit`, `discharge_limit`, `hardware_fallback` | nicht auf Hardware getestet | 5 |
@@ -47,7 +47,7 @@ Schattenmodus, und eine Vorlage, die nur im Simulator getestet wurde, lief nie a
 ## Wechselrichter-Grenzen
 
 | Id | Art | Name | Integration / Plattformen | Fähigkeiten | Getestet mit | Ungeprüft |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `generic.inverter_limit` | inverter | Wechselrichter-Limit über eine Number-Entität (generisch) | beliebig | `ac_limit`, `export_limit` | nicht auf Hardware getestet | 3 |
 | `kostal.plenticore_g3_modbus_limit` | inverter | KOSTAL PLENTICORE G3 Wirkleistungsvorgabe über Modbus (Register 533) | `modbus` | `ac_limit` | nicht auf Hardware getestet | 4 |
 | `kostal.plenticore_power_limit` | inverter | KOSTAL PLENTICORE Wirkleistungsbegrenzung (Home-Assistant-Integration) | `kostal_plenticore` | `export_limit` | nicht auf Hardware getestet | 4 |
@@ -55,7 +55,7 @@ Schattenmodus, und eine Vorlage, die nur im Simulator getestet wurde, lief nie a
 ## Tarife
 
 | Id | Art | Name | Integration / Plattformen | Fähigkeiten | Getestet mit | Ungeprüft |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `entsoe.price` | tariff | ENTSO-E Day-Ahead-Preis (kWh) | `entsoe` | `price_curve`, `price_now` | nicht auf Hardware getestet | 4 |
 | `entsoe.price_mwh` | tariff | ENTSO-E Day-Ahead-Preis (MWh-Skala) | `entsoe` | `price_curve`, `price_now` | nicht auf Hardware getestet | 4 |
 | `epex_spot.market_price` | tariff | EPEX-Spot-Marktpreis | `epex_spot` | `price_curve`, `price_now` | nicht auf Hardware getestet | 4 |
@@ -68,7 +68,7 @@ Schattenmodus, und eine Vorlage, die nur im Simulator getestet wurde, lief nie a
 ## PV-Prognosen
 
 | Id | Art | Name | Integration / Plattformen | Fähigkeiten | Getestet mit | Ungeprüft |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `forecast_solar.pv` | forecast | Forecast.Solar-PV-Prognose (Energie-Dashboard) | beliebig | `pv_curve` | nicht auf Hardware getestet | 8 |
 | `generic.pv_forecast` | forecast | Allgemeine PV-Prognose (Attribut eines Template-Sensors) | `template` | `pv_curve` | nicht auf Hardware getestet | 1 |
 | `open_meteo_solar_forecast.pv` | forecast | Open-Meteo Solar Forecast | `open_meteo_solar_forecast` | `pv_curve` | nicht auf Hardware getestet | 5 |
@@ -77,6 +77,6 @@ Schattenmodus, und eine Vorlage, die nur im Simulator getestet wurde, lief nie a
 ## Regionen
 
 | Id | Art | Name | Integration / Plattformen | Fähigkeiten | Getestet mit | Ungeprüft |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `de` | region | Deutschland | – | `negative_price_rule` | – | 2 |
 | `generic` | region | Anderes Land (neutrales Profil) | – | – | – | 1 |

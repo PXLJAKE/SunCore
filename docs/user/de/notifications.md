@@ -26,7 +26,7 @@ assistierten Vorschlags, genau wie die Schaltfläche **Bestätigen** im Panel (s
 ## 2. Was gemeldet wird
 
 | Kategorie | Standard | Beispiele | Ruhezeiten |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Fehler | an, dauerhaft | ein vom Watchdog ausgelöstes Gerät, drei Schreibfehler in Folge, der Planer liefert seit 1 h keinen Plan, MQTT 15 min weg | nicht zurückgehalten |
 | Sicherheit | an, dauerhaft | Not-Aus und sein Ende, Inselbetrieb und sein Ende, Begrenzung des Netzbetreibers (§14a) und ihr Ende, ein abgelehntes Erhöhen aus Home Assistant | nicht zurückgehalten |
 | Vorschläge | an | ein assistierter Vorschlag, wo möglich mit Schaltflächen | zurückgehalten |

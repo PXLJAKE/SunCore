@@ -2,8 +2,8 @@
 
 Declarative device, tariff, forecast and region templates (ADR-0006, ADR-0012, schema v1).
 Layout: `templates/<kind>/<id>.yaml` with `kind` in `device`, `tariff`, `forecast`,
-`region`, `battery`, `inverter`; user templates in `/data/templates/<kind>/` override built-in ones by
-`id`. A `*.yaml` file in any other sub directory is reported as an error.
+`region`, `battery`, `inverter`; user templates in `/data/templates/<kind>/` override built-in ones
+by `id`. A `*.yaml` file in any other sub directory is reported as an error.
 The JSON Schemas in `schema/` are generated from the Pydantic
 models in `suncore/templates/models.py` and `suncore/core/devices.py` – never edit them by
 hand (`uv run python scripts/gen_schemas.py`; CI fails on drift).
@@ -18,7 +18,7 @@ drift).
 <!-- Keep in sync with the files below; `validate_templates.py` lints the files, not this list. -->
 
 | Kind | Id | What | Status |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | device | `lg.thinq_climate` | LG ThinQ air conditioner, power from the hourly Wh counter or an optional power sensor of another device | from integration source; entity ids, modes and units seen live, matcher keys `UNVERIFIED` |
 | device | `generic.switch` | any switch, optional power sensor | generic |
 | device | `generic.climate` | any `climate` entity, power measured (sensor may be on another device) or nominal | generic |
@@ -84,8 +84,8 @@ unverified: []                     # facts you could not verify; required if tes
   check the claim (for example `pv_quantiles` needs `p10_field` and `p90_field`) an unfounded
   one is an error.
 - Devices write through the role(s) named by `defaults.control` (`on_off`, `steps`,
-  `relays` (1–3 switches), `continuous` in W/A/%, `setpoint` with a maximum shift, `mode`). Mode of operation
-  (shadow/assisted/automatic) is **not** part of a template or a device; the `operation`
+  `relays` (1–3 switches), `continuous` in W/A/%, `setpoint` with a maximum shift, `mode`). Mode of
+  operation (shadow/assisted/automatic) is **not** part of a template or a device; the `operation`
   config section is its only store.
 - Tariff and forecast curves come from `series`: an entity attribute
   (`source: attribute`, lists of the given roles are concatenated) or the response of a
@@ -168,7 +168,7 @@ Every addition is recorded below with the SunCore version that introduced it.
 ### Schema v1 changelog
 
 | SunCore | Change |
-|---|---|
+| --- | --- |
 | 0.3.0 (unreleased, Phase 2) | Initial schema v1 after the ADR-0012 review: matcher with `platforms`, `translation_key_pattern`, `unit_pattern`, digits in `domain`; `RoleSpec.same_device_as`; `PowerModelDefault` without required `nominal_w`, `counter_update_s`; `defaults.control` as `ControlSpec` (`on_off`, `steps`, `continuous`, `setpoint`, `mode`); `hysteresis_w`, `hysteresis_delay_s`, `settle_s`; `series` (`attribute` or `action`) for tariff and forecast, `price_includes`, optional `resolution_min` for tariffs; closed `capabilities` vocabulary; `min_app_version`; loader lint for unknown kind directories. |
 | 0.3.0 (unreleased, Phase 2) | `region.currency` is optional for `country: generic` (`None` = currency of the Home Assistant configuration). |
 | 0.4.0 (unreleased, Phase 3) | New `defaults.control` kind `relays` (additive union member, ADR-0012 policy): 1–3 switch roles (`roles`) and `steps`, each step naming the relays that are on (`relays`) and the power it draws (`power_w`, strictly increasing, relay sets distinct). `DeviceConfig` accepts the same control. Used by `generic.water_heater_relays`. |
