@@ -74,7 +74,9 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
     driver writes the control's minimum, and a set-point past the base on the far side passed
     when it was no farther away than the observed one. Tests added for the mutants that had
     survived (an emergency stop while the baseline is saved; the undo restores identity, time
-    and base; nothing reaches the store when the block comes before the save).
+    and base; nothing reaches the store when the block comes before the save). Re-checked on
+    `c98b327`: **approved with notes**, nothing blocking and nothing new opened; the notes are
+    older than Phase 8 and joined the follow-up below.
   - Not in 8-A: the per-device grace override (moves to 8-G with the device form); the
     notification rules themselves (8-B: nothing under 5 minutes, one message per cause).
   - `UNVERIFIED`: the behaviour on a real restart of the maintainer's Home Assistant (how early
@@ -96,6 +98,10 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
     those rules. A learned model's lower bound can likewise make a higher value look like a
     reduction, and before a take-over those rules take the set-point base from the action
     (review R3-3; not reachable through the controller, which reads the base from the state).
+    The same family, from the confirmation pass: before a take-over H4 trusts the base the
+    action names as well, and outside W1 "0 W" on a number with a minimum above zero still
+    counts as a switch-off (`action_turns_on`), which G3 to G6 and the heat limit rely on (G1
+    sees the raise through the delta).
     W1 no longer depends on any of it. The review asks for this to be closed before any device
     leaves shadow mode and before 1.0. Proposed follow-up (question to the
     maintainer in PR 8-A): let the grid rules treat an unusable estimate as unknown power and
