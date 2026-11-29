@@ -90,6 +90,11 @@ notification. Everything here touches `safety/` and needs the `control-safety` r
     submission waits for the device lock or the baseline read-back still blocks the increase.
     A take-over is checked a third time after its baseline is saved and is taken back when
     blocked (round 3, R3-4).
+  - The recorded set-point base is valid only while the device is under control (confirmation
+    pass, B1): a release clears it and a take-over never carries an older one along, so a
+    set-point the user changed in between is the base of the next episode. A set-point is no
+    raise only inside the span between the base and the observed set-point, and "0 W" on a
+    number entity is the control's minimum, not a switch-off (N2).
 - **Start-up grace.** `ControlSettings.startup_grace_s` (default 180, hard range 0 to 300). It
   begins at the first connect and at every restored connection. While it runs every scope is
   paused with `safety.ha_starting` and `unavailable` faults of the site *and* the devices are not

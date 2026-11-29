@@ -404,6 +404,9 @@ def test_a_dropout_that_begins_during_the_read_back_blocks_the_write() -> None:
     assert spy.applied == []
     rt = h.gate.runtime_of("pool")
     assert rt is None or not rt.under_control
+    # refused before the baseline is saved: no take-over ever reaches the store, so a crash at
+    # this point cannot leave the device "under control" on disk
+    assert asyncio.run(h.store.all_runtimes()) == ()
     # lowering is not held back by the same re-check
     _ = submit(h, SwitchAction(on=False), "down")
     assert "safety.sensor_grace" not in [r.key for r in _.reasons]  # type: ignore[attr-defined]

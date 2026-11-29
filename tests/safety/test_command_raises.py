@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+from datetime import timedelta
 from typing import Final
 
 import pytest
@@ -26,6 +27,7 @@ from suncore.core.control import ControlSettings, DeviceState, GateInputs, Power
 from suncore.core.decisions import (
     Action,
     ChargeAction,
+    Decision,
     DecisionKind,
     LoadpointAction,
     ModeAction,
@@ -73,7 +75,7 @@ from tests.safety.helpers import (
     switch_device,
 )
 from tests.safety.test_ev_gate import charger
-from tests.safety.test_gate import make_harness
+from tests.safety.test_gate import Harness, make_harness
 from tests.safety.test_heatpump import sg_device
 from tests.safety.test_invariants import SETTINGS, contexts
 from tests.safety.test_phase6_gate import loadpoint_device
@@ -100,11 +102,12 @@ def bridged(
     loadpoint: LoadpointAction | None = None,
 ) -> InvariantContext:
     """``base_c``: the user's set-point recorded at the take-over (``None`` = not taken over)."""
+    baseline = None if base_c is None else SetpointAction(setpoint_c=base_c, base_c=base_c)
     return InvariantContext(
         action=action,
         device=device,
         state=state,
-        runtime=runtime(device.id, base_setpoint_c=base_c),
+        runtime=runtime(device.id, base_setpoint_c=base_c, baseline=baseline),
         now=T0,
         settings=SETTINGS,
         estimate=estimate,
@@ -179,8 +182,14 @@ def test_a_set_point_away_from_the_base_is_a_raise_whatever_the_model_expects(
     assert not refused(bridged(ac, shifted, shift(22.0), estimate, base_c=24.0))
     assert not refused(bridged(ac, shifted, shift(23.0), estimate, base_c=24.0))
     assert not refused(bridged(ac, shifted, shift(24.0), estimate, base_c=24.0))
-    # past the base on the other side is away from it again
+    # past the base on the other side is away from it again, by however little: whether the
+    # unit heats or cools is not known here (confirmation pass, N2)
     assert refused(bridged(ac, shifted, shift(27.0), estimate, base_c=24.0))
+    assert refused(bridged(ac, shifted, shift(26.0), estimate, base_c=24.0))
+    assert refused(bridged(ac, shifted, shift(25.0), estimate, base_c=24.0))
+    above = DeviceState(on=True, mode="cool", setpoint_c=25.0)
+    assert refused(bridged(ac, above, shift(21.0, base_c=23.0), estimate, base_c=23.0))
+    assert not refused(bridged(ac, above, shift(23.0, base_c=23.0), estimate, base_c=23.0))
 
 
 def test_the_base_is_never_what_the_action_claims() -> None:
@@ -195,6 +204,124 @@ def test_the_base_is_never_what_the_action_claims() -> None:
     # after the take-over the recorded base wins over the action's as well
     at_22 = DeviceState(on=True, mode="cool", setpoint_c=22.0)
     assert refused(bridged(ac, at_22, shift(20.0, base_c=20.0), base_c=24.0))
+
+
+# --- a base recorded in an earlier control episode (confirmation pass, B1) -----------------------
+
+
+def left_over(
+    ac: DeviceConfig, state: DeviceState | None, action: SetpointAction
+) -> InvariantContext:
+    """Bridged, not under control, with a base of 24 °C left in the runtime by an earlier
+    episode (a store written before the release cleared it)."""
+    c = bridged(ac, state, action)
+    return dataclasses.replace(c, runtime=runtime(ac.id, base_setpoint_c=24.0))
+
+
+def test_a_base_left_from_an_earlier_episode_is_not_the_base() -> None:
+    """The user moved the cooling unit from 24 to 27 °C after SunCore released it. 25 °C is a
+    step away from today's set-point, however close it is to the old one."""
+    ac = climate_device(min_c=18.0, max_c=30.0)
+    at_27 = DeviceState(on=True, mode="cool", setpoint_c=27.0)
+    for target in (26.0, 25.0, 24.0):
+        c = left_over(ac, at_27, shift(target, base_c=27.0))
+        assert refused(c)
+        delta = power_delta_w(c)
+        assert delta is not None
+        assert delta > 0
+    assert not refused(left_over(ac, at_27, shift(27.0, base_c=27.0)))
+    # an unreadable set-point and no valid record: nothing is certain not to raise
+    unreadable = DeviceState(on=None, setpoint_c=27.0, quality=Quality.UNAVAILABLE)
+    assert refused(left_over(ac, unreadable, shift(24.0)))
+    assert refused(left_over(ac, None, shift(24.0)))
+
+
+def after_a_release(*, bridge: bool, clear_record: bool = True) -> tuple[Harness, Decision]:
+    """The reviewer's sequence through the real gate: take over at 24 °C with surplus, release,
+    the user sets 27 °C, the surplus is gone and the house imports 300 W; then the controller's
+    first level (``controller/levels.py``): 25 °C with the base it read, 27 °C."""
+    ac = climate_device(min_c=18.0, max_c=30.0)
+    feeding = GateInputs(flows=flows(grid_w=-3000.0), surplus=surplus(3000.0, 0.0))
+    h = make_harness(
+        (ac,), settings=FAST, inputs=feeding, observed={"ac": shift(24.0, base_c=24.0)}
+    )
+    h.states["ac"] = DeviceState(on=True, mode="cool", setpoint_c=24.0)
+
+    def submit(action: Action, intent_id: str) -> Decision:
+        intent = make_intent(action, asset_id="ac", intent_id=intent_id, ts=h.clock.now)
+        return asyncio.run(h.gate.submit(intent))
+
+    assert submit(shift(23.0), "take-over").kind is DecisionKind.ACCEPTED
+    h.clock.advance(60)
+    assert submit(ReleaseAction(), "release").kind is DecisionKind.ACCEPTED
+    released = h.gate.runtime_of("ac")
+    assert released is not None
+    assert not released.under_control
+    if clear_record:
+        assert released.base_setpoint_c is None  # the release drops the record
+    else:  # a store written by a version that kept it
+        asyncio.run(h.gate._save(released.model_copy(update={"base_setpoint_c": 24.0})))
+    h.clock.advance(3600)
+    h.states["ac"] = DeviceState(on=True, mode="cool", setpoint_c=27.0)
+    h.actuators["ac"].observed = shift(27.0, base_c=27.0)
+    importing = GateInputs(flows=flows(grid_w=300.0), surplus=surplus(0.0, 0.0))
+    h.gate._inputs = lambda: dataclasses.replace(importing, ts=h.clock.now)
+    if bridge:
+        gone = {"sensor.ac_power": Sample(None, Unit.W, h.clock.now, Quality.UNAVAILABLE)}
+        assert asyncio.run(h.gate.check_device("ac", gone, h.states["ac"])) == ()
+        assert h.gate.watchdog.grace_reason("ac") is not None
+    return h, submit(shift(25.0, base_c=27.0), "again")
+
+
+@pytest.mark.parametrize("clear_record", [True, False])
+@pytest.mark.parametrize("bridge", [False, True])
+def test_the_gate_judges_a_new_take_over_against_todays_set_point(
+    bridge: bool, clear_record: bool
+) -> None:
+    """Confirmation pass of PR 8-A, B1: with the base of the earlier episode, 27 -> 25 °C
+    counted as a step toward the base and passed W1 and G1 while the house imported."""
+    h, d = after_a_release(bridge=bridge, clear_record=clear_record)
+    assert d.kind is DecisionKind.REJECTED
+    keys = [r.key for r in d.reasons]
+    assert "safety.grid_importing" in keys
+    assert ("safety.sensor_grace" in keys) is bridge
+    assert [i.action for i in h.actuators["ac"].applied] == [shift(23.0)]
+    rt = h.gate.runtime_of("ac")
+    assert rt is not None
+    assert not rt.under_control
+
+
+class Recording(MemoryRuntimeStore):
+    """Keeps every runtime that was saved."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.saved: list[DeviceRuntime] = []
+
+    async def save_runtime(self, runtime: DeviceRuntime) -> None:
+        self.saved.append(runtime)
+        await super().save_runtime(runtime)
+
+
+def test_a_take_over_never_carries_an_older_record_along() -> None:
+    """A unit whose baseline is not a set-point (it was off): the base is unknown until the
+    first write names it, never the 24 °C of an earlier episode."""
+    store = Recording()
+    asyncio.run(store.save_runtime(runtime("ac", base_setpoint_c=24.0)))
+    ac = climate_device(min_c=18.0, max_c=30.0, allow_switch_on=True)
+    h = make_harness((ac,), settings=FAST, store=store, observed={"ac": SwitchAction(on=False)})
+    h.states["ac"] = DeviceState(on=False, mode="off", setpoint_c=27.0)
+    d = asyncio.run(
+        h.gate.submit(
+            make_intent(shift(26.0, base_c=27.0), asset_id="ac", intent_id="up", ts=h.clock.now)
+        )
+    )
+    assert d.kind is DecisionKind.ACCEPTED
+    controlled = [r for r in store.saved if r.under_control]
+    assert controlled
+    assert controlled[0].base_setpoint_c is None
+    assert {r.base_setpoint_c for r in controlled} == {None, 27.0}
+    assert controlled[-1].base_setpoint_c == 27.0
 
 
 @pytest.mark.parametrize("quality", [Quality.UNAVAILABLE, Quality.INVALID])
@@ -575,6 +702,66 @@ def test_a_request_below_the_minimum_draws_the_minimum() -> None:
     )
 
 
+FLOOR: Final = AMPS.model_copy(
+    update={
+        "control": ContinuousControl(
+            kind="continuous", role="power", unit="A", min=6, max=16, voltage_v=230, phases=3
+        )
+    }
+)
+"""6 to 16 A: the number driver never writes less than 6 A (4140 W), whatever is asked."""
+
+
+@pytest.mark.parametrize(
+    ("observed", "target_w", "raises"),
+    [
+        (2.0, 0.0, True),  # the entity sits below the minimum: "0 W" writes 6 A
+        (0.0, 0.0, True),
+        (2.0, 100.0, True),
+        (6.0, 0.0, False),
+        (10.0, 0.0, False),  # 6900 W -> 4140 W
+        (10.0, 100.0, False),
+    ],
+)
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_zero_watts_on_a_number_is_its_minimum_not_off(
+    observed: float, target_w: float, raises: bool, estimate: PowerEstimate | None
+) -> None:
+    """Confirmation pass of PR 8-A, N2: "0 W" counted as a switch-off, which is never a raise,
+    although the driver writes the control's minimum."""
+    state = DeviceState(on=observed > 0, value=observed)
+    c = bridged(FLOOR, state, PowerSetpointAction(power_w=target_w), estimate)
+    assert refused(c) is raises
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        None,
+        DeviceState(on=None, quality=Quality.UNAVAILABLE),
+        DeviceState(on=True, value=10.0),
+        DeviceState(on=False, value=0.0),
+    ],
+)
+@pytest.mark.parametrize("device", [AMPS, PERCENT])
+def test_zero_watts_on_a_number_that_reaches_zero_is_never_a_raise(
+    device: DeviceConfig, state: DeviceState | None
+) -> None:
+    """With a minimum of zero the driver writes zero: off, whatever the state is or hides."""
+    assert not refused(bridged(device, state, PowerSetpointAction(power_w=0.0)))
+
+
+def test_the_gate_refuses_zero_watts_that_would_raise_a_number_to_its_minimum() -> None:
+    kind, reasons, written = gate_verdict(
+        FLOOR,
+        DeviceState(on=True, value=2.0),
+        PowerSetpointAction(power_w=1380.0),
+        PowerSetpointAction(power_w=0.0),
+        UNPRIMED,
+    )
+    assert (kind, reasons, written) == (DecisionKind.REJECTED, ["safety.sensor_grace"], 0)
+
+
 @pytest.mark.parametrize("estimate", ESTIMATES)
 @pytest.mark.parametrize(
     ("device", "observed", "target_w", "raises"),
@@ -704,8 +891,8 @@ class DropoutDuringSave(MemoryRuntimeStore):
         self.hook: object = None
 
     async def save_runtime(self, runtime: DeviceRuntime) -> None:
-        hook, self.hook = self.hook, None
-        if hook is not None and runtime.baseline is not None:
+        if self.hook is not None and runtime.baseline is not None:
+            hook, self.hook = self.hook, None
             await hook()  # type: ignore[operator]
         await super().save_runtime(runtime)
 
@@ -735,4 +922,61 @@ def test_a_dropout_while_the_baseline_is_saved_blocks_the_take_over() -> None:
     assert not rt.under_control
     stored = asyncio.run(store.all_runtimes())
     assert all(not r.under_control for r in stored)
+    assert h.gate._limiter.last_write("pool") is None
+
+
+def test_a_blocked_take_over_leaves_the_runtime_as_it_was() -> None:
+    """The undo gives back everything the take-over wrote: baseline, its time, the device
+    identity and the recorded base. Nothing of a write that never happened stays behind."""
+    store = DropoutDuringSave()
+    ac = climate_device()
+    inputs = GateInputs(flows=flows(), surplus=surplus(9000.0, 100.0))
+    h = make_harness((ac,), settings=FAST, inputs=inputs, store=store, observed={"ac": shift(24.0)})
+    h.states["ac"] = DeviceState(on=True, mode="cool", setpoint_c=24.0)
+    before = runtime("ac", last_off_ts=T0 - timedelta(hours=1))
+    asyncio.run(store.save_runtime(before))
+
+    async def dropout() -> None:
+        gone = {"sensor.ac_power": Sample(None, Unit.W, h.clock.now, Quality.UNAVAILABLE)}
+        assert await h.gate.check_device("ac", gone, h.states["ac"]) == ()
+
+    store.hook = dropout
+    d = asyncio.run(
+        h.gate.submit(make_intent(shift(23.0), asset_id="ac", intent_id="up", ts=h.clock.now))
+    )
+    assert d.kind is DecisionKind.REJECTED
+    assert [r.key for r in d.reasons] == ["safety.sensor_grace"]
+    assert h.actuators["ac"].applied == []
+    assert h.gate.runtime_of("ac") == before
+    assert asyncio.run(store.load_runtime("ac")) == before
+
+
+def test_an_emergency_stop_while_the_baseline_is_saved_blocks_the_take_over() -> None:
+    """The check after the save is the whole re-check, not W1 alone: an emergency stop that
+    arrives while the baseline is written must not be followed by a switch-on."""
+    store = DropoutDuringSave()
+    h = make_harness((switch_device(),), settings=FAST, store=store)
+    stopping: list[asyncio.Future[None]] = []
+
+    async def stop() -> None:
+        stopping.append(asyncio.ensure_future(h.gate.emergency_stop()))
+        for _ in range(5):
+            await asyncio.sleep(0)  # the stop is set and waits for the device lock
+        assert h.gate.emergency_stopped
+
+    async def scenario() -> Decision:
+        store.hook = stop
+        intent = make_intent(SwitchAction(on=True), asset_id="pool", intent_id="up", ts=T0)
+        decision = await h.gate.submit(intent)
+        await stopping[0]
+        return decision
+
+    d = asyncio.run(scenario())
+    assert d.kind is DecisionKind.REJECTED
+    assert [r.key for r in d.reasons] == ["safety.emergency_stop"]
+    assert h.actuators["pool"].applied == []
+    assert h.actuators["pool"].released == []  # nothing was taken over, nothing to restore
+    rt = h.gate.runtime_of("pool")
+    assert rt is not None
+    assert not rt.under_control
     assert h.gate._limiter.last_write("pool") is None

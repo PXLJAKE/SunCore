@@ -356,9 +356,18 @@ def observed_level_w(ctx: InvariantContext) -> float | None:  # noqa: PLR0911 - 
     return None
 
 
+def _recorded_base_c(runtime: DeviceRuntime) -> float | None:
+    """The user's set-point as the gate recorded it, valid only while SunCore controls the
+    device. After a release nobody keeps the record current: the user may have moved the
+    set-point since, and a rule judging against the old value would call a step away from
+    today's set-point a step back to the base (review of Phase 8-A, B1)."""
+    return runtime.base_setpoint_c if runtime.under_control else None
+
+
 def _toward_base(action: SetpointAction, runtime: DeviceRuntime, state: DeviceState | None) -> bool:
     """Set-point moves toward (or onto) the user's base: demand does not increase."""
-    base = runtime.base_setpoint_c if runtime.base_setpoint_c is not None else action.base_c
+    recorded = _recorded_base_c(runtime)
+    base = recorded if recorded is not None else action.base_c
     current = state.setpoint_c if state is not None and state.setpoint_c is not None else base
     return abs(action.setpoint_c - base) <= abs(current - base) + SETPOINT_TOLERANCE_C
 
@@ -709,7 +718,7 @@ def _user_base_c(runtime: DeviceRuntime) -> float | None:
     baseline = runtime.baseline
     if isinstance(baseline, SetpointAction):
         return baseline.setpoint_c
-    return runtime.base_setpoint_c
+    return _recorded_base_c(runtime)
 
 
 def _failsafe(ctx: InvariantContext) -> bool:
@@ -787,7 +796,7 @@ def command_raises(ctx: InvariantContext) -> bool:  # noqa: PLR0911 - one per co
         return False
     if isinstance(action, LoadpointAction):
         return loadpoint_raises(action, ctx.lp.observed)
-    if action_turns_on(action, ctx.device) is False:
+    if action_turns_on(action, ctx.device) is False and not _held_at_minimum(action, ctx.device):
         return False
     state = ctx.state if ctx.state is not None and ctx.state.known else None
     if isinstance(action, SetpointAction):
@@ -805,17 +814,31 @@ def command_raises(ctx: InvariantContext) -> bool:  # noqa: PLR0911 - one per co
     return commanded is None or commanded > level + POWER_TOLERANCE_W
 
 
+def _held_at_minimum(action: Action, device: DeviceConfig) -> bool:
+    """ "0 W" for a number whose minimum is above zero: the driver never writes less than the
+    minimum, so the command is a level like any other and not a switch-off."""
+    if not isinstance(action, PowerSetpointAction):
+        return False
+    written = expected_power_w(action, device, None)  # clamped to the control's range
+    return written is None or written > 0
+
+
 def _setpoint_raises(
     action: SetpointAction, runtime: DeviceRuntime, state: DeviceState | None
 ) -> bool:
-    """A set-point farther from the user's base than the observed one (``state`` is readable or
-    ``None``). An unreadable set-point counts as the base: only a move onto it is no raise."""
+    """A set-point outside the span between the user's base and the observed set-point
+    (``state`` is readable or ``None``): farther from the base, or past it on the other side,
+    where heating and cooling cannot be told apart. An unreadable set-point counts as the
+    base: only a move onto it is no raise. Before a take-over the base is the observed
+    set-point, never an older record."""
     observed = None if state is None else state.setpoint_c
-    base = runtime.base_setpoint_c if runtime.base_setpoint_c is not None else observed
+    recorded = _recorded_base_c(runtime)
+    base = recorded if recorded is not None else observed
     if base is None:
         return True
     current = observed if observed is not None else base
-    return abs(action.setpoint_c - base) > abs(current - base) + SETPOINT_TOLERANCE_C
+    low, high = min(base, current), max(base, current)
+    return not low - SETPOINT_TOLERANCE_C <= action.setpoint_c <= high + SETPOINT_TOLERANCE_C
 
 
 def check_sensor_grace(ctx: InvariantContext) -> Reason | None:

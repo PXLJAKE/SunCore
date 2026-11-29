@@ -2211,9 +2211,10 @@ class SafetyGate:
                         "baseline": baseline,
                         "baseline_ts": now,
                         "identity": identity_token(device),
+                        # Never a record of an earlier control episode (B1).
                         "base_setpoint_c": baseline.setpoint_c
                         if isinstance(baseline, SetpointAction)
-                        else runtime.base_setpoint_c,
+                        else None,
                     }
                 )
                 await self._save(runtime)
@@ -2497,6 +2498,8 @@ class SafetyGate:
                     "pending_ts": None,
                     "release_due_ts": None,
                     "release_due_reason": None,
+                    # The user's set-point is theirs again; the record would go stale (B1).
+                    "base_setpoint_c": None,
                 }
             )
             current = observed if observed is not None else runtime.last_written

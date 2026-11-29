@@ -471,7 +471,8 @@ The cool-down that follows a connection loss alone shows `safety.reconnect_coold
 announce a device whose pause reason starts with `safety.watchdog`, stay quiet for it.
 
 **Release** gives a device back: the driver restores the **baseline**, the state recorded at the
-takeover (climate: set-point and HVAC mode). Paths:
+takeover (climate: set-point and HVAC mode). The set-point base recorded with it ends there
+too: the next take-over starts from the set-point the user has then. Paths:
 
 | Trigger | Urgency | Notes |
 |---|---|---|

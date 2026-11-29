@@ -604,6 +604,9 @@ def test_a_device_cool_down_is_not_renamed_by_a_reconnect() -> None:
     )
 )
 @example([(60, "ok")] * 16 + [(60, "missing")])  # 16 min of constant PV (review R3-1)
+@example(  # a PV value that repeats after 16 min looked frozen as well (confirmation pass, N1)
+    [(3, "missing")] + [(60, "lost")] * 15 + [(60, "restored"), (60, "run"), (2, "missing")]
+)
 def test_nothing_is_normal_while_disconnected_or_starting(steps: list[tuple[int, str]]) -> None:
     """For any order of losses, restores, "running" reports and checks: a device is paused
     whenever the connection is down or the start-up grace runs, the start-up never lasts longer
@@ -626,11 +629,11 @@ def test_nothing_is_normal_while_disconnected_or_starting(steps: list[tuple[int,
             started_at = None
         elif connected and op in ("ok", "missing"):
             starting = wd.startup_active(t)
-            # the PV value moves, or a long walk would trip the frozen-PV check instead
+            # the PV value never repeats, or a long walk would trip the frozen-PV check instead
             faults = wd.check_site(
                 t,
                 site(),
-                samples(t, grid=None if op == "missing" else -500.0, pv=3000.0 + seconds % 7),
+                samples(t, grid=None if op == "missing" else -500.0, pv=3000.0 + seconds),
             )
             if op == "missing" and not starting:
                 assert kinds(faults) == ["unavailable"]

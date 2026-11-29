@@ -62,6 +62,19 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
     action, now from the observed set-point; R3-4 the gate checks once more after the baseline
     is saved and takes a blocked take-over back; R3-5 tests for the start-up at `recover`, at
     the reconnect and for W1 on evcc loadpoints.
+  - Confirmation pass (on `17c8d15`): **rejected**, one blocking finding. B1: the set-point
+    base the gate records at a take-over survived the release, so a later take-over was judged
+    against it. A cooling unit taken over at 24 °C, released and then set to 27 °C by the user
+    was allowed 25 °C as "toward the base" while the house imported, by W1 and by the grid
+    rule alike (the grid rule's part is older than Phase 8). Fixed at both ends: a release
+    clears the record, a take-over never carries an older one along, and W1, the grid rules and
+    H4 read it only while the device is under control. N1: the property test of R3-1 could
+    still trip the frozen-PV check (a PV value that repeated); it now never repeats. N2, two
+    notes taken up for W1: "0 W" on a number entity counted as a switch-off although the
+    driver writes the control's minimum, and a set-point past the base on the far side passed
+    when it was no farther away than the observed one. Tests added for the mutants that had
+    survived (an emergency stop while the baseline is saved; the undo restores identity, time
+    and base; nothing reaches the store when the block comes before the save).
   - Not in 8-A: the per-device grace override (moves to 8-G with the device form); the
     notification rules themselves (8-B: nothing under 5 minutes, one message per cause).
   - `UNVERIFIED`: the behaviour on a real restart of the maintainer's Home Assistant (how early
