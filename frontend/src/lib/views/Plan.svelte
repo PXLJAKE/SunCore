@@ -5,6 +5,7 @@
   import { parseTarget, targetHash, todayOf } from '../plan/target';
   import ForecastPanel from '../components/ForecastPanel.svelte';
   import PlannedActions from '../components/PlannedActions.svelte';
+  import PlanNow from '../components/PlanNow.svelte';
   import ReasonList from '../components/ReasonList.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -14,7 +15,14 @@
   import Loading from '../ui/Loading.svelte';
   import ToggleGroup from '../ui/ToggleGroup.svelte';
   import { i18n, t, tDateTime, tDynamic, tTime, type MessageKey } from '../i18n/index.svelte';
-  import { hasIntervals, plannedActions, windowIntervals, type HoursWindow } from '../plan/model';
+  import {
+    currentState,
+    hasIntervals,
+    plannedActions,
+    surplusExpected,
+    windowIntervals,
+    type HoursWindow,
+  } from '../plan/model';
   import { app } from '../stores/app.svelte';
   import { live } from '../stores/live.svelte';
   import { plan } from '../stores/plan.svelte';
@@ -66,6 +74,7 @@
   const now = $derived(new Date(plan.nowMs));
   const intervals = $derived(windowIntervals(view, hours, now));
   const actions = $derived(plannedActions(intervals, now, 12));
+  const current = $derived(currentState(intervals, now));
   const source = $derived(view?.plan.source ?? 'default');
   const currency = $derived(app.region?.currency ?? '');
   const status = $derived(plan.status);
@@ -227,9 +236,12 @@
 
     <div class="pair">
       {#if hasIntervals(view)}
+        <Card title={t('plan.current.title')} testid="plan-now">
+          <PlanNow {current} {now} />
+        </Card>
         <Card title={t('plan.next.title')} testid="plan-next">
           <p class="hint">{t('plan.next.intro')}</p>
-          <PlannedActions {actions} />
+          <PlannedActions {actions} {hours} surplus={surplusExpected(intervals)} />
         </Card>
       {/if}
       <ForecastPanel

@@ -337,6 +337,7 @@
   "mqtt.entity.target_soc.name": "Ziel-Ladestand",
   "mqtt.entity.target_time.name": "Zielzeit",
   "mqtt.hint.install_broker": "SunCore zeigt seine Werte über einen MQTT-Broker in Home Assistant an. Installiere die App „Mosquitto broker“ (Einstellungen, Apps, App-Store), starte sie und lass sie zur MQTT-Integration hinzufügen. SunCore sucht jede Minute erneut nach dem Broker. Alles andere in SunCore funktioniert auch ohne.",
+  "mqtt.next_action.none": "Nichts geplant",
   "mqtt.next_action.value": "{day, select, today {{time} Uhr} tomorrow {Morgen {time} Uhr} other {{date} {time} Uhr}}: {text}",
   "mqtt.reason.auth_failed": "Der Broker hat Benutzername oder Passwort abgelehnt.",
   "mqtt.reason.connect_refused": "Der Broker hat die Verbindung abgelehnt oder nicht beantwortet.",

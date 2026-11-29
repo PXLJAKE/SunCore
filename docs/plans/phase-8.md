@@ -181,6 +181,32 @@ without PV in the forecast.
 | 4.5 | A day line above the plan chart: "Today: 3 kWh solar expected, 18 kWh consumption, the battery stays at its reserve, SunCore does not intervene." | `planner/views.py`, `Plan.svelte` | plausible in the demo and on the maintainer's system |
 | 4.6 | Explain terms: risk level, reserve, evening target, morning buffer each get a "?" with one sentence and the current value | frontend, catalogues | no technical term without an explanation in Now and Plan |
 
+### 4.1 to 4.3 as built (PR 8-C)
+
+- **Kinds.** `planner/reasons.py` lists every key in `ACTION_KEYS` or `STATE_KEYS`
+  (`REASON_KINDS`, `reason_kind`). Actions (15): grid charging, holding the battery back (for the
+  evening, for a price), a target the user set, a device or car on surplus, a throttled device,
+  a car charged from the grid or at its floor, a job start, pre-heating, an export limit, an
+  avoided negative price, §14a. Everything else is a state: flows (charging from surplus,
+  discharging to the house, import, export), levels (reserve, full), targets SunCore derives
+  (evening target, morning buffer), shortfalls and other warnings, plan status and fallbacks. A
+  key in neither set fails `scripts/gen_reason_kinds.py --check` (in `scripts/check.sh` and CI)
+  and the tests; at run time a key without a kind counts as a state.
+- **One table for both surfaces.** The generator writes
+  `frontend/src/lib/plan/reason-kinds.json`; the panel and the HA sensor read the same kinds.
+- **Panel.** `plan/model.ts`: `currentState` (the interval that contains now: its action if it
+  has one, else its first state, and until when that holds) and `plannedActions` (runs of
+  intervals with the same actions that begin after now). Cards **The plan right now**
+  (`PlanNow.svelte`, a sentence with a "State" or "Action" tag) and **Planned next** in Now and
+  Plan. An empty list says "Nothing is planned for the next 24 hours", with "no solar surplus is
+  expected" when no interval expects more solar power than load.
+- **HA sensor.** `next_action` shows the first action reason of the first interval that has one
+  and has not ended, "Nothing planned" for a plan with time left and no action, and stays
+  unknown without a usable plan.
+- **Fixture.** `frontend/src/lib/plan/fixtures/plan-2026-11-29.json` is reconstructed from the
+  maintainer's description (section 0), not exported from the system: reserve at 6 %, a derived
+  evening target of 100 % at 19:00, its shortfall, no solar. It yields no action.
+
 ## 5. Package 5 – Goals as a page of their own
 
 Today "Goals and mode" is a list of rows that each open a wizard step. It becomes a page in the
@@ -285,6 +311,22 @@ The German originals are in the Claude Doc and in the PR descriptions.
 6. Goals page or test lab first? Default: goals page.
 
 ## 12. Deviations during implementation
+
+### 8-C
+
+- The kinds live in `planner/reasons.py` only. `planner/explain.py` and `planner/views.py`
+  (named in 4.1) are unchanged: the reasons and the API keep their shape, and both surfaces
+  look the kind up by key. No API field was added.
+- "Nothing is planned today" became "for the next 24 hours" (48 in the plan view's long range):
+  the list looks that far ahead, not to midnight.
+- Shortfalls and other warnings are states. They no longer appear as entries of "Planned next";
+  they show in "The plan right now" (under "More about this") and as context of an action. The
+  honest evening target (4.4) is PR 8-D.
+- An action that is already under way is shown in "The plan right now", not in "Planned next".
+- The card titles are "The plan right now" / "Planned next" (German "Laut Plan jetzt" / "Als
+  Nächstes geplant") instead of "Now" / "Next": the page itself is called "Now".
+- The documentation screenshots still show the old card; they are regenerated with the design
+  pass (7.4).
 
 ### 8-B
 

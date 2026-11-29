@@ -222,7 +222,7 @@ log and only then switch a single device: the step-by-step guide is
 After **Finish setup** the **Now** page shows solar, grid, battery and house
 with animated flows, the **Surplus** card, a **Battery** card (state of charge,
 power, the limits in force, the battery's mode switch and **Why?**), the
-**Next planned actions** and a card for every device with its state, estimated
+cards **The plan right now** and **Planned next**, and a card for every device with its state, estimated
 power, mode switch and **Why?**. The red **Emergency stop** button in the
 header hands every device and the battery back at once. The **Plan** page
 shows the 24 or 48 hour plan with the forecasts and their accuracy.

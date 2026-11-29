@@ -2744,6 +2744,12 @@
  },
  {
   "lang": "en",
+  "key": "mqtt.next_action.none",
+  "args": {},
+  "expected": "Nothing planned"
+ },
+ {
+  "lang": "en",
   "key": "mqtt.next_action.value",
   "args": {
    "day": "zzz",
@@ -11775,6 +11781,12 @@
   "key": "mqtt.hint.install_broker",
   "args": {},
   "expected": "SunCore zeigt seine Werte über einen MQTT-Broker in Home Assistant an. Installiere die App „Mosquitto broker“ (Einstellungen, Apps, App-Store), starte sie und lass sie zur MQTT-Integration hinzufügen. SunCore sucht jede Minute erneut nach dem Broker. Alles andere in SunCore funktioniert auch ohne."
+ },
+ {
+  "lang": "de",
+  "key": "mqtt.next_action.none",
+  "args": {},
+  "expected": "Nichts geplant"
  },
  {
   "lang": "de",

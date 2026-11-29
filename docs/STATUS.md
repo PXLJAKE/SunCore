@@ -3,14 +3,14 @@
 Read this first in every session, then `CLAUDE.md` (once it exists) and the
 ADRs relevant to your task. Keep it short; history lives in git.
 
-**Last update:** 2026-11-29 (Phase 8, PR 8-B: calmer notifications, on 8-A; `main` is the
+**Last update:** 2026-11-29 (Phase 8, PR 8-C: state or action, on 8-B; `main` is the
 **1.0 release candidate** `0.3.0-beta.212`, not tagged) ·
 **Phase:** 8, robustness and an understandable plan ([`plans/phase-8.md`](plans/phase-8.md)),
 started on the maintainer's findings of 2026-11-29. Phases 1 to 7 are merged into `main`.
 The acceptance on the maintainer's system (plan phase 7, section 6, H0 to H7) is still open,
 because no PV surplus, wallbox, heat pump, §14a box or backup switch was available in the
 sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
-**Branch:** `claude/project-thread-k8goij` (PR 8-A, base `main`); 8-B follows on it
+**Branch:** `claude/project-thread-k8goij` (PR 8-A, base `main`); 8-B and 8-C follow on it
 
 ## Phase 8 (running)
 
@@ -126,6 +126,21 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
     `tests/app/test_stop_log.py`, the scenarios of 8-A with the log lines.
   - Open: the emergency stop's "since when" is not stored yet (8-F, banner); the three events are
     not in the decision log (they are not gate verdicts, plan section 12).
+- **8-C, state or action (plan package 4.1 to 4.3)** - "Next planned action" showed the current
+  state ("battery at its reserve, the house draws from the grid").
+  - `planner/reasons.py`: every key is in `ACTION_KEYS` (15) or `STATE_KEYS`; the generator
+    `scripts/gen_reason_kinds.py` writes `frontend/src/lib/plan/reason-kinds.json` and its
+    `--check` (check.sh, CI) fails for a key without a kind.
+  - Panel: cards "The plan right now" (one sentence, tagged state or action, with its end time)
+    and "Planned next" (actions only, or "nothing is planned", with "no solar surplus is
+    expected" where that is the cause) in Now and Plan.
+  - HA sensor `next_action`: actions only; "Nothing planned" for a plan without one.
+  - Tests: `tests/planner/test_reason_kinds.py`, `tests/app/test_ha_site_values.py`,
+    `frontend/src/lib/plan/model.test.ts` with the reconstructed plan of 2026-11-29, E2E in
+    `plan.spec.ts` and `battery.spec.ts`.
+  - Open: warnings (target shortfalls) are states and no longer list entries; the honest
+    evening target follows in 8-D. Documentation screenshots show the old card until the
+    design pass.
 
 ## 1.0 candidate (7-P, branch `phase-7/p-release`)
 

@@ -63,6 +63,13 @@ The stable app goes from 0.2.0 straight to 1.0.0.
   restart is never announced. Every sent notification, every watchdog pause (with the entity)
   and every emergency stop (with its origin) is in the log. See
   [Notifications](notifications.md#2-what-is-announced).
+- **"Now" and "next" apart.** The card "Next planned actions" also listed plain descriptions of
+  the current state, such as "The battery is at its reserve: the house draws from the grid".
+  Now **The plan right now** shows one sentence about this moment, marked as a state or an
+  action, and **Planned next** lists only what SunCore will actively do, or says that nothing is
+  planned. The Home Assistant sensor **Next action** follows the same rule and shows "Nothing
+  planned" instead of the current state. See
+  [Planning and battery](planning-and-battery.md).
 
 ### Checked in the simulator only
 

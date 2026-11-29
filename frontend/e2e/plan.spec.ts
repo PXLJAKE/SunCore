@@ -14,6 +14,10 @@ test.describe('Plan view', () => {
     await expect(chart).toBeVisible();
     await expect(chart).toHaveAttribute('role', 'img');
     await expect(chart.locator('canvas').first()).toBeVisible();
+    // "Now" is one sentence marked as a state or an action; "next" lists only actions.
+    const current = page.getByTestId('plan-now');
+    await expect(current.getByTestId('plan-current-kind')).toHaveText(/^(State|Action)$/);
+    await expect(current.getByRole('time')).toContainText('until');
     // The text alternative: planned actions with "Why?" and the data table.
     const actions = page.getByTestId('planned-actions').getByTestId('planned-action');
     await expect(actions.first()).toBeVisible();
@@ -177,13 +181,35 @@ test.describe('Plan view', () => {
     await expect(page.getByTestId('plan-unavailable')).toBeVisible();
   });
 
+  test('a plan without actions says so and shows the state as a state', async ({ page }) => {
+    // The finding of 2026-11-29: "battery at its reserve" was listed as the next planned action.
+    await page.route('**/api/v1/plan?*', async (route) => {
+      const res = await route.fetch();
+      const body = await res.json();
+      for (const i of body.plan.intervals) {
+        i.reasons = [{ key: 'planner.battery.at_reserve', args: { soc_pct: 6 } }];
+        i.expected = { ...i.expected, pv_p10_w: 0, pv_p50_w: 0, pv_p90_w: 0 };
+      }
+      await route.fulfill({ response: res, json: body });
+    });
+    await page.goto('/#/plan');
+    const current = page.getByTestId('plan-now');
+    await expect(current.getByTestId('plan-current-kind')).toHaveText('State');
+    await expect(current).toContainText('reserve');
+    await expect(page.getByTestId('planned-action')).toHaveCount(0);
+    await expect(page.getByTestId('planned-actions-none')).toContainText(
+      'no solar surplus is expected',
+    );
+  });
+
   test('is in German for a German browser', async ({ browser }) => {
     const ctx = await browser.newContext({ locale: 'de-DE' });
     const page = await ctx.newPage();
     await page.goto('/#/plan');
     await expect(page.getByTestId('plan-source')).toHaveText('Optimierer');
     await expect(page.getByRole('button', { name: 'Jetzt neu planen' })).toBeVisible();
-    await expect(page.getByText('Nächste geplante Aktionen')).toBeVisible();
+    await expect(page.getByText('Laut Plan jetzt')).toBeVisible();
+    await expect(page.getByText('Als Nächstes geplant')).toBeVisible();
     await ctx.close();
   });
 
