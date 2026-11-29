@@ -661,9 +661,16 @@ class SafetyGate:
     async def check_device(
         self, device_id: str, samples: Mapping[str, Sample], state: DeviceState | None
     ) -> tuple[Fault, ...]:
-        """Run a device's checks; a trip releases that device."""
+        """Run a device's checks; a trip releases that device.
+
+        A missing or unavailable input is bridged for ``device_grace_s`` first (Phase 8): no
+        fault is returned and nothing is released, but :meth:`_context` hands the grace to the
+        invariants, which reject every load increase meanwhile (W1).
+        """
         now = self._now()
+        bridged = self._watchdog.grace_since(device_id)
         faults = self._watchdog.check_device(now, device_id, samples, state)
+        self._log_grace(device_id, bridged, now, tripped=bool(faults))
         if faults:
             runtime = self._runtimes.get(device_id)
             # A release already deferred by an earlier tick stays scheduled; re-deferring it
@@ -673,6 +680,41 @@ class SafetyGate:
                     device_id, faults[0].reason, origin=Origin.SAFETY, urgent=False, backoff=True
                 )
         return faults
+
+    def _log_grace(
+        self, device_id: str, before: datetime | None, now: datetime, *, tripped: bool
+    ) -> None:
+        after = self._watchdog.grace_since(device_id)
+        if before is None and after is not None:
+            reason = self._watchdog.grace_reason(device_id)
+            log.info(
+                "safety.sensor_grace_started",
+                device_id=device_id,
+                entity_id=None if reason is None else reason.args.get("entity_id"),
+                grace_s=self._settings.device_grace_s,
+            )
+        elif before is not None and after is None:
+            log.info(
+                "safety.sensor_grace_ended",
+                device_id=device_id,
+                tripped=tripped,
+                bridged_s=round((now - before).total_seconds(), 1),
+            )
+
+    def begin_startup(self) -> None:
+        """A connect: Home Assistant may still be starting (``Watchdog.begin_startup``)."""
+        self._watchdog.begin_startup(self._now())
+
+    def ha_running(self) -> None:
+        """Home Assistant reports that it is running: the start-up grace ends."""
+        now = self._now()
+        if self._watchdog.startup_active(now):
+            log.info("safety.startup_grace_ended", reason="running")
+        self._watchdog.end_startup(now)
+
+    def startup_active(self) -> bool:
+        """Whether the start-up grace is running (everything is paused meanwhile)."""
+        return self._watchdog.startup_active(self._now())
 
     async def connection_lost(self) -> None:
         """HA connection gone: everything pauses; nothing can be written, so no release."""
@@ -2797,6 +2839,7 @@ class SafetyGate:
             ev=self._ev_safety(device, now, inputs),
             program=self._program_safety(device, runtime, now, inputs, fresh=fresh),
             lp=self._lp_safety(device),
+            sensor_grace=self._watchdog.grace_reason(device.id),
         )
 
     # --- programs (PR 6-L, ``safety.programs``) ----------------------------------------------

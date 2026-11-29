@@ -32,7 +32,10 @@ Behaviour per step:
   inverter that hangs);
 * fault ``disconnect``: the connection goes ``RECONNECTING``, nothing is emitted and
   reads and calls fail; when the window ends it is ``CONNECTED`` again and a full snapshot of
-  the subscribed entities is delivered.
+  the subscribed entities is delivered;
+* fault ``starting``: ``get_config`` answers ``state: STARTING`` while the window lasts and
+  ``RUNNING`` otherwise (a Home Assistant restart: ``disconnect``, then ``starting`` together
+  with ``unavailable`` windows for the entities whose integration loads late).
 
 Delayed events (the cloud push after a command, a user's remote control) sit in a small
 event queue keyed by simulated time (:meth:`run_events_until`, :meth:`next_event_time`); the
@@ -306,6 +309,8 @@ class FakeHAConnection:
         self._event_time: datetime | None = None
         self._offset_s = 0
         self._unavailable: frozenset[str] = frozenset()
+        self._starting = False
+        """Fault ``starting``: ``get_config`` reports ``state: STARTING`` while it lasts."""
         self._action_limiter = ActionRateLimiter(
             clock=lambda: self._clock().timestamp(), sleep=sleep
         )
@@ -416,6 +421,7 @@ class FakeHAConnection:
                 "area": "m²",
             },
             "currency": "EUR",
+            "state": "STARTING" if self._starting else "RUNNING",
             "version": "sim",
             "location_name": "SunCore demo",
             "latitude": self._scenario.house.pv.latitude,
@@ -1141,6 +1147,8 @@ class FakeHAConnection:
             if fault.kind == "disconnect":
                 disconnected = True
                 continue
+            if fault.kind == "starting":
+                continue  # no entity changes: read in ``_apply_step`` for ``get_config``
             assert fault.target is not None
             if fault.target in _SIGNAL_ENTITY:
                 sets[fault.kind].add(_SIGNAL_ENTITY[fault.target])  # type: ignore[index]
@@ -1166,6 +1174,7 @@ class FakeHAConnection:
         disconnected, faults = self._faults_at(offset_s)
         self._offset_s = offset_s
         self._unavailable = faults[0]
+        self._starting = any(f.kind == "starting" for f in sc.active_faults(offset_s))
 
         rows: list[tuple[str, str, dict[str, Any]]] = []
         for entity_id, value in _values(house_state).items():

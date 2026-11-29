@@ -52,6 +52,12 @@ The stable app goes from 0.2.0 straight to 1.0.0.
   `timeseries.db` schema 3). 0.2.0 refuses to start on it with "newer than the supported". Make
   a Home Assistant backup before you update; going back means restoring it.
 - **The stable app is no longer marked experimental.**
+- **Short dropouts no longer pause a device.** A device whose sensor or control entity is
+  missing for less than 60 seconds keeps its level (SunCore raises nothing meanwhile), and after
+  a Home Assistant restart SunCore waits until Home Assistant has finished starting before it
+  counts missing entities as a fault. Before, every restart paused every device and sent a
+  notification for each. Both times are expert parameters; 0 restores the old behaviour. See
+  [Fail-safe](surplus-control.md#6-fail-safe).
 
 ### Checked in the simulator only
 

@@ -42,8 +42,11 @@ SIM_SIGNALS: Final[tuple[str, ...]] = (
     "battery_soc",
     "load_power",
 )
-FaultKind = Literal["unavailable", "stale", "disconnect", "frozen"]
-"""``frozen``: the entity keeps reporting its last value (an inverter that hangs)."""
+FaultKind = Literal["unavailable", "stale", "disconnect", "frozen", "starting"]
+"""``frozen``: the entity keeps reporting its last value (an inverter that hangs).
+``starting``: Home Assistant answers ``get_config`` with ``state: STARTING`` (a restart whose
+integrations are still loading; combine it with ``unavailable`` windows for their entities)."""
+UNTARGETED_FAULTS: Final = frozenset({"disconnect", "starting"})
 ManualAction = Literal[
     "turn_on",
     "turn_off",
@@ -72,7 +75,8 @@ class CloudPoint(BaseModel):
 class Fault(BaseModel):
     """A fault window ``[from_s, to_s)`` in seconds after the scenario start.
 
-    ``target`` is ignored for ``disconnect`` (the whole connection drops).
+    ``target`` is ignored for ``disconnect`` (the whole connection drops) and ``starting``
+    (the whole server is starting).
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -87,7 +91,7 @@ class Fault(BaseModel):
         if self.to_s <= self.from_s:
             msg = "to_s must be greater than from_s"
             raise ValueError(msg)
-        if self.kind != "disconnect" and self.target is None:
+        if self.kind not in UNTARGETED_FAULTS and self.target is None:
             msg = f"fault kind {self.kind!r} needs a target"
             raise ValueError(msg)
         target = self.target

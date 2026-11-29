@@ -24,6 +24,8 @@ from suncore.safety.watchdog import (
 from tests.safety.helpers import T0
 
 SETTINGS = ControlSettings(safe_state_cooldown_s=120, frozen_pv_s=600, max_jump_w_per_s=1000)
+STRICT = SETTINGS.model_copy(update={"device_grace_s": 0.0, "startup_grace_s": 0.0})
+"""No grace periods: a missing input trips at once (the behaviour before Phase 8)."""
 
 
 def site(*, house: bool = False, pair: bool = False) -> SiteConfig:
@@ -196,7 +198,7 @@ def test_zero_cooldown_returns_to_normal_immediately() -> None:
 
 
 def test_device_scope_is_independent_of_the_site() -> None:
-    wd = Watchdog(SETTINGS)
+    wd = Watchdog(STRICT)
     faults = wd.check_device(
         T0,
         "ac",

@@ -3,14 +3,44 @@
 Read this first in every session, then `CLAUDE.md` (once it exists) and the
 ADRs relevant to your task. Keep it short; history lives in git.
 
-**Last update:** 2026-11-25 (Phase 7 integrated: 7-A to 7-O and 7-Q on one branch, 7-P release
-preparation; state: **1.0 release candidate**, not tagged) ·
-**Phase:** 7, final integration (7-P). Phases 1 to 6 are built; Phases 3 and 4 are merged into
-`main`, the Phase 5, 6 and 7 stacks wait for review and merge (order: "1.0 candidate" below).
+**Last update:** 2026-11-29 (Phase 8, PR 8-A: grace periods of the watchdog; `main` is the
+**1.0 release candidate** `0.3.0-beta.212`, not tagged) ·
+**Phase:** 8, robustness and an understandable plan ([`plans/phase-8.md`](plans/phase-8.md)),
+started on the maintainer's findings of 2026-11-29. Phases 1 to 7 are merged into `main`.
 The acceptance on the maintainer's system (plan phase 7, section 6, H0 to H7) is still open,
 because no PV surplus, wallbox, heat pump, §14a box or backup switch was available in the
 sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
-**Branch:** `phase-7/p-release` (integration of all Phase 7 branches on `phase-7/n-hygiene`)
+**Branch:** `claude/project-thread-k8goij` (PR 8-A, base `main`)
+
+## Phase 8 (running)
+
+Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, test lab; 14 PRs).
+
+- **8-A, grace periods (`control-safety`; plan package 1.1 and 1.2)** - on the maintainer's
+  system every Home Assistant restart paused all four air conditioners and announced each of
+  them. Causes: the cool-down after *every* reconnect counted as a watchdog trip for the
+  notification rules, and Home Assistant restores entities as `unavailable` until their
+  integration has loaded.
+  - `ControlSettings.device_grace_s` (60 s, 0 to 300) and `startup_grace_s` (180 s, 0 to 300),
+    both expert parameters with hard limits; 0 is the behaviour before Phase 8.
+  - Watchdog: device grace (only `unavailable`, only from `normal`, no grace in a cool-down),
+    start-up grace (pause with `safety.ha_starting`, `unavailable` waived for site and devices,
+    ends on `get_config` `state == RUNNING` or the time limit, a running cool-down restarts),
+    and `safety.reconnect_cooldown` for the cool-down after a connection loss alone.
+  - New invariant **W1** (`check_sensor_grace`): no load increase while an input of the device
+    is bridged; lowering, switching off and releasing stay possible.
+  - Simulator: fault kind `starting`, scenarios `device_dropout` (10 s bridged, 120 s trips
+    after 60 s) and `ha_restart` (entities 40 s late: no trip, no notification); each is also
+    played without grace periods to show that it bites.
+  - Not in 8-A: the per-device grace override (moves to 8-G with the device form); the
+    notification rules themselves (8-B: nothing under 5 minutes, one message per cause).
+  - `UNVERIFIED`: the behaviour on a real restart of the maintainer's Home Assistant (how early
+    the WebSocket accepts the connection, how long the LG ThinQ integrations need after
+    `RUNNING`). Acceptance: restart Home Assistant once with the beta that contains 8-A and
+    check that no "paused" notification arrives.
+  - Observation, not changed: a watched power sensor that is *absent* from Home Assistant (not
+    `unavailable`) is not judged by the device check (`ControlStack.tick` passes only existing
+    samples); the power model then falls back to the nominal power.
 
 ## 1.0 candidate (7-P, branch `phase-7/p-release`)
 

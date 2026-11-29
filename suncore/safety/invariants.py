@@ -134,6 +134,9 @@ class InvariantContext:
     """The program's open job, fresh power and deadline binding (PR 6-L, P1-P6)."""
     lp: LoadpointSafety = NO_LOADPOINT_SAFETY
     """An evcc loadpoint's observed state and evcc's own ``minCurrent`` (PR 6-J, L1-L5)."""
+    sensor_grace: Reason | None = None
+    """Phase 8 (W1): set while the watchdog bridges a missing or unavailable input of this
+    device (``Watchdog.grace_reason``); no load increase is allowed meanwhile."""
 
 
 # --- helpers ------------------------------------------------------------------
@@ -704,6 +707,18 @@ def is_load_increase(ctx: InvariantContext) -> bool:
     return delta is None or delta > POWER_TOLERANCE_W
 
 
+def check_sensor_grace(ctx: InvariantContext) -> Reason | None:
+    """W1 (Phase 8): no load increase while an input of the device is bridged.
+
+    The watchdog's device grace keeps a device at its level for a short dropout instead of
+    releasing it. The price is that SunCore knows less than usual, so it may lower the load or
+    switch off, never raise it; an increase of unknown size counts as an increase.
+    """
+    if ctx.sensor_grace is None or not is_load_increase(ctx):
+        return None
+    return ctx.sensor_grace
+
+
 def check_grid_situation(ctx: InvariantContext) -> Reason | None:
     """G3-G6 (``safety.grid``): island, §14a budget, cool-down and unknown grid inputs."""
     increase = is_load_increase(ctx)
@@ -722,6 +737,7 @@ def check_grid_situation(ctx: InvariantContext) -> Reason | None:
 
 
 ALL_CHECKS: Final = (
+    check_sensor_grace,
     check_program,
     check_ev,
     check_loadpoint,

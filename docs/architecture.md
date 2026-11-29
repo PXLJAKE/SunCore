@@ -426,6 +426,31 @@ released. A site fault (grid, PV, battery, house signals, HA connection) pauses 
 device's own fault only that device. The scope returns to normal after the faults have been clear
 for `safe_state_cooldown_s` (120 s).
 
+**Grace periods** (Phase 8) delay a trip for two situations that are normal on a running system.
+Neither lets a load rise on missing data.
+
+- *Device grace* (`device_grace_s`, 60 s): when a device's watched sensor or its control entity
+  is missing or `unavailable`, the device scope stays normal for the grace period and nothing is
+  released. The watchdog reports the bridged entity (`grace_reason`), the gate hands it to the
+  invariants, and invariant W1 (`check_sensor_grace`) rejects every load increase for the device
+  with `safety.sensor_grace`; lowering, switching off and releasing stay possible. The measured
+  power model bridges with its last good value and a growing uncertainty. A fault that outlasts
+  the grace period trips the device as before. `invalid` and `stale` inputs, and any fault during
+  a safe state or cool-down, trip at once. Site signals have no grace period.
+- *Start-up grace* (`startup_grace_s`, at most 180 s): from the first connect and from every
+  restored connection until Home Assistant reports `state: RUNNING` in `get_config` (polled by
+  `ControlStack._poll_startup` at the connect and before every tick), every scope is paused with
+  `safety.ha_starting`, and `unavailable` faults of the site and the devices are not counted:
+  Home Assistant restores entities as `unavailable` until their integration has loaded
+  (research/ha-websocket-api.md). Other fault kinds trip as before. No cool-down completes while
+  it runs, and a running cool-down restarts when it ends, so control resumes
+  `safe_state_cooldown_s` after Home Assistant is up. A reply without `state` ends the grace at
+  once (strict checks, the behaviour before Phase 8).
+
+The cool-down that follows a connection loss alone shows `safety.reconnect_cooldown`, not
+`safety.watchdog_cooldown`: it is not a plausibility trip, and the notification rules, which
+announce a device whose pause reason starts with `safety.watchdog`, stay quiet for it.
+
 **Release** gives a device back: the driver restores the **baseline**, the state recorded at the
 takeover (climate: set-point and HVAC mode). Paths:
 

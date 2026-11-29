@@ -173,6 +173,8 @@ SAFETY_LIMITS: Final[Mapping[str, tuple[float, float]]] = {
     "min_write_interval_s": (1.0, 60.0),
     "release_deadline_s": (5.0, 10.0),
     "safe_state_cooldown_s": (30.0, 3600.0),
+    "device_grace_s": (0.0, 300.0),
+    "startup_grace_s": (0.0, 300.0),
     "stale_cadence_factor": (1.5, 3.0),
     "max_jump_w_per_s": (1_000.0, 50_000.0),
     "frozen_pv_s": (60.0, 3600.0),
@@ -198,7 +200,10 @@ release on shutdown: below 5 s a slow Home Assistant or Modbus call is cut off a
 stays held; above 10 s it outlives the Supervisor's stop timeout (10 s default, ``UNVERIFIED``
 for this app's config, which sets none). ``stale_cadence_factor`` below 1.5 trips on normal
 jitter of the 60 s resync (release/resume churn); above 3 a 300 s counter may be 15 min old.
-The balance tolerances above 1000 W / 30 % stop catching a battery sign error of ~1.5 kW."""
+The balance tolerances above 1000 W / 30 % stop catching a battery sign error of ~1.5 kW.
+``device_grace_s`` and ``startup_grace_s`` (Phase 8) only delay a *release*: while a grace period
+runs no load is raised, so 0 (the behaviour before Phase 8) is allowed and 300 s is the longest a
+device may keep its level on a missing sensor or SunCore may wait for a starting Home Assistant."""
 
 INPUTS_MAX_AGE_LIMIT_S: Final = 180.0
 """Hard bound of ``inputs_max_age_ticks * tick_s``: the age at which the gate's flows and
@@ -243,6 +248,14 @@ class ControlSettings(_Frozen):
     """Shutdown: the release of all devices must finish within this time."""
     safe_state_cooldown_s: Annotated[float, Field(ge=0, le=3600)] = 120.0
     """Watchdog: time a cleared fault must stay clear before control resumes."""
+    device_grace_s: Annotated[float, Field(ge=0, le=300)] = 60.0
+    """Watchdog: how long a device whose sensor or control entity is missing or ``unavailable``
+    keeps its level before it trips (Phase 8). No load is raised meanwhile; 0 = trip at once.
+    Site signals (grid, PV, battery) have no grace period."""
+    startup_grace_s: Annotated[float, Field(ge=0, le=300)] = 180.0
+    """Watchdog: after a connect, the longest SunCore waits for Home Assistant to finish
+    starting before missing entities count as faults (Phase 8). Everything is paused meanwhile;
+    0 = no wait."""
     stale_cadence_factor: Annotated[float, Field(ge=1, le=10)] = 2.0
     """A slow sensor is stale after ``cadence * factor`` without a change."""
     max_jump_w_per_s: Annotated[float, Field(gt=0, le=1_000_000)] = 20_000.0
