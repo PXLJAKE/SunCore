@@ -27,6 +27,7 @@ from suncore.core.decisions import (
     Action,
     ChargeAction,
     DecisionKind,
+    LoadpointAction,
     ModeAction,
     PowerSetpointAction,
     ReleaseAction,
@@ -44,6 +45,7 @@ from suncore.core.devices import (
 from suncore.core.signals import Quality, Sample
 from suncore.core.units import Unit
 from suncore.devices.power.factory import create_power_model
+from suncore.safety.evcc import LoadpointSafety
 from suncore.safety.flex import EvSafety
 from suncore.safety.invariants import (
     SETPOINT_TOLERANCE_C,
@@ -52,8 +54,10 @@ from suncore.safety.invariants import (
     command_raises,
     device_is_on,
     evaluate,
+    expected_power_w,
     power_delta_w,
 )
+from suncore.safety.runtime import DeviceRuntime, MemoryRuntimeStore
 from suncore.safety.watchdog import sensor_grace_reason
 from tests.controller.test_levels import mode_device, relays_device
 from tests.safety.helpers import (
@@ -72,6 +76,7 @@ from tests.safety.test_ev_gate import charger
 from tests.safety.test_gate import make_harness
 from tests.safety.test_heatpump import sg_device
 from tests.safety.test_invariants import SETTINGS, contexts
+from tests.safety.test_phase6_gate import loadpoint_device
 
 GRACE: Final = sensor_grace_reason("sensor.x_power")
 FAST: Final = ControlSettings(min_write_interval_s=1.0, default_settle_s=0)
@@ -91,18 +96,22 @@ def bridged(
     estimate: PowerEstimate | None = None,
     *,
     observed: ChargeAction | None = None,
+    base_c: float | None = None,
+    loadpoint: LoadpointAction | None = None,
 ) -> InvariantContext:
+    """``base_c``: the user's set-point recorded at the take-over (``None`` = not taken over)."""
     return InvariantContext(
         action=action,
         device=device,
         state=state,
-        runtime=runtime(device.id),
+        runtime=runtime(device.id, base_setpoint_c=base_c),
         now=T0,
         settings=SETTINGS,
         estimate=estimate,
         flows=flows(),
         surplus=surplus(9000.0, 100.0),
         ev=EvSafety(observed=observed),
+        lp=LoadpointSafety(observed=loadpoint),
         sensor_grace=GRACE,
     )
 
@@ -151,28 +160,55 @@ def test_a_switch_on_is_a_raise_whatever_the_model_expects(
     assert not refused(bridged(pump, DeviceState(on=True), ReleaseAction(), estimate))
 
 
+def shift(setpoint_c: float, base_c: float = 24.0) -> SetpointAction:
+    return SetpointAction(setpoint_c=setpoint_c, base_c=base_c)
+
+
 @pytest.mark.parametrize("estimate", ESTIMATES)
 def test_a_set_point_away_from_the_base_is_a_raise_whatever_the_model_expects(
     estimate: PowerEstimate | None,
 ) -> None:
     ac = without_nominal(climate_device())
     cooling = DeviceState(on=True, mode="cool", setpoint_c=24.0)
-    assert refused(bridged(ac, cooling, SetpointAction(setpoint_c=22.0, base_c=24.0), estimate))
+    # not taken over: the user's set-point is the observed one
+    assert refused(bridged(ac, cooling, shift(22.0), estimate))
+    assert not refused(bridged(ac, cooling, shift(24.0), estimate))
+    # taken over at 24 °C and shifted to 22 °C
     shifted = DeviceState(on=True, mode="cool", setpoint_c=22.0)
-    assert refused(bridged(ac, shifted, SetpointAction(setpoint_c=21.0, base_c=24.0), estimate))
-    assert not refused(bridged(ac, shifted, SetpointAction(setpoint_c=23.0, base_c=24.0), estimate))
-    assert not refused(bridged(ac, shifted, SetpointAction(setpoint_c=24.0, base_c=24.0), estimate))
+    assert refused(bridged(ac, shifted, shift(21.0), estimate, base_c=24.0))
+    assert not refused(bridged(ac, shifted, shift(22.0), estimate, base_c=24.0))
+    assert not refused(bridged(ac, shifted, shift(23.0), estimate, base_c=24.0))
+    assert not refused(bridged(ac, shifted, shift(24.0), estimate, base_c=24.0))
+    # past the base on the other side is away from it again
+    assert refused(bridged(ac, shifted, shift(27.0), estimate, base_c=24.0))
+
+
+def test_the_base_is_never_what_the_action_claims() -> None:
+    """Review of PR 8-A, R3-3. Before the take-over the base is the observed set-point: an
+    action that names its own target as the base, or a base on the far side of the observed
+    value, does not turn a shift into "toward the base"."""
+    ac = climate_device()
+    at_24 = DeviceState(on=True, mode="cool", setpoint_c=24.0)
+    assert refused(bridged(ac, at_24, shift(20.0, base_c=20.0)))
+    at_25 = DeviceState(on=True, mode="cool", setpoint_c=25.0)
+    assert refused(bridged(ac, at_25, shift(21.0, base_c=23.0)))
+    # after the take-over the recorded base wins over the action's as well
+    at_22 = DeviceState(on=True, mode="cool", setpoint_c=22.0)
+    assert refused(bridged(ac, at_22, shift(20.0, base_c=20.0), base_c=24.0))
 
 
 @pytest.mark.parametrize("quality", [Quality.UNAVAILABLE, Quality.INVALID])
 def test_a_set_point_of_an_unreadable_unit_is_judged_against_the_base(quality: Quality) -> None:
     """The control entity is the bridged input: the set-point it still shows is not trusted.
-    Only a move onto the base is certain not to raise."""
+    Only a move onto the recorded base is certain not to raise; without one, nothing is."""
     ac = climate_device()
     unreadable = DeviceState(on=None, setpoint_c=22.0, quality=quality)
-    assert refused(bridged(ac, unreadable, SetpointAction(setpoint_c=22.0, base_c=24.0)))
-    assert refused(bridged(ac, unreadable, SetpointAction(setpoint_c=23.0, base_c=24.0)))
-    assert not refused(bridged(ac, unreadable, SetpointAction(setpoint_c=24.0, base_c=24.0)))
+    assert refused(bridged(ac, unreadable, shift(22.0), base_c=24.0))
+    assert refused(bridged(ac, unreadable, shift(23.0), base_c=24.0))
+    assert not refused(bridged(ac, unreadable, shift(24.0), base_c=24.0))
+    for target in (22.0, 23.0, 24.0):
+        assert refused(bridged(ac, unreadable, shift(target)))
+    assert refused(bridged(ac, None, shift(24.0)))
 
 
 @pytest.mark.parametrize("estimate", ESTIMATES)
@@ -289,9 +325,12 @@ def physically_raises(c: InvariantContext) -> bool | None:  # noqa: PLR0911
         case SwitchAction() if isinstance(control, OnOffControl | SetpointControl):
             return device_is_on(state) is not True
         case SetpointAction() if isinstance(control, SetpointControl):
+            seen = None if state is None else state.setpoint_c
             base = c.runtime.base_setpoint_c
-            base = action.base_c if base is None else base
-            current = base if state is None or state.setpoint_c is None else state.setpoint_c
+            base = seen if base is None else base
+            if base is None:
+                return True  # nothing recorded, nothing readable
+            current = base if seen is None else seen
             gap = abs(action.setpoint_c - base) - abs(current - base)
             if abs(gap - SETPOINT_TOLERANCE_C) < 1e-6:
                 return None
@@ -487,6 +526,129 @@ def test_a_charger_follows_its_current_and_phases(
         assert power_delta_w(c) == pytest.approx(delta_w)
 
 
+def test_a_charger_that_is_switched_off_counts_as_not_charging() -> None:
+    """The enable switch is off: the current that is still set draws nothing."""
+    wallbox = charger()
+    state = DeviceState(on=False, phases=3, connected=True)
+    parked = ChargeAction(current_a=10, phases=3, enabled=False)
+    c = bridged(wallbox, state, charging(6), observed=parked)
+    assert command_raises(c)
+    assert power_delta_w(c) == pytest.approx(6 * 3 * 230.0)
+
+
+# --- a number entity in A or in % (review of PR 8-A, R3-2) ----------------------------------------
+#
+# A ``PowerSetpointAction`` carries W whatever the unit of the control; the observed value is in
+# the control's unit. Both sides are compared in W.
+
+AMPS: Final = continuous_device(unit="A")
+"""0 to 16 A on three phases at 230 V: 690 W per ampere."""
+PERCENT: Final = continuous_device().model_copy(
+    update={"control": ContinuousControl(kind="continuous", role="power", unit="%", min=0, max=100)}
+)
+"""0 to 100 % of 3000 W: 30 W per percent."""
+
+
+def test_a_power_set_point_is_in_watts_for_every_unit() -> None:
+    assert expected_power_w(PowerSetpointAction(power_w=4140.0), AMPS, None) == 4140.0
+    assert expected_power_w(PowerSetpointAction(power_w=1500.0), PERCENT, None) == 1500.0
+    # clamped like the driver: never above the control's maximum
+    assert expected_power_w(PowerSetpointAction(power_w=50_000.0), AMPS, None) == 16 * 690.0
+    assert expected_power_w(PowerSetpointAction(power_w=50_000.0), PERCENT, None) == 3000.0
+
+
+def test_a_request_below_the_minimum_draws_the_minimum() -> None:
+    floor = AMPS.model_copy(
+        update={
+            "control": ContinuousControl(
+                kind="continuous", role="power", unit="A", min=6, max=16, phases=3
+            )
+        }
+    )
+    assert expected_power_w(PowerSetpointAction(power_w=100.0), floor, None) == 6 * 690.0
+    # observed at 6 A: asking for 100 W changes nothing, asking from below would raise
+    assert not refused(
+        bridged(floor, DeviceState(on=True, value=6.0), PowerSetpointAction(power_w=100.0))
+    )
+    assert refused(
+        bridged(floor, DeviceState(on=False, value=0.0), PowerSetpointAction(power_w=100.0))
+    )
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+@pytest.mark.parametrize(
+    ("device", "observed", "target_w", "raises"),
+    [
+        (AMPS, 10.0, 4140.0, False),  # 6900 W -> 4140 W
+        (AMPS, 10.0, 6900.0, False),
+        (AMPS, 10.0, 8280.0, True),  # -> 12 A
+        (AMPS, 6.0, 6900.0, True),
+        (AMPS, 0.0, 4140.0, True),
+        (PERCENT, 50.0, 900.0, False),  # 1500 W -> 900 W
+        (PERCENT, 50.0, 1500.0, False),
+        (PERCENT, 50.0, 2400.0, True),
+        (PERCENT, 0.0, 300.0, True),
+    ],
+)
+def test_a_number_in_amps_or_percent_is_compared_in_watts(
+    device: DeviceConfig,
+    observed: float,
+    target_w: float,
+    raises: bool,
+    estimate: PowerEstimate | None,
+) -> None:
+    state = DeviceState(on=observed > 0, value=observed)
+    c = bridged(device, state, PowerSetpointAction(power_w=target_w), estimate)
+    assert refused(c) is raises
+    if estimate is None:
+        per_unit = 690.0 if device is AMPS else 30.0
+        assert power_delta_w(c) == pytest.approx(target_w - observed * per_unit)
+
+
+def test_the_gate_lowers_a_number_in_amps_while_bridged() -> None:
+    """Through the real gate: 10 A (6900 W) down to 6 A (4140 W) with the sensor bridged was
+    refused as an increase of megawatts."""
+    kind, reasons, written = gate_verdict(
+        AMPS,
+        DeviceState(on=True, value=10.0),
+        PowerSetpointAction(power_w=6900.0),
+        PowerSetpointAction(power_w=4140.0),
+        UNPRIMED,
+    )
+    assert kind is DecisionKind.ACCEPTED
+    assert "safety.sensor_grace" not in reasons
+    assert written == 1
+
+
+# --- evcc loadpoints ------------------------------------------------------------------------------
+
+
+def lp(mode: str, max_current_a: float | None = None) -> LoadpointAction:
+    return LoadpointAction(mode=mode, max_current_a=max_current_a)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("observed", "action", "raises"),
+    [
+        (lp("off"), lp("smart"), True),
+        (lp("smart"), lp("now"), True),
+        (lp("smart", 10), lp("smart", 16), True),
+        (None, lp("smart"), True),  # evcc silent: unknown counts as a raise
+        (lp("now"), lp("smart"), False),
+        (lp("smart"), lp("off"), False),
+        (lp("smart", 16), lp("smart", 10), False),
+        (lp("smart", 10), lp("smart", 10), False),
+        (None, lp("off"), False),
+    ],
+)
+def test_a_loadpoint_follows_its_mode_and_current(
+    observed: LoadpointAction | None, action: LoadpointAction, raises: bool
+) -> None:
+    c = bridged(loadpoint_device(), DeviceState(on=None), action, loadpoint=observed)
+    assert command_raises(c) is raises
+    assert check_sensor_grace(c) == (GRACE if raises else None)
+
+
 # --- the gate judges W1 before it takes a write slot ---------------------------------------------
 
 
@@ -532,3 +694,45 @@ def test_a_dropout_while_the_write_waits_for_the_device_blocks_it() -> None:
     assert [r.key for r in decision.reasons] == ["safety.sensor_grace"]  # type: ignore[attr-defined]
     assert [i.action for i in spy.applied] == [StepAction(step=1)]
     assert slot_untouched
+
+
+class DropoutDuringSave(MemoryRuntimeStore):
+    """A store whose first save of a taken-over runtime lets another task run a device check."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.hook: object = None
+
+    async def save_runtime(self, runtime: DeviceRuntime) -> None:
+        hook, self.hook = self.hook, None
+        if hook is not None and runtime.baseline is not None:
+            await hook()  # type: ignore[operator]
+        await super().save_runtime(runtime)
+
+
+def test_a_dropout_while_the_baseline_is_saved_blocks_the_take_over() -> None:
+    """Review of PR 8-A, R3-4: saving the baseline awaits too, after the re-check that follows
+    the read-back. The write is refused, the write slot is returned and the take-over is taken
+    back: the device is not under control and no baseline is left in the store."""
+    store = DropoutDuringSave()
+    h = make_harness((switch_device(),), settings=FAST, store=store)
+
+    async def dropout() -> None:
+        gone = {"sensor.pool_power": Sample(None, Unit.W, h.clock.now, Quality.UNAVAILABLE)}
+        assert await h.gate.check_device("pool", gone, h.states["pool"]) == ()
+
+    store.hook = dropout
+    d = asyncio.run(
+        h.gate.submit(
+            make_intent(SwitchAction(on=True), asset_id="pool", intent_id="up", ts=h.clock.now)
+        )
+    )
+    assert d.kind is DecisionKind.REJECTED
+    assert [r.key for r in d.reasons] == ["safety.sensor_grace"]
+    assert h.actuators["pool"].applied == []
+    rt = h.gate.runtime_of("pool")
+    assert rt is not None
+    assert not rt.under_control
+    stored = asyncio.run(store.all_runtimes())
+    assert all(not r.under_control for r in stored)
+    assert h.gate._limiter.last_write("pool") is None

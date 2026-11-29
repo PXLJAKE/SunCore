@@ -447,8 +447,9 @@ Neither lets a load rise on missing data.
   first dropout. Without a usable power estimate, `power_delta_w` judges a change against the
   level the device is observed at (`observed_level_w`: step, value, mode, charging current),
   so a step up or a higher value is an increase for the surplus and grid rules as well. The
-  gate judges W1 again at the head of the write path and after the baseline read-back, right
-  before `apply()`.
+  gate judges W1 again at the head of the write path, after the baseline read-back and, for a
+  take-over, once more after the baseline is saved (a blocked take-over is taken back), so
+  nothing awaits between the last check and `apply()`.
 - *Start-up grace* (`startup_grace_s`, at most 180 s): from the first connect and from every
   restored connection until Home Assistant reports `state: RUNNING` in `get_config` (polled by
   `ControlStack._poll_startup` at the connect and before every tick), every scope is paused with

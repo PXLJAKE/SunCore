@@ -82,8 +82,14 @@ notification. Everything here touches `safety/` and needs the `control-safety` r
     state (`command_raises`): switching on what is not observed on, a set-point moved away from
     the base, a higher step, value, mode power, current or SG-ready state. No estimate enters.
     The surplus and grid rules keep judging by the power delta (`is_load_increase`).
+  - Before the take-over the set-point base is the observed set-point, not what the action
+    names (round 3, R3-3); a `PowerSetpointAction` is in W for every unit of the control and
+    is clamped to the control's range as the driver does (R3-2, an older conversion error that
+    also made the grid rules refuse a lowering on a number entity in A).
   - W1 is judged again right before the write (safety review F4): a dropout that begins while a
     submission waits for the device lock or the baseline read-back still blocks the increase.
+    A take-over is checked a third time after its baseline is saved and is taken back when
+    blocked (round 3, R3-4).
 - **Start-up grace.** `ControlSettings.startup_grace_s` (default 180, hard range 0 to 300). It
   begins at the first connect and at every restored connection. While it runs every scope is
   paused with `safety.ha_starting` and `unavailable` faults of the site *and* the devices are not

@@ -142,12 +142,12 @@ DEFAULT_POWER_SAVE_INTERVAL_S: Final = 300.0
 """The learned power models are saved this often (and on shutdown)."""
 DEVIATION_HISTORY: Final = 100
 HA_STATE_RUNNING: Final = "RUNNING"
+"""``get_config`` ``state`` of a Home Assistant that has finished starting (``CoreState.running``;
+the other values are ``NOT_RUNNING``, ``STARTING``, ``STOPPING``, ``FINAL_WRITE``, ``STOPPED``)."""
 STARTUP_POLL_TIMEOUT_S: Final = 2.0
 """Longest wait for the answer to the start-up poll (never longer than a tick): the poll runs
 inside the tick, ahead of the plausibility checks, and must not hold them up for the command
 timeout of the connection (30 s)."""
-"""``get_config`` ``state`` of a Home Assistant that has finished starting (``CoreState.running``;
-the other values are ``NOT_RUNNING``, ``STARTING``, ``STOPPING``, ``FINAL_WRITE``, ``STOPPED``)."""
 BATTERY_FLOW_SEEN_W: Final = 1.0
 """A battery flow above this counts as a measured battery (E6, review 6-I H3)."""
 CELSIUS: Final = "°C"

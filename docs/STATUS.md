@@ -51,7 +51,17 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
     and one behaviour (N3: an entity that arrives after `RUNNING` tripped at once). Fixed: W1 by
     command direction, the device grace inside the start-up cool-down, and tests for the
     mutants that had survived (the re-check at the head of the write path, the level of
-    chargers, SG-ready, relays and modes). The completed review is recorded in the PR.
+    chargers, SG-ready, relays and modes).
+  - Round 3 (complete, on `ba03133`): **approved with notes**, no blocking finding. No physical
+    raise was accepted in 24 288 contexts across every control kind, and the watchdog held its
+    properties in 150 000 random walks. Notes, all taken up: R3-1 a property test that could
+    trip the frozen-PV check (a latent flake); R3-2 `expected_power_w` read the W of a
+    `PowerSetpointAction` as a value in the control's unit, so a lowering on a number entity
+    in A was refused as an increase (older than Phase 8, also in the grid rules; now converted
+    and clamped like the driver); R3-3 before the take-over W1 took the set-point base from the
+    action, now from the observed set-point; R3-4 the gate checks once more after the baseline
+    is saved and takes a blocked take-over back; R3-5 tests for the start-up at `recover`, at
+    the reconnect and for W1 on evcc loadpoints.
   - Not in 8-A: the per-device grace override (moves to 8-G with the device form); the
     notification rules themselves (8-B: nothing under 5 minutes, one message per cause).
   - `UNVERIFIED`: the behaviour on a real restart of the maintainer's Home Assistant (how early
@@ -71,7 +81,10 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
     0 W while the estimate is unusable (no sample yet, or a power sensor that is absent from
     Home Assistant and therefore not judged by the device check), which is "no increase" for
     those rules. A learned model's lower bound can likewise make a higher value look like a
-    reduction. W1 no longer depends on any of it. Proposed follow-up (question to the
+    reduction, and before a take-over those rules take the set-point base from the action
+    (review R3-3; not reachable through the controller, which reads the base from the state).
+    W1 no longer depends on any of it. The review asks for this to be closed before any device
+    leaves shadow mode and before 1.0. Proposed follow-up (question to the
     maintainer in PR 8-A): let the grid rules treat an unusable estimate as unknown power and
     read the command direction as W1 does.
   - Observation, not changed: a release that fails because the unit is unreachable is retried

@@ -21,7 +21,7 @@ from typing import Final
 
 from suncore.core.balance import FlowSnapshot
 from suncore.core.control import ControlSettings, DeviceState, PowerEstimate, heat_capped
-from suncore.core.conversion import value_to_power_w
+from suncore.core.conversion import power_to_value, value_to_power_w
 from suncore.core.decisions import (
     Action,
     BatteryAction,
@@ -239,7 +239,7 @@ def expected_power_w(  # noqa: PLR0911, PLR0912 - one branch per action kind
         case PowerSetpointAction(power_w=power):
             control = device.control
             if isinstance(control, ContinuousControl):
-                return _continuous_power_w(power, control, nominal)
+                return _commanded_power_w(power, control, nominal)
             return max(0.0, power)
         case SetpointAction():
             return nominal if nominal is not None else _upper(estimate)
@@ -266,7 +266,21 @@ def _upper(estimate: PowerEstimate | None) -> float | None:
 
 
 def _continuous_power_w(value: float, control: ContinuousControl, nominal: float | None) -> float:
+    """Power of a control ``value`` (in the control's unit: W, A or %) in W."""
     return value_to_power_w(value, control, nominal)
+
+
+def _commanded_power_w(power_w: float, control: ContinuousControl, nominal: float | None) -> float:
+    """Power a ``PowerSetpointAction`` of ``power_w`` really sets, in W.
+
+    The action carries W; the driver converts it to the control's unit and clamps it to
+    ``min``..``max`` (``NumberDriver._quantise``), so a request below the minimum draws the
+    minimum. Reading ``power_w`` as a control value (control-safety review of PR 8-A, R3-2)
+    made 4140 W on a 3-phase control in A look like 2.9 MW: every such command, a lowering
+    included, counted as an increase.
+    """
+    value = power_to_value(power_w, control, nominal)
+    return value_to_power_w(min(max(value, control.min), control.max), control, nominal)
 
 
 def power_delta_w(ctx: InvariantContext) -> float | None:
@@ -758,7 +772,9 @@ def command_raises(ctx: InvariantContext) -> bool:  # noqa: PLR0911 - one per co
     model's lower bound can sit above the level a load is set to). So:
 
     * a release, a switch-off and a set-point moved toward the user's base never raise;
-    * a set-point moved away from the base always does;
+    * a set-point moved away from the base always does. The base is the one recorded at the
+      take-over; before that it is the observed set-point, never what the action claims
+      (review R3-3), and without either the move counts as a raise;
     * a stepped, continuous or mode-controlled load and a charger raise when the commanded
       level is above the observed one (an unreadable level counts as 0 W, an unknown commanded
       power as a raise), an SG-ready heat pump when the state goes above normal and above the
@@ -775,8 +791,7 @@ def command_raises(ctx: InvariantContext) -> bool:  # noqa: PLR0911 - one per co
         return False
     state = ctx.state if ctx.state is not None and ctx.state.known else None
     if isinstance(action, SetpointAction):
-        # an unreadable set-point counts as the base: only a move onto the base is no raise
-        return not _toward_base(action, ctx.runtime, state)
+        return _setpoint_raises(action, ctx.runtime, state)
     if isinstance(ctx.device.control, SgReadyControl) and isinstance(action, StepAction):
         if action.step <= SG_NORMAL:
             return False
@@ -788,6 +803,19 @@ def command_raises(ctx: InvariantContext) -> bool:  # noqa: PLR0911 - one per co
         return isinstance(action, ModeAction) and (state is None or state.mode != action.mode)
     commanded = expected_power_w(action, ctx.device, None, ctx.ev.observed, ctx.lp.observed)
     return commanded is None or commanded > level + POWER_TOLERANCE_W
+
+
+def _setpoint_raises(
+    action: SetpointAction, runtime: DeviceRuntime, state: DeviceState | None
+) -> bool:
+    """A set-point farther from the user's base than the observed one (``state`` is readable or
+    ``None``). An unreadable set-point counts as the base: only a move onto it is no raise."""
+    observed = None if state is None else state.setpoint_c
+    base = runtime.base_setpoint_c if runtime.base_setpoint_c is not None else observed
+    if base is None:
+        return True
+    current = observed if observed is not None else base
+    return abs(action.setpoint_c - base) > abs(current - base) + SETPOINT_TOLERANCE_C
 
 
 def check_sensor_grace(ctx: InvariantContext) -> Reason | None:

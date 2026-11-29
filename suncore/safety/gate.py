@@ -2160,7 +2160,7 @@ class SafetyGate:
         if ts is not None and ts == self._claims_ts:
             self._claims.pop(intent_id, None)
 
-    async def _write(  # noqa: PLR0911 - one return per verdict
+    async def _write(  # noqa: PLR0911, PLR0912 - one return per verdict
         self,
         intent: Intent,
         device: DeviceConfig,
@@ -2205,6 +2205,7 @@ class SafetyGate:
                     return await self._decide(intent, DecisionKind.REJECTED, now, (blocked,), mode)
                 if device.program is not None and device.program.start_method == "plug":
                     baseline = PROGRAM_BASELINE_ON  # P3: the plug's baseline is on
+                before = runtime
                 runtime = runtime.model_copy(
                     update={
                         "baseline": baseline,
@@ -2216,6 +2217,12 @@ class SafetyGate:
                     }
                 )
                 await self._save(runtime)
+                # Saving awaited as well: once more, with nothing between the check and
+                # ``apply()``. A blocked take-over is taken back.
+                blocked = await self._take_over_blocked(intent, device, before, now)
+                if blocked is not None:
+                    self._limiter.release_slot(device_id, previous_slot)
+                    return await self._decide(intent, DecisionKind.REJECTED, now, (blocked,), mode)
             # Judged *before* the write: after the settle wait the cache already shows the new
             # state, and a transition would no longer look like one (min run/pause and the
             # switch counter would never engage with a real driver).
@@ -2337,6 +2344,34 @@ class SafetyGate:
         if runtime.is_held(now) and intent.origin is not Origin.USER:
             return REASON_OVERRIDE_HELD
         return None
+
+    async def _take_over_blocked(
+        self, intent: Intent, device: DeviceConfig, before: DeviceRuntime, now: datetime
+    ) -> Reason | None:
+        """The last check of a take-over, after its baseline was saved (review of PR 8-A, R3-4).
+
+        Saving awaits, so an input may have dropped out or the emergency stop may have come
+        since the check that followed the read-back. If so the take-over is undone: the saved
+        runtime gets back what it had before (``before``), so the device is not left "under
+        control" for a write that never happened.
+        """
+        saved = self._runtimes.get(device.id, before)
+        blocked = self._blocked(intent, saved, now) or self._grace_blocked(
+            intent, device, before, now
+        )
+        if blocked is None:
+            return None
+        await self._save(
+            saved.model_copy(
+                update={
+                    "baseline": before.baseline,
+                    "baseline_ts": before.baseline_ts,
+                    "identity": before.identity,
+                    "base_setpoint_c": before.base_setpoint_c,
+                }
+            )
+        )
+        return blocked
 
     def _grace_blocked(
         self, intent: Intent, device: DeviceConfig, runtime: DeviceRuntime, now: datetime

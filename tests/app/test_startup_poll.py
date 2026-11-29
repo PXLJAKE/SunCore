@@ -134,3 +134,66 @@ async def test_the_time_limit_ends_a_grace_that_never_hears_running(
     await stack._poll_startup()
     assert watchdog.startup_active(now + timedelta(seconds=limit - 1))
     assert not watchdog.startup_active(now + timedelta(seconds=limit))
+
+
+async def test_recover_begins_a_start_up_and_asks_at_once(
+    demo_runtime: Runtime, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A host reboot starts SunCore and Home Assistant together: the first connect begins the
+    start-up grace, and one poll right away keeps it for a starting server."""
+    stack = await started(demo_runtime)
+    stack.gate.ha_running()
+    assert not stack.gate.startup_active()
+    calls = answer(stack, monkeypatch, {"state": "STARTING"})
+    stack.recovered = False
+    await stack.recover()
+    assert stack.recovered
+    assert calls == [1]
+    assert stack.gate.startup_active()
+
+
+async def test_recover_beside_a_running_home_assistant_costs_no_pause(
+    demo_runtime: Runtime, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stack = await started(demo_runtime)
+    stack.gate.ha_running()
+    calls = answer(stack, monkeypatch, {"state": "RUNNING"})
+    stack.recovered = False
+    await stack.recover()
+    assert calls == [1]
+    assert not stack.gate.startup_active()
+
+
+async def test_a_reconnect_begins_a_start_up_and_asks_at_once(
+    demo_runtime: Runtime, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """After a connection loss the restored link starts the grace again, and the stack asks in
+    the same step instead of waiting for the next tick."""
+    stack = await started(demo_runtime)
+    stack.gate.ha_running()
+    await stack._disconnected()
+    stack._lost = True
+    calls = answer(stack, monkeypatch, {"state": "STARTING"})
+    await stack._connected()
+    assert not stack._lost
+    assert calls == [1]
+    assert stack.gate.startup_active()
+    assert stack.watchdog.pause_reason("nobody", stack.now()) is not None
+
+
+async def test_the_poll_never_waits_longer_than_a_tick(
+    demo_runtime: Runtime, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stack = await started(demo_runtime)
+
+    async def never() -> Mapping[str, Any]:
+        await asyncio.sleep(3600)
+        return {}
+
+    monkeypatch.setattr(stack._connection, "get_config", never)
+    monkeypatch.setattr(control, "STARTUP_POLL_TIMEOUT_S", 30.0)
+    monkeypatch.setattr(stack, "_settings", stack._settings.model_copy(update={"tick_s": 0.05}))
+    began = time.monotonic()
+    await stack._poll_startup()
+    assert time.monotonic() - began < 2.0
+    assert stack.gate.startup_active()
