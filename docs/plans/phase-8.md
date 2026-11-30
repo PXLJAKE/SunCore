@@ -18,7 +18,7 @@ plant. **Nothing here loosens an invariant**: the grace periods of package 1 onl
 ## 0. Findings on the maintainer's system (2026-11-29)
 
 | Topic | Finding | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | Restarts | Home Assistant was away for 1 to 2 minutes at 04:41, 12:53, 13:00, 13:16, 14:34, 15:04, 15:12 and 16:08 local time, more between 04:13 and 04:33 | history of `sensor.suncore_status`, log `ha.connection_lost` |
 | Notifications | "SunCore paused … because values were implausible or missing" for all four air conditioners after each restart. The climate and power entities were never `unavailable` in the recorder | `safety/watchdog.py`, `notify/rules.py` (`notify.error.device_tripped`); derived from times and code, the send itself is not logged |
 | Emergency stop | Active since 15:13, set in the SunCore UI. No log line exists for it | `binary_sensor.suncore_emergency_stop` |
@@ -44,7 +44,7 @@ Goal: a Home Assistant restart or a dropout of a few seconds causes neither a pa
 notification. Everything here touches `safety/` and needs the `control-safety` review.
 
 | No | Change | Where | Done when |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1.1 | Grace period for device sensors: a missing or `unavailable` value is bridged for up to 60 s (0 to 300 s) with the last value. Only then the safe state. During the grace period SunCore raises no load; lowering and switching off stay allowed. Grid, PV and battery sensors stay strict | `safety/watchdog.py`, `safety/invariants.py`, `safety/gate.py`, `core/control.py` | scenario "10 s dropout": no trip; "120 s dropout": trip after 60 s; property tests green |
 | 1.2 | Start-up grace after a connect: SunCore waits until Home Assistant reports `RUNNING`, at most 180 s, before missing entities count as a fault. Nothing is switched in that time | `safety/watchdog.py`, `safety/gate.py`, `app/control.py` | scenario "HA restart, entities 40 s late": no trip, no notification |
 | 1.3 | Calmer notifications: none for pauses under 5 minutes; devices with the same cause in one message; "Home Assistant was restarted" is named as the cause and not announced | `notify/rules.py`, `app/notifications.py`, catalogues | the restarts of 2026-11-29 replayed: 0 messages |
@@ -150,7 +150,7 @@ notification. Everything here touches `safety/` and needs the `control-safety` r
 Goal: missing prices are visible at once, and SunCore can read the source that works.
 
 | No | Change | Where | Done when |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 2.1 | Clear status "No prices from Tibber since 04:17, the plan runs without price optimisation" in Now, Plan and diagnostics; a notification after 6 h | `tariff/service.py`, `tariff/report.py`, frontend | an empty `tibber.get_prices` answer shows the hint |
 | 2.2 | The empty answer is an error of its own ("Tibber knows no home with prices") instead of "not reachable", with a help text | `tariff/parse.py`, `tariff/errors.py` | unit test with `{"prices": {}}` |
 | 2.3 | Second price source as a template: a price sensor with forecast attributes. The attributes of the HACS integration `tibber_prices` are read on the maintainer's system first, nothing is guessed | `templates/tariff/`, `tariff/sources.py`, skill `new-adapter` | template with a simulator scenario and source |
@@ -158,7 +158,7 @@ Goal: missing prices are visible at once, and SunCore can read the source that w
 ## 3. Package 3 – Air conditioners
 
 | No | Change | Where | Done when |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 3.1 | Detect duplicates: when the wizard finds the same LG unit through `lg_thinq` and `smartthinq_sensors`, it proposes one device: control official, watts unofficial | `ha/detect.py`, `ha/candidates.py`, LG ThinQ template | 4 instead of 8 proposals on the maintainer's system |
 | 3.2 | Take the names from Home Assistant ("Saal Oma Klimaanlage" instead of "LG-ThinQ-Klimagerät 3"), renamable later | `core/wizard.py`, device step | the MQTT entities carry the room name |
 | 3.3 | Detect slow sensors: read the update period from the HA history (300 s here) and set it as the cadence; a hint in the wizard | `app/cadence.py`, device step | cadence 300 s without manual work |
@@ -173,7 +173,7 @@ evening target of 100 % was not set by the user: SunCore derives it from the nig
 without PV in the forecast.
 
 | No | Change | Where | Done when |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 4.1 | Separate state and action: every plan reason has the kind "state" or "action". Actions are only: grid charging, holding back discharge, starting or stopping a device, limiting export, a target charge. "Battery at reserve", "house from grid", "balanced" are states | `planner/reasons.py`, `planner/explain.py`, `planner/views.py` | every reason key has a kind; a generator check enforces it |
 | 4.2 | Two cards instead of one: "Now" (one sentence on the current state) and "Next" (real actions with their time). Without one: "Nothing is planned today: no surplus expected" | `Now.svelte`, `Plan.svelte`, catalogues | the plan of 2026-11-29 shows no "action" |
 | 4.3 | The same filter for the HA sensor "next action" | `app/ha_site_values.py` | the sensor shows "nothing planned" instead of the current state |
@@ -213,7 +213,7 @@ Today "Goals and mode" is a list of rows that each open a wizard step. It become
 main navigation. The save path stays the wizard's, so there is one way to write a configuration.
 
 | No | Change | Done when |
-|---|---|---|
+| --- | --- | --- |
 | 5.1 | Page "Goals" with one card per goal. On top "This applies now" (active goal, period, status reached / will be reached / not reachable with the cause) | the page shows "no active goal" for the state of 2026-11-29 |
 | 5.2 | Battery card: target state of charge by a time (once or weekly), evening target automatic on/off, risk level, reserve; editable in the card | a change takes effect in the next plan after "Save" |
 | 5.3 | Grid charging card: off / only below a maximum import price / time window. "Off" is easy to choose | with "off" the planner never plans grid charging (planner test) |
@@ -227,7 +227,7 @@ Most of it exists: the simulated house runs the real controller and the real saf
 (`suncore/sim`, demo mode). Missing: the user's configuration and one click.
 
 | No | Change | Done when |
-|---|---|---|
+| --- | --- | --- |
 | 6.1 | Page "Test lab": starts a second, isolated control stack in the same process with a copy of the configuration (devices, battery size, PV power, goals) on a simulated house. It has no connection to Home Assistant | test: the lab instance owns no HA connection object; a write attempt is a programming error, not a safety risk |
 | 6.2 | Scenarios to choose: sunny summer day, cloud flicker, winter day, sensor dropout of 10 s / 2 min, HA restart, cheap night prices, full battery with surplus | each runs accelerated in under a minute |
 | 6.3 | Replay a real day from the HA history (PV, consumption and battery from the recording, devices simulated) | one day of the maintainer's statistics runs through |
@@ -239,7 +239,7 @@ Order: 6.1 and 6.2, then 6.4, last 6.3. An ADR comes first (two control stacks i
 ## 7. Package 7 – Review of what is "hidden and unclear"
 
 | No | Change | Done when |
-|---|---|---|
+| --- | --- | --- |
 | 7.1 | Walk every page with the maintainer's configuration in the test lab and note what is not obvious; before screenshots | list in the PR |
 | 7.2 | Start page "Now": a status line on top (mode, emergency stop, prices yes/no, forecast yes/no, HA connected), then the energy flow, then "Now" and "Next" | the six findings of §0 would have been visible at a glance |
 | 7.3 | One line per device "Why is nothing happening?" (shadow, no surplus, paused because a sensor is missing since …, emergency stop) | the four air conditioners show "emergency stop" or "no surplus" |
@@ -251,7 +251,7 @@ One topic per PR, each with tests, a simulator scenario where behaviour changes,
 `docs/STATUS.md`.
 
 | PR | Content | Packages | Review |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 8-A | Grace period for device sensors and start-up grace after a connect | 1.1, 1.2 | `control-safety` |
 | 8-B | Calmer notifications, log trips and the emergency stop | 1.3, 1.4 | standard |
 | 8-C | Separate "Now" and "Next", also in the HA sensor | 4.1 to 4.3 | standard |
