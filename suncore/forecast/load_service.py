@@ -561,6 +561,22 @@ class LoadForecastService:
         if points:
             self._weather_points = points
 
+    def adopt_weather(self, previous: LoadForecastService) -> None:
+        """Take over the weather forecast of the service this one replaces.
+
+        The connection admits one forecast call per weather entity and ``weather_interval_s``,
+        so a new service could not read the forecast again before that has passed: the
+        outdoor temperature (heat pump COP, thermal planner, temperature offset of the load
+        forecast) would be missing for up to an hour after every ``devices`` or ``forecast``
+        change. Only for the same weather entity; the next call stays due an interval after
+        the previous one.
+        """
+        entity = self._inputs.weather_entity
+        if entity is None or previous.inputs.weather_entity != entity:
+            return
+        self._weather_points = list(previous._weather_points)
+        self._weather_at = previous._weather_at
+
     def outdoor_forecast(self, now: datetime) -> TimeSeries | None:
         """The hourly outdoor-temperature forecast from ``now`` (°C) for the thermal planner
         (PR 6-K); ``None`` without a weather entity or forecast."""
