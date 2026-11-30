@@ -7,6 +7,12 @@ the :class:`NotifyEvent` s that appeared since the last observation, plus the de
 persistent notifications whose cause is gone. The first observation of a device, of the
 emergency stop and of the grid flags only sets the baseline, so a restart does not announce what
 was already true. Texts are catalogue keys; no free text here.
+
+Watchdog pauses (Phase 8, PR 8-B): a pause is announced only after it has lasted
+:data:`PAUSE_HOLD_S`, and devices paused for the same kind of fault share one message. A pause
+that Home Assistant's own restart explains (connection lost, start-up, the cool-down after it)
+is not a watchdog pause and is never announced; while it lasts a device's watchdog state cannot
+be read, so a pause that was already running keeps its clock.
 """
 
 from __future__ import annotations
@@ -22,6 +28,14 @@ from suncore.notify.signals import CHEAP_WINDOW_END, SiteSignal
 
 FAILED_WRITES: Final = 3
 """Failed writes in a row on one device before an error is announced (plan WP5)."""
+PAUSE_HOLD_S: Final = 300.0
+"""A watchdog pause must last this long before the user is told: a dropout that repairs itself
+within minutes is visible in the panel and not worth a message."""
+PAUSE_KIND_PREFIX: Final = "safety.watchdog_"
+"""A watchdog pause reason is ``safety.watchdog_<kind>``; the kind selects the message text."""
+PAUSE_KIND_COOLDOWN: Final = "cooldown"
+"""The kind of the cool-down after a fault: it does not say what the fault was."""
+PAUSE_KIND_OTHER: Final = "other"
 PLANNER_FAILED_S: Final = 3600.0
 MQTT_LOST_S: Final = 900.0
 SUMMARY_HOUR: Final = 20
@@ -51,8 +65,11 @@ class DeviceObs:
     last_kind: str | None
     """``DecisionKind`` value of the device's newest decision."""
     last_ts: datetime | None
-    tripped: bool
-    """The control is paused by a watchdog trip (reason ``safety.watchdog_*``)."""
+    tripped: bool | None
+    """The control is paused by a watchdog trip (reason ``safety.watchdog_*``). ``None`` = it
+    cannot be told right now (Home Assistant is away or starting)."""
+    cause: Reason | None = None
+    """The pause reason while ``tripped``; its ``entity_id`` argument names the input."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,6 +163,32 @@ def cheap_window(
     return best[0][0], best[-1][0] + SLOT, sum(p for _, p in best) / len(best)
 
 
+def _fault_of(cause: Reason | None) -> tuple[str | None, str | None]:
+    """``(fault kind, entity id)`` of a watchdog pause reason; ``(None, None)`` while the reason
+    does not name a fault (the cool-down, or no reason at all)."""
+    if cause is None or not cause.key.startswith(PAUSE_KIND_PREFIX):
+        return None, None
+    kind = cause.key.removeprefix(PAUSE_KIND_PREFIX)
+    if kind == PAUSE_KIND_COOLDOWN:
+        return None, None
+    entity = cause.args.get("entity_id")
+    return kind, entity if isinstance(entity, str) else None
+
+
+@dataclass(slots=True)
+class _Pause:
+    """A running watchdog pause of one device."""
+
+    name: str
+    since: datetime
+    kind: str | None = None
+    """Fault kind of the first reason that named one (the cool-down names none)."""
+    entity_id: str | None = None
+    announced: bool = False
+    key: str | None = None
+    """Dedupe key of the message that announced it (``None`` = baseline, never announced)."""
+
+
 @dataclass(slots=True)
 class _Acc:
     events: list[NotifyEvent] = field(default_factory=list)
@@ -160,7 +203,8 @@ class RuleEngine:
         self._seen_proposals: set[str] = set()
         self._failures: dict[str, int] = {}
         self._last_ts: dict[str, datetime | None] = {}
-        self._tripped: set[str] | None = None
+        self._pauses: dict[str, _Pause] | None = None
+        """Running watchdog pauses by device id (``None`` until the first observation)."""
         self._emergency: bool | None = None
         self._flags: dict[str, bool | None] = {"island": None, "para14a": None}
         """Announced state per flag: ``True`` from the start message until the end message."""
@@ -214,29 +258,74 @@ class RuleEngine:
     # --- devices: failed writes, trips ------------------------------------------------------
 
     def _devices(self, obs: Observation, acc: _Acc) -> None:
-        tripped_now: set[str] = set()
+        baseline = self._pauses is None
+        pauses: dict[str, _Pause] = {} if self._pauses is None else self._pauses
+        seen: set[str] = set()
+        shown: set[str] = set()
+        ended: list[_Pause] = []
         for device in obs.devices:
             did = device.device_id
+            seen.add(did)
             known = did in self._last_ts
             previous = self._last_ts.get(did)
             self._last_ts[did] = device.last_ts
             if known and device.last_ts is not None and device.last_ts != previous:
                 self._decision(device, obs, acc)
-            if device.tripped:
-                tripped_now.add(did)
-                if self._tripped is not None and did not in self._tripped:
-                    acc.events.append(
-                        _event(
-                            Category.ERROR,
-                            f"tripped:{did}",
-                            "notify.error.device_tripped",
-                            obs.now,
-                            device=device.name,
-                        )
-                    )
-        if self._tripped is not None:
-            acc.resolved.extend(f"tripped:{d}" for d in self._tripped - tripped_now)
-        self._tripped = tripped_now
+            if device.tripped is None:  # unknown: a running pause keeps its clock
+                continue
+            if not device.tripped:
+                if did in pauses:
+                    ended.append(pauses.pop(did))
+                continue
+            pause = pauses.get(did)
+            if pause is None:
+                # What is already paused at the first observation is the baseline.
+                pause = pauses[did] = _Pause(device.name, obs.now, announced=baseline)
+            pause.name = device.name
+            shown.add(did)
+            if pause.kind is None:
+                pause.kind, pause.entity_id = _fault_of(device.cause)
+        ended.extend(pauses.pop(did) for did in set(pauses) - seen)
+        self._pauses = pauses
+        live = {p.key for p in pauses.values()}
+        for key in dict.fromkeys(p.key for p in ended):  # one entry per message, in order
+            if key is not None and key not in live:
+                acc.resolved.append(key)
+        self._announce_pauses({did: pauses[did] for did in shown}, obs, acc)
+
+    def _announce_pauses(self, shown: dict[str, _Pause], obs: Observation, acc: _Acc) -> None:
+        """One message per fault kind once its oldest pause has lasted :data:`PAUSE_HOLD_S`; the
+        younger pauses of the same kind join it (one cause, one message). ``shown`` are the
+        pauses this observation confirms: one that Home Assistant's restart hides waits."""
+        pending = {did: p for did, p in shown.items() if not p.announced}
+        due = {
+            p.kind for p in pending.values() if (obs.now - p.since).total_seconds() >= PAUSE_HOLD_S
+        }
+        for kind in sorted(due, key=lambda k: k or ""):
+            members = sorted(
+                ((did, p) for did, p in pending.items() if p.kind == kind),
+                key=lambda m: (m[1].since, m[0]),
+            )
+            key = "paused:" + ",".join(sorted(did for did, _ in members))
+            for _, pause in members:
+                pause.announced = True
+                pause.key = key
+            oldest = members[0][1].since
+            args: dict[str, str | int | float] = {
+                "count": len(members),
+                "devices": ", ".join(p.name for _, p in members),
+                "kind": kind or PAUSE_KIND_OTHER,
+                "minutes": int((obs.now - oldest).total_seconds() // 60),
+            }
+            entities = {p.entity_id for _, p in members}
+            entity = next(iter(entities)) if len(entities) == 1 else None
+            text = "notify.error.paused"
+            if entity is not None:  # every device waits for the same input
+                text = "notify.error.paused_by_input"
+                args["entity_id"] = entity
+            acc.events.append(
+                NotifyEvent(Category.ERROR, key, Reason(key=text, args=args), obs.now)
+            )
 
     def _decision(self, device: DeviceObs, obs: Observation, acc: _Acc) -> None:
         did = device.device_id

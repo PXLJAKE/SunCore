@@ -13,7 +13,7 @@ test.describe('battery card on the Now view', () => {
     await resetDemo(request);
   });
 
-  test('shows state, limits and the next planned actions', async ({ page }) => {
+  test('shows state, limits, the plan right now and what is planned next', async ({ page }) => {
     await page.goto('/');
     const card = page.getByTestId('battery-card');
     await expect(card).toBeVisible();
@@ -21,6 +21,9 @@ test.describe('battery card on the Now view', () => {
     await expect(card.getByTestId('battery-soc')).toContainText('%');
     await expect(card.getByTestId('battery-limits')).toContainText('Minimum state of charge');
     await expect(card.getByTestId('battery-control')).toContainText('own settings');
+    await expect(page.getByTestId('now-plan-current').getByTestId('now-current-kind')).toHaveText(
+      /^(State|Action)$/,
+    );
     const next = page.getByTestId('now-next-actions');
     await expect(next.getByTestId('planned-action').first()).toBeVisible();
     await next.getByText('Why?').first().click();
@@ -36,6 +39,7 @@ test.describe('battery card on the Now view', () => {
     });
     await page.goto('/');
     await expect(page.getByTestId('now-plan-outdated')).toBeVisible();
+    await expect(page.getByTestId('now-plan-current')).toHaveCount(0);
     await expect(page.getByTestId('now-planned-actions')).toHaveCount(0);
   });
 

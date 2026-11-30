@@ -24,7 +24,8 @@ voltage x phases`` for ``smart`` and ``now`` and 0 for ``off``.
 * **L4** - write on change, write rate, read-back within ``settle_s``, three failures trip the
   device: the unchanged gate path (``check_change``, ``check_write_rate``, ``_confirm``).
 * **L5** - evcc silent (no publication for 120 s), shadow, emergency stop, a site trip: the
-  device state is unavailable, the watchdog trips the device and the gate releases it to the
+  device state is unavailable, no raise passes (W1), the watchdog trips the device once
+  ``device_grace_s`` is over and the gate releases it to the
   baseline (mode, ``maxCurrent``, ``limitSoc`` as read at takeover); the release is refused
   while evcc is silent and retried until evcc shows the baseline again.
 

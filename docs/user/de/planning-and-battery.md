@@ -38,8 +38,16 @@ Modell, und ein kleiner Bonus für Autarkie hält den Plan bei flachen Preisen v
   Netzladen nur, um ein Ziel zu erreichen.
 - **„Warum?“** Jedes Intervall trägt Gründe in verständlicher Sprache, zum Beispiel „Abendziel
   60,6 % (Risikostufe vorsichtig): Die Nacht braucht 4,6 kWh“ oder „Akku halten bei 0,287/kWh:
-  Seine Energie ist um 19:00 mehr wert“. Du findest sie in der Planansicht (Tooltip, Liste
-  **Nächste geplante Aktionen**) und in der Ansicht **Jetzt**.
+  Seine Energie ist um 19:00 mehr wert“. Du findest sie in der Planansicht (Tooltip, **Laut Plan
+  jetzt**, **Als Nächstes geplant**) und in der Ansicht **Jetzt**.
+- **Zustand oder Aktion.** Ein Grund beschreibt entweder, wie es gerade ist („Der Akku ist an
+  seiner Reserve: Das Haus bezieht aus dem Netz“, ein Ziel, das SunCore selbst abgeleitet hat,
+  eine Warnung), oder er sagt, dass SunCore aktiv etwas tut: aus dem Netz laden, den Akku
+  zurückhalten, ein Gerät laufen lassen oder drosseln, die Einspeisung begrenzen, auf ein von
+  dir gesetztes Ziel laden. **Laut Plan jetzt** zeigt einen Satz zu diesem Moment, markiert als
+  **Zustand** oder **Aktion**. **Als Nächstes geplant** listet nur Aktionen mit ihrer Uhrzeit.
+  Gibt es keine, steht das da, zum Beispiel „In den nächsten 24 Stunden ist nichts geplant: Es
+  wird kein Solarüberschuss erwartet.“
 - **Der Plan führt, der Regler entscheidet.** Der Echtzeit-Regler aus der
   [Überschusssteuerung](surplus-control.md) hat alle paar Sekunden das letzte Wort. Der Plan setzt
   Bänder (wie viel Leistung ein Gerät nutzen darf, „Akku zuerst bis X %“), und der Regler vergleicht
@@ -344,10 +352,11 @@ während du zu Hause bist.
    [Abschnitt 7](#7-adapter)). Trage in Schritt 3 deine **Anschlussgrenze für Bezug** ein. Exportiere
    unter **Einstellungen** eine Sicherung.
 2. **Im Schatten bleiben.** Sieh dir die Ansicht **Plan** einen oder zwei Tage an. Wirkt das
-   Diagramm plausibel? Lies die Gründe unter **Nächste geplante Aktionen**. Liegt das Abendziel
-   nahe an dem, was die Nacht wirklich braucht? Steht im Plan „Regelbasiert“ oder gibt es Warnungen
-   (siehe [Fehlersuche](#9-fehlersuche))? In der Ansicht **Jetzt** zeigt die Akku-Karte **Aktuelle
-   Grenzen** (was der Wechselrichter jetzt hat) und, wenn es passt, **SunCore würde setzen**.
+   Diagramm plausibel? Lies die Gründe unter **Laut Plan jetzt** und **Als Nächstes geplant**.
+   Liegt das Abendziel nahe an dem, was die Nacht wirklich braucht? Steht im Plan „Regelbasiert“
+   oder gibt es Warnungen (siehe [Fehlersuche](#9-fehlersuche))? In der Ansicht **Jetzt** zeigt
+   die Akku-Karte **Aktuelle Grenzen** (was der Wechselrichter jetzt hat) und, wenn es passt,
+   **SunCore würde setzen**.
 3. **Prognosen prüfen.** Sieh dir nach der ersten Nacht **Prognosen und Genauigkeit** an. Eine
    Quelle mit riesigem Bias oder sehr alten Daten solltest du zuerst in Ordnung bringen.
 4. **Akku auf assistiert stellen.** Wähle auf der Akku-Karte **Assistierter Modus**, lies den Dialog
@@ -355,7 +364,7 @@ während du zu Hause bist.
    **Einstellungen → Betriebsmodus**), sonst bleibt der Akku im niedrigeren. Die Geräte behalten
    ihre eigenen Modi.
 5. **Auf einen Vorschlag warten.** Vorschläge erscheinen, wenn der Plan eine Grenze will, zum
-   Beispiel eine Entladesperre („Akkuentladung zurückgehalten“ in **Nächste geplante Aktionen**).
+   Beispiel eine Entladesperre („Akkuentladung zurückgehalten“ in **Als Nächstes geplant**).
    Das kann Stunden oder Tage dauern: Bei flachem Tarif und vollem Akku braucht der Plan vielleicht
    nie einen. Ein Vorschlag gilt 2 Minuten. **Bestätige** nur, wenn der Grund einleuchtet,
    sonst **Verwerfen**.

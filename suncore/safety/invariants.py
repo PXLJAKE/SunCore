@@ -21,7 +21,7 @@ from typing import Final
 
 from suncore.core.balance import FlowSnapshot
 from suncore.core.control import ControlSettings, DeviceState, PowerEstimate, heat_capped
-from suncore.core.conversion import value_to_power_w
+from suncore.core.conversion import power_to_value, value_to_power_w
 from suncore.core.decisions import (
     Action,
     BatteryAction,
@@ -43,7 +43,9 @@ from suncore.core.devices import (
     DeviceKind,
     LoadpointControl,
     ModeControl,
+    RelaysControl,
     SgReadyControl,
+    StepsControl,
     program_peak_w,
     step_power_w,
 )
@@ -134,6 +136,9 @@ class InvariantContext:
     """The program's open job, fresh power and deadline binding (PR 6-L, P1-P6)."""
     lp: LoadpointSafety = NO_LOADPOINT_SAFETY
     """An evcc loadpoint's observed state and evcc's own ``minCurrent`` (PR 6-J, L1-L5)."""
+    sensor_grace: Reason | None = None
+    """Phase 8 (W1): set while the watchdog bridges a missing or unavailable input of this
+    device (``Watchdog.grace_reason``); no load increase is allowed meanwhile."""
 
 
 # --- helpers ------------------------------------------------------------------
@@ -234,7 +239,7 @@ def expected_power_w(  # noqa: PLR0911, PLR0912 - one branch per action kind
         case PowerSetpointAction(power_w=power):
             control = device.control
             if isinstance(control, ContinuousControl):
-                return _continuous_power_w(power, control, nominal)
+                return _commanded_power_w(power, control, nominal)
             return max(0.0, power)
         case SetpointAction():
             return nominal if nominal is not None else _upper(estimate)
@@ -261,7 +266,21 @@ def _upper(estimate: PowerEstimate | None) -> float | None:
 
 
 def _continuous_power_w(value: float, control: ContinuousControl, nominal: float | None) -> float:
+    """Power of a control ``value`` (in the control's unit: W, A or %) in W."""
     return value_to_power_w(value, control, nominal)
+
+
+def _commanded_power_w(power_w: float, control: ContinuousControl, nominal: float | None) -> float:
+    """Power a ``PowerSetpointAction`` of ``power_w`` really sets, in W.
+
+    The action carries W; the driver converts it to the control's unit and clamps it to
+    ``min``..``max`` (``NumberDriver._quantise``), so a request below the minimum draws the
+    minimum. Reading ``power_w`` as a control value (control-safety review of PR 8-A, R3-2)
+    made 4140 W on a 3-phase control in A look like 2.9 MW: every such command, a lowering
+    included, counted as an increase.
+    """
+    value = power_to_value(power_w, control, nominal)
+    return value_to_power_w(min(max(value, control.min), control.max), control, nominal)
 
 
 def power_delta_w(ctx: InvariantContext) -> float | None:
@@ -289,17 +308,66 @@ def power_delta_w(ctx: InvariantContext) -> float | None:
     if has_estimate and ctx.estimate is not None:
         current = ctx.estimate.lower_w
     else:
-        on = device_is_on(ctx.state)
-        if on is True and ctx.device.power_model.nominal_w is not None:
-            current = ctx.device.power_model.nominal_w
+        level = observed_level_w(ctx)
+        if level is not None:
+            current = level
         else:
-            current = 0.0  # off or unknown: assume nothing is running (conservative)
+            on = device_is_on(ctx.state)
+            if on is True and ctx.device.power_model.nominal_w is not None:
+                current = ctx.device.power_model.nominal_w
+            else:
+                current = 0.0  # off or unknown: assume nothing is running (conservative)
     return expected - current
+
+
+def observed_level_w(ctx: InvariantContext) -> float | None:  # noqa: PLR0911 - one per control
+    """Power of the level the device is observed at, read from its control; ``None`` for a
+    control without levels (on/off, set-point, loadpoint) or an unknown state.
+
+    The stand-in for the current power when there is no usable estimate. A stepped, continuous
+    or mode-controlled load, an SG-ready heat pump and a charger say what they are set to;
+    taking the nominal power for a running one would call every step up "no increase"
+    (control-safety review of PR 8-A, F1: reachable while the power sensor is bridged). An
+    unreadable level counts as 0 W, the conservative direction for an increase.
+    """
+    control = ctx.device.control
+    nominal = ctx.device.power_model.nominal_w
+    if isinstance(control, ChargerControl):
+        observed = ctx.ev.observed
+        if observed is None:
+            return 0.0
+        phases = active_phases(control, None, observed)
+        return charge_power_w(observed.effective_current_a, phases, control.voltage_v)
+    state = ctx.state
+    if state is None or not state.known:
+        return None
+    if isinstance(control, SgReadyControl):
+        raised = state.step is not None and state.step > SG_NORMAL
+        return nominal if raised and nominal is not None else 0.0
+    if isinstance(control, StepsControl | RelaysControl):
+        stepped = None if state.step is None else step_power_w(control, state.step)
+        return 0.0 if stepped is None else stepped
+    if isinstance(control, ContinuousControl):
+        return 0.0 if state.value is None else value_to_power_w(state.value, control, nominal)
+    if isinstance(control, ModeControl):
+        if state.mode is None or state.mode == HVAC_OFF:
+            return 0.0
+        return next((e.power_w for e in control.modes if e.value == state.mode), 0.0)
+    return None
+
+
+def _recorded_base_c(runtime: DeviceRuntime) -> float | None:
+    """The user's set-point as the gate recorded it, valid only while SunCore controls the
+    device. After a release nobody keeps the record current: the user may have moved the
+    set-point since, and a rule judging against the old value would call a step away from
+    today's set-point a step back to the base (review of Phase 8-A, B1)."""
+    return runtime.base_setpoint_c if runtime.under_control else None
 
 
 def _toward_base(action: SetpointAction, runtime: DeviceRuntime, state: DeviceState | None) -> bool:
     """Set-point moves toward (or onto) the user's base: demand does not increase."""
-    base = runtime.base_setpoint_c if runtime.base_setpoint_c is not None else action.base_c
+    recorded = _recorded_base_c(runtime)
+    base = recorded if recorded is not None else action.base_c
     current = state.setpoint_c if state is not None and state.setpoint_c is not None else base
     return abs(action.setpoint_c - base) <= abs(current - base) + SETPOINT_TOLERANCE_C
 
@@ -650,7 +718,7 @@ def _user_base_c(runtime: DeviceRuntime) -> float | None:
     baseline = runtime.baseline
     if isinstance(baseline, SetpointAction):
         return baseline.setpoint_c
-    return runtime.base_setpoint_c
+    return _recorded_base_c(runtime)
 
 
 def _failsafe(ctx: InvariantContext) -> bool:
@@ -704,6 +772,88 @@ def is_load_increase(ctx: InvariantContext) -> bool:
     return delta is None or delta > POWER_TOLERANCE_W
 
 
+def command_raises(ctx: InvariantContext) -> bool:  # noqa: PLR0911 - one per control
+    """Whether the command itself asks for more than the device is observed at.
+
+    Judged from the control alone, never from a power estimate: an estimate is exactly what is
+    missing or out of date while an input is bridged (control-safety review of PR 8-A, round 2:
+    a measured model that has not seen a sample yet expects 0 W from a switch-on, and a learned
+    model's lower bound can sit above the level a load is set to). So:
+
+    * a release, a switch-off and a set-point moved toward the user's base never raise;
+    * a set-point moved away from the base always does. The base is the one recorded at the
+      take-over; before that it is the observed set-point, never what the action claims
+      (review R3-3), and without either the move counts as a raise;
+    * a stepped, continuous or mode-controlled load and a charger raise when the commanded
+      level is above the observed one (an unreadable level counts as 0 W, an unknown commanded
+      power as a raise), an SG-ready heat pump when the state goes above normal and above the
+      observed state;
+    * everything else (on/off, a mode without a power table) raises unless the device is
+      observed on already, and a change to another running mode counts as a raise.
+    """
+    action = ctx.action
+    if isinstance(action, ReleaseAction | BatteryAction):
+        return False
+    if isinstance(action, LoadpointAction):
+        return loadpoint_raises(action, ctx.lp.observed)
+    if action_turns_on(action, ctx.device) is False and not _held_at_minimum(action, ctx.device):
+        return False
+    state = ctx.state if ctx.state is not None and ctx.state.known else None
+    if isinstance(action, SetpointAction):
+        return _setpoint_raises(action, ctx.runtime, state)
+    if isinstance(ctx.device.control, SgReadyControl) and isinstance(action, StepAction):
+        if action.step <= SG_NORMAL:
+            return False
+        return state is None or state.step is None or action.step > state.step
+    level = observed_level_w(ctx)
+    if level is None:
+        if device_is_on(state) is not True:
+            return True
+        return isinstance(action, ModeAction) and (state is None or state.mode != action.mode)
+    commanded = expected_power_w(action, ctx.device, None, ctx.ev.observed, ctx.lp.observed)
+    return commanded is None or commanded > level + POWER_TOLERANCE_W
+
+
+def _held_at_minimum(action: Action, device: DeviceConfig) -> bool:
+    """ "0 W" for a number whose minimum is above zero: the driver never writes less than the
+    minimum, so the command is a level like any other and not a switch-off."""
+    if not isinstance(action, PowerSetpointAction):
+        return False
+    written = expected_power_w(action, device, None)  # clamped to the control's range
+    return written is None or written > 0
+
+
+def _setpoint_raises(
+    action: SetpointAction, runtime: DeviceRuntime, state: DeviceState | None
+) -> bool:
+    """A set-point outside the span between the user's base and the observed set-point
+    (``state`` is readable or ``None``): farther from the base, or past it on the other side,
+    where heating and cooling cannot be told apart. An unreadable set-point counts as the
+    base: only a move onto it is no raise. Before a take-over the base is the observed
+    set-point, never an older record."""
+    observed = None if state is None else state.setpoint_c
+    recorded = _recorded_base_c(runtime)
+    base = recorded if recorded is not None else observed
+    if base is None:
+        return True
+    current = observed if observed is not None else base
+    low, high = min(base, current), max(base, current)
+    return not low - SETPOINT_TOLERANCE_C <= action.setpoint_c <= high + SETPOINT_TOLERANCE_C
+
+
+def check_sensor_grace(ctx: InvariantContext) -> Reason | None:
+    """W1 (Phase 8): no load increase while an input of the device is bridged.
+
+    The watchdog's device grace keeps a device at its level for a short dropout instead of
+    releasing it. The price is that SunCore knows less than usual, so it may lower the load or
+    switch off, never raise it. What counts as raising is read from the command and the
+    observed control state (:func:`command_raises`), not from the power the models expect.
+    """
+    if ctx.sensor_grace is None or not command_raises(ctx):
+        return None
+    return ctx.sensor_grace
+
+
 def check_grid_situation(ctx: InvariantContext) -> Reason | None:
     """G3-G6 (``safety.grid``): island, §14a budget, cool-down and unknown grid inputs."""
     increase = is_load_increase(ctx)
@@ -722,6 +872,7 @@ def check_grid_situation(ctx: InvariantContext) -> Reason | None:
 
 
 ALL_CHECKS: Final = (
+    check_sensor_grace,
     check_program,
     check_ev,
     check_loadpoint,
@@ -851,8 +1002,10 @@ __all__ = [
     "check_loadpoint",
     "check_min_run_pause",
     "check_program",
+    "check_sensor_grace",
     "check_switch_rate",
     "check_write_rate",
+    "command_raises",
     "device_is_on",
     "evaluate",
     "expected_power_w",

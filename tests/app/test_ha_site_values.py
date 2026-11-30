@@ -89,35 +89,65 @@ def test_no_priced_interval_today_gives_no_cost(plan: Plan | None) -> None:
 
 CHARGE = Reason(key="planner.battery.charge_surplus", args={"power_w": 2400.0, "soc_pct": 55.0})
 BALANCED = Reason(key="planner.interval.balanced")
+AT_RESERVE = Reason(key="planner.battery.at_reserve", args={"soc_pct": 6.0})
+IMPORT = Reason(key="planner.grid.import", args={"power_w": 800.0, "price": 0.31})
+GRID_CHARGE = Reason(
+    key="planner.battery.grid_charge",
+    args={"from": 20.0, "to": 60.0, "price": 0.12, "later_price": 0.38, "later_time": "18:00"},
+)
+PUMP = Reason(key="planner.device.surplus", args={"device": "Pool pump", "power_w": 900.0})
 
 
-def test_the_next_action_is_the_first_reason_of_the_next_busy_interval_in_both_languages() -> None:
+def test_the_next_action_is_the_first_action_of_the_plan_in_both_languages() -> None:
     plan = Plan(
         intervals=(
-            interval(NOW - timedelta(hours=1), reasons=(CHARGE,)),  # over
+            interval(NOW - timedelta(hours=1), reasons=(PUMP,)),  # over
             interval(NOW, reasons=(BALANCED,)),  # nothing to do
-            interval(NOW + Q, reasons=()),
-            interval(NOW + 2 * Q, reasons=(CHARGE,)),
+            interval(NOW + Q, reasons=(AT_RESERVE, IMPORT)),  # states only
+            interval(NOW + 2 * Q, reasons=(CHARGE, PUMP)),  # a state first, then the action
+            interval(NOW + 3 * Q, reasons=(GRID_CHARGE,)),
         )
     )
     en = next_action(plan, NOW, BERLIN, "en")
     de = next_action(plan, NOW, BERLIN, "de")
-    assert en == "12:30: Store 2,400 W of solar surplus (battery 55.0 %)."
+    assert en == "12:30: Pool pump runs on solar surplus (900 W)."
     assert de is not None
-    assert de.startswith("12:30 Uhr: ")
-    assert "2.400" in de
+    assert de.startswith("12:30 Uhr: Pool pump ")
+
+
+def test_a_state_is_never_shown_as_the_next_action() -> None:
+    """The maintainer's plan of 2026-11-29: the battery at its reserve, the house on the grid,
+    an evening target the sun cannot reach. Nothing in it is an action."""
+    evening = Reason(
+        key="planner.battery.evening_target",
+        args={"soc_pct": 100.0, "risk": "cautious", "cause": "night_demand"},
+    )
+    shortfall = Reason(
+        key="planner.battery.target_shortfall",
+        args={"goal": "evening_target", "target_pct": 100.0, "planned_pct": 6.0, "time": "19:00"},
+    )
+    plan = Plan(
+        intervals=(
+            interval(NOW, reasons=(AT_RESERVE,)),
+            interval(NOW + Q, reasons=(evening, shortfall, AT_RESERVE)),
+            interval(NOW + 2 * Q, reasons=(IMPORT,)),
+            interval(NOW + 3 * Q, reasons=(CHARGE,)),
+        )
+    )
+    assert next_action(plan, NOW, BERLIN, "en") == "Nothing planned"
+    assert next_action(plan, NOW, BERLIN, "de") == "Nichts geplant"
 
 
 def test_the_next_action_names_tomorrow_and_later_days() -> None:
-    tomorrow = Plan(intervals=(interval(NOW + timedelta(days=1), reasons=(CHARGE,)),))
-    later = Plan(intervals=(interval(NOW + timedelta(days=3), reasons=(CHARGE,)),))
+    tomorrow = Plan(intervals=(interval(NOW + timedelta(days=1), reasons=(PUMP,)),))
+    later = Plan(intervals=(interval(NOW + timedelta(days=3), reasons=(PUMP,)),))
     assert (next_action(tomorrow, NOW, BERLIN, "en") or "").startswith("Tomorrow 12:00: ")
     assert (next_action(tomorrow, NOW, BERLIN, "de") or "").startswith("Morgen 12:00 Uhr: ")
     assert (next_action(later, NOW, BERLIN, "en") or "").startswith("2026-11-28 12:00: ")
 
 
 def test_the_running_interval_counts_and_a_long_text_fits_the_state_limit() -> None:
-    running = interval(NOW - timedelta(minutes=5), reasons=(CHARGE,))
+    running = interval(NOW - timedelta(minutes=5), reasons=(PUMP,))
     text = next_action(Plan(intervals=(running,)), NOW, BERLIN, "en")
     assert text is not None
     assert text.startswith("11:55: ")
@@ -126,8 +156,23 @@ def test_the_running_interval_counts_and_a_long_text_fits_the_state_limit() -> N
     assert clipped is not None
     assert len(clipped) == 255
     assert clipped.endswith("…")
+
+
+def test_a_reason_the_planner_does_not_list_is_a_state() -> None:
     unknown = Plan(intervals=(interval(NOW, reasons=(Reason(key="planner.no.such.key"),)),))
-    assert next_action(unknown, NOW, BERLIN, "en") == "12:00: planner.no.such.key"
+    assert next_action(unknown, NOW, BERLIN, "en") == "Nothing planned"
+
+
+@pytest.mark.parametrize(
+    "plan",
+    [
+        Plan(intervals=(interval(NOW, reasons=(BALANCED,)),)),
+        Plan(intervals=(interval(NOW, reasons=()),)),
+        Plan(intervals=(interval(NOW, reasons=(CHARGE,)),)),
+    ],
+)
+def test_a_plan_without_an_action_says_nothing_planned(plan: Plan) -> None:
+    assert next_action(plan, NOW, BERLIN, "en") == "Nothing planned"
 
 
 @pytest.mark.parametrize(
@@ -135,11 +180,10 @@ def test_the_running_interval_counts_and_a_long_text_fits_the_state_limit() -> N
     [
         None,
         Plan.default(),
-        Plan(intervals=(interval(NOW, reasons=(BALANCED,)),)),
-        Plan(intervals=(interval(NOW - timedelta(hours=2), reasons=(CHARGE,)),)),
+        Plan(intervals=(interval(NOW - timedelta(hours=2), reasons=(PUMP,)),)),
     ],
 )
-def test_nothing_planned_gives_no_next_action(plan: Plan | None) -> None:
+def test_no_plan_or_a_plan_that_has_run_out_gives_no_next_action(plan: Plan | None) -> None:
     assert next_action(plan, NOW, BERLIN, "en") is None
 
 

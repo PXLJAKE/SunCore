@@ -92,6 +92,27 @@ async def test_a_devices_or_forecast_change_rebuilds_the_load_forecast(runtime: 
     assert runtime.load_service.inputs.workday_entity is None
 
 
+async def test_a_rebuild_keeps_the_outdoor_forecast(runtime: Runtime) -> None:
+    """The fake Home Assistant, like the real connection, admits one ``weather.get_forecasts``
+    per entity and hour: the rebuilt service must not lose the forecast until then."""
+    old = runtime.load_service
+    assert old is not None
+    await until(lambda: old.model is not None)
+    await old.refresh()
+    before = old.outdoor_forecast(runtime.clock())
+    assert before is not None
+    await runtime.put_section("devices", DevicesConfig())
+    new = runtime.load_service
+    assert new is not None
+    assert new is not old
+    assert new.outdoor_forecast(runtime.clock()) is not None
+    await new.refresh()  # rate limited within the hour: what was taken over stays
+    assert new.outdoor_forecast(runtime.clock()) is not None
+    await runtime.put_section("forecast", ForecastConfig())  # no weather entity any more
+    assert runtime.load_service is not None
+    assert runtime.load_service.outdoor_forecast(runtime.clock()) is None
+
+
 async def test_the_demo_risk_view_has_a_buffer_and_a_target(runtime: Runtime) -> None:
     service = runtime.load_service
     assert service is not None

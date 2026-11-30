@@ -56,6 +56,25 @@ Die stabile App springt von 0.2.0 direkt auf 1.0.0.
   `timeseries.db` Schema 3). 0.2.0 startet darauf nicht und meldet „newer than the supported“.
   Mach vor dem Update eine Sicherung in Home Assistant; zurück geht es nur über diese Sicherung.
 - **Die stabile App ist nicht mehr als experimentell markiert.**
+- **Kurze Aussetzer pausieren ein Gerät nicht mehr.** Fehlt der Sensor oder die Steuer-Entity
+  eines Geräts kürzer als 60 Sekunden, behält das Gerät seinen Stand (SunCore erhöht in der Zeit
+  nichts), und nach einem Neustart von Home Assistant wartet SunCore, bis Home Assistant fertig
+  gestartet ist, bevor fehlende Entities als Störung zählen. Vorher hat jeder Neustart jedes
+  Gerät pausiert und je eine Benachrichtigung verschickt. Beide Zeiten sind Expertenparameter;
+  0 stellt das alte Verhalten wieder her. Siehe
+  [Ausfallsicherheit](surplus-control.md#6-ausfallsicherheit).
+- **Weniger „pausiert“-Benachrichtigungen.** Ein vom Watchdog pausiertes Gerät wird erst nach 5
+  Minuten Pause gemeldet, Geräte mit derselben Art von Störung teilen sich eine Nachricht, und
+  ein Neustart von Home Assistant wird nie gemeldet. Jede gesendete Benachrichtigung, jede Pause
+  des Watchdogs (mit der Entity) und jeder Not-Aus (mit seiner Herkunft) steht im Log. Siehe
+  [Benachrichtigungen](notifications.md#2-was-gemeldet-wird).
+- **„Jetzt“ und „Als Nächstes“ getrennt.** Die Karte „Nächste geplante Aktionen“ listete auch
+  reine Beschreibungen des aktuellen Zustands, etwa „Der Akku ist an seiner Reserve: Das Haus
+  bezieht aus dem Netz“. Jetzt zeigt **Laut Plan jetzt** einen Satz zu diesem Moment, markiert
+  als Zustand oder Aktion, und **Als Nächstes geplant** listet nur, was SunCore aktiv tun wird,
+  oder sagt, dass nichts geplant ist. Der Home-Assistant-Sensor **Nächste Aktion** folgt
+  derselben Regel und zeigt „Nichts geplant“ statt des aktuellen Zustands. Siehe
+  [Planung und Akku](planning-and-battery.md).
 
 ### Nur im Simulator geprüft
 

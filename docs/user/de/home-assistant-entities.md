@@ -52,7 +52,7 @@ prüfen, hängen deshalb an der Sprache. Nimm stattdessen die Binärsensoren und
 | Betriebsmodus | Sensor | Schatten, assistiert oder automatisch (Gesamtmodus) |
 | Verfügbarer Überschuss | Sensor | Der sichere Überschuss, den die Steuerung sieht, in W |
 | Gesund, Schattenmodus, Not-Aus | Binärsensoren | Für Automationen und Dashboards |
-| Nächste Aktion | Sensor | Die nächste Aktion des Plans in einer Zeile, etwa „14:30 Uhr: Speichere 2.400 W Solarüberschuss“, mit dem Tag für morgen und später; unbekannt, wenn der Plan nichts vorsieht |
+| Nächste Aktion | Sensor | Das Nächste, was der Plan aktiv tut, in einer Zeile, etwa „14:30 Uhr: Akku halten bei 0,287/kWh“, mit dem Tag für morgen und später. Es zählen nur Aktionen (Netzladen, Akku zurückhalten, ein Gerät laufen lassen oder drosseln, Einspeisung begrenzen, ein von dir gesetztes Ziel), nie eine Beschreibung des aktuellen Zustands. „Nichts geplant“, wenn der Plan keine Aktion enthält; unbekannt ohne gültigen Plan |
 | Geplante Kosten heute | Sensor | Was der Plan für den Rest des Tages an Netzkosten erwartet (Bezug minus Einspeiseerlös), in deiner Währung; unbekannt ohne Preise |
 | Ersparnis heute | Sensor | Was die Anlage heute gegenüber einem Haus ohne PV gespart hat (die erste Spar-Kachel der Verlaufsansicht), in deiner Währung |
 | Autarkie heute | Sensor | Anteil des heutigen Verbrauchs, der nicht aus dem Netz kam, in % |

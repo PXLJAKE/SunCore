@@ -99,6 +99,7 @@ from suncore.core.config import (
 )
 from suncore.core.control import ControlSettings, Plan
 from suncore.core.controlstate import (
+    STOP_SOURCE_API,
     BatteryNotControllableError,
     ControlState,
     DeviceControlState,
@@ -1397,7 +1398,9 @@ class Runtime:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await task
-        self.load_service = self._new_load_service()
+        previous, self.load_service = self.load_service, self._new_load_service()
+        if previous is not None and self.load_service is not None:
+            self.load_service.adopt_weather(previous)
         if self._started:
             self._start_load_task()
 
@@ -2202,18 +2205,25 @@ class Runtime:
         """The gate's stop flag now (synchronous); ``False`` while the stack is being rebuilt."""
         return self.stack is not None and self.stack.gate.emergency_stopped
 
-    async def emergency_stop(self) -> None:
+    async def emergency_stop(self, *, source: str = STOP_SOURCE_API) -> None:
+        """``source`` says who asked (:data:`STOP_SOURCE_API`, :data:`STOP_SOURCE_HA_ENTITY`);
+        it is logged, because a stop that releases nothing leaves no decision behind."""
+        was_active = self.emergency_stop_active()
         if self.stack is not None:
             await self.stack.gate.emergency_stop()
         else:  # being rebuilt: the next stack loads the persisted flag in `recover()`
             await self.runtime_store.save_emergency_stop(True)
+        # Warning level on purpose: the diagnostics export keeps warnings and above.
+        log.warning("control.emergency_stop", source=source, was_active=was_active)
         self._notify_control()
 
-    async def clear_emergency_stop(self) -> None:
+    async def clear_emergency_stop(self, *, source: str = STOP_SOURCE_API) -> None:
+        was_active = self.emergency_stop_active()
         if self.stack is not None:
             await self.stack.gate.clear_emergency_stop()
         else:
             await self.runtime_store.save_emergency_stop(False)
+        log.warning("control.emergency_stop_cleared", source=source, was_active=was_active)
         self._notify_control()
 
     async def override_device(self, device_id: str, command: OverrideCommand) -> DeviceControlState:

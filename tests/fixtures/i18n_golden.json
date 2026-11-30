@@ -2744,6 +2744,12 @@
  },
  {
   "lang": "en",
+  "key": "mqtt.next_action.none",
+  "args": {},
+  "expected": "Nothing planned"
+ },
+ {
+  "lang": "en",
   "key": "mqtt.next_action.value",
   "args": {
    "day": "zzz",
@@ -3402,38 +3408,6 @@
  },
  {
   "lang": "en",
-  "key": "notify.error.device_tripped",
-  "args": {
-   "device": "abc"
-  },
-  "expected": "SunCore paused abc because its values looked wrong or went missing. It resumes by itself when they are back."
- },
- {
-  "lang": "en",
-  "key": "notify.error.device_tripped",
-  "args": {
-   "device": 42
-  },
-  "expected": "SunCore paused 42 because its values looked wrong or went missing. It resumes by itself when they are back."
- },
- {
-  "lang": "en",
-  "key": "notify.error.device_tripped.title",
-  "args": {
-   "device": "abc"
-  },
-  "expected": "SunCore: abc paused"
- },
- {
-  "lang": "en",
-  "key": "notify.error.device_tripped.title",
-  "args": {
-   "device": 42
-  },
-  "expected": "SunCore: 42 paused"
- },
- {
-  "lang": "en",
   "key": "notify.error.mqtt_lost",
   "args": {
    "minutes": "abc"
@@ -3453,6 +3427,234 @@
   "key": "notify.error.mqtt_lost.title",
   "args": {},
   "expected": "SunCore: MQTT connection lost"
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.paused",
+  "args": {
+   "devices": "abc",
+   "minutes": "abc",
+   "kind": "zzz"
+  },
+  "expected": "SunCore has not controlled abc for abc minutes. Cause: a value it needs is missing or implausible. The SunCore panel names the entity for each device. It resumes by itself once the values are back."
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.paused",
+  "args": {
+   "devices": 42,
+   "minutes": 42,
+   "kind": "unavailable"
+  },
+  "expected": "SunCore has not controlled 42 for 42 minutes. Cause: an entity it needs is unavailable in Home Assistant. The SunCore panel names the entity for each device. It resumes by itself once the values are back."
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.paused",
+  "args": {
+   "devices": "abc",
+   "minutes": "abc",
+   "kind": "stale"
+  },
+  "expected": "SunCore has not controlled abc for abc minutes. Cause: an entity it needs has not sent a value for too long. The SunCore panel names the entity for each device. It resumes by itself once the values are back."
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.paused",
+  "args": {
+   "devices": 42,
+   "minutes": 42,
+   "kind": "invalid"
+  },
+  "expected": "SunCore has not controlled 42 for 42 minutes. Cause: an entity it needs reports an invalid value. The SunCore panel names the entity for each device. It resumes by itself once the values are back."
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.paused",
+  "args": {
+   "devices": "abc",
+   "minutes": "abc",
+   "kind": "other"
+  },
+  "expected": "SunCore has not controlled abc for abc minutes. Cause: a value it needs is missing or implausible. The SunCore panel names the entity for each device. It resumes by itself once the values are back."
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.paused.title",
+  "args": {
+   "count": 0,
+   "devices": "abc"
+  },
+  "expected": "SunCore: 0 devices paused"
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.paused.title",
+  "args": {
+   "count": 1,
+   "devices": 42
+  },
+  "expected": "SunCore: 42 paused"
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.paused.title",
+  "args": {
+   "count": 2,
+   "devices": "abc"
+  },
+  "expected": "SunCore: 2 devices paused"
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.paused.title",
+  "args": {
+   "count": 5,
+   "devices": 42
+  },
+  "expected": "SunCore: 5 devices paused"
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.paused.title",
+  "args": {
+   "count": 21,
+   "devices": "abc"
+  },
+  "expected": "SunCore: 21 devices paused"
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.paused_by_input",
+  "args": {
+   "devices": "abc",
+   "minutes": "abc",
+   "entity_id": "abc",
+   "kind": "zzz"
+  },
+  "expected": "SunCore has not controlled abc for abc minutes because abc does not deliver usable values. It resumes by itself once the value is back."
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.paused_by_input",
+  "args": {
+   "devices": 42,
+   "minutes": 42,
+   "entity_id": 42,
+   "kind": "unavailable"
+  },
+  "expected": "SunCore has not controlled 42 for 42 minutes because 42 is unavailable in Home Assistant. It resumes by itself once the value is back."
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.paused_by_input",
+  "args": {
+   "devices": "abc",
+   "minutes": "abc",
+   "entity_id": "abc",
+   "kind": "stale"
+  },
+  "expected": "SunCore has not controlled abc for abc minutes because abc has not sent a value for too long. It resumes by itself once the value is back."
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.paused_by_input",
+  "args": {
+   "devices": 42,
+   "minutes": 42,
+   "entity_id": 42,
+   "kind": "invalid"
+  },
+  "expected": "SunCore has not controlled 42 for 42 minutes because 42 reports an invalid value or unit. It resumes by itself once the value is back."
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.paused_by_input",
+  "args": {
+   "devices": "abc",
+   "minutes": "abc",
+   "entity_id": "abc",
+   "kind": "jump"
+  },
+  "expected": "SunCore has not controlled abc for abc minutes because abc jumped implausibly. It resumes by itself once the value is back."
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.paused_by_input",
+  "args": {
+   "devices": 42,
+   "minutes": 42,
+   "entity_id": 42,
+   "kind": "frozen"
+  },
+  "expected": "SunCore has not controlled 42 for 42 minutes because 42 has not changed for a long time. It resumes by itself once the value is back."
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.paused_by_input",
+  "args": {
+   "devices": "abc",
+   "minutes": "abc",
+   "entity_id": "abc",
+   "kind": "balance"
+  },
+  "expected": "SunCore has not controlled abc for abc minutes because abc does not fit the power balance. It resumes by itself once the value is back."
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.paused_by_input",
+  "args": {
+   "devices": 42,
+   "minutes": 42,
+   "entity_id": 42,
+   "kind": "other"
+  },
+  "expected": "SunCore has not controlled 42 for 42 minutes because 42 does not deliver usable values. It resumes by itself once the value is back."
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.paused_by_input.title",
+  "args": {
+   "count": 0,
+   "devices": "abc"
+  },
+  "expected": "SunCore: 0 devices paused"
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.paused_by_input.title",
+  "args": {
+   "count": 1,
+   "devices": 42
+  },
+  "expected": "SunCore: 42 paused"
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.paused_by_input.title",
+  "args": {
+   "count": 2,
+   "devices": "abc"
+  },
+  "expected": "SunCore: 2 devices paused"
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.paused_by_input.title",
+  "args": {
+   "count": 5,
+   "devices": 42
+  },
+  "expected": "SunCore: 5 devices paused"
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.paused_by_input.title",
+  "args": {
+   "count": 21,
+   "devices": "abc"
+  },
+  "expected": "SunCore: 21 devices paused"
  },
  {
   "lang": "en",
@@ -7901,6 +8103,12 @@
  },
  {
   "lang": "en",
+  "key": "safety.ha_starting",
+  "args": {},
+  "expected": "Paused: Home Assistant is still starting. SunCore waits until its devices are loaded."
+ },
+ {
+  "lang": "en",
   "key": "safety.heat_limit",
   "args": {
    "temperature_c": "abc",
@@ -8549,6 +8757,12 @@
  },
  {
   "lang": "en",
+  "key": "safety.reconnect_cooldown",
+  "args": {},
+  "expected": "Paused: Home Assistant is connected again. Control resumes shortly."
+ },
+ {
+  "lang": "en",
   "key": "safety.release_deferred",
   "args": {},
   "expected": "The device is returned to its previous state once its protection time has elapsed."
@@ -8582,6 +8796,22 @@
   "key": "safety.repeated_failures",
   "args": {},
   "expected": "Several writes failed in a row: the device is paused."
+ },
+ {
+  "lang": "en",
+  "key": "safety.sensor_grace",
+  "args": {
+   "entity_id": "abc"
+  },
+  "expected": "Not raised: abc is not reporting or has only just come back. SunCore keeps the current level until the value is stable."
+ },
+ {
+  "lang": "en",
+  "key": "safety.sensor_grace",
+  "args": {
+   "entity_id": 42
+  },
+  "expected": "Not raised: 42 is not reporting or has only just come back. SunCore keeps the current level until the value is stable."
  },
  {
   "lang": "en",
@@ -11554,6 +11784,12 @@
  },
  {
   "lang": "de",
+  "key": "mqtt.next_action.none",
+  "args": {},
+  "expected": "Nichts geplant"
+ },
+ {
+  "lang": "de",
   "key": "mqtt.next_action.value",
   "args": {
    "day": "zzz",
@@ -12212,38 +12448,6 @@
  },
  {
   "lang": "de",
-  "key": "notify.error.device_tripped",
-  "args": {
-   "device": "abc"
-  },
-  "expected": "SunCore hat abc pausiert, weil die Werte unplausibel waren oder fehlten. Es geht von selbst weiter, sobald sie wieder da sind."
- },
- {
-  "lang": "de",
-  "key": "notify.error.device_tripped",
-  "args": {
-   "device": 42
-  },
-  "expected": "SunCore hat 42 pausiert, weil die Werte unplausibel waren oder fehlten. Es geht von selbst weiter, sobald sie wieder da sind."
- },
- {
-  "lang": "de",
-  "key": "notify.error.device_tripped.title",
-  "args": {
-   "device": "abc"
-  },
-  "expected": "SunCore: abc pausiert"
- },
- {
-  "lang": "de",
-  "key": "notify.error.device_tripped.title",
-  "args": {
-   "device": 42
-  },
-  "expected": "SunCore: 42 pausiert"
- },
- {
-  "lang": "de",
   "key": "notify.error.mqtt_lost",
   "args": {
    "minutes": "abc"
@@ -12263,6 +12467,234 @@
   "key": "notify.error.mqtt_lost.title",
   "args": {},
   "expected": "SunCore: MQTT-Verbindung verloren"
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.paused",
+  "args": {
+   "devices": "abc",
+   "minutes": "abc",
+   "kind": "zzz"
+  },
+  "expected": "SunCore steuert abc seit abc Minuten nicht. Ursache: Ein benötigter Wert fehlt oder ist unplausibel. Welche das ist, steht im SunCore-Panel bei jedem Gerät. Es geht von selbst weiter, sobald die Werte wieder da sind."
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.paused",
+  "args": {
+   "devices": 42,
+   "minutes": 42,
+   "kind": "unavailable"
+  },
+  "expected": "SunCore steuert 42 seit 42 Minuten nicht. Ursache: Eine benötigte Entity ist in Home Assistant nicht verfügbar. Welche das ist, steht im SunCore-Panel bei jedem Gerät. Es geht von selbst weiter, sobald die Werte wieder da sind."
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.paused",
+  "args": {
+   "devices": "abc",
+   "minutes": "abc",
+   "kind": "stale"
+  },
+  "expected": "SunCore steuert abc seit abc Minuten nicht. Ursache: Eine benötigte Entity hat zu lange keinen Wert gesendet. Welche das ist, steht im SunCore-Panel bei jedem Gerät. Es geht von selbst weiter, sobald die Werte wieder da sind."
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.paused",
+  "args": {
+   "devices": 42,
+   "minutes": 42,
+   "kind": "invalid"
+  },
+  "expected": "SunCore steuert 42 seit 42 Minuten nicht. Ursache: Eine benötigte Entity meldet einen ungültigen Wert. Welche das ist, steht im SunCore-Panel bei jedem Gerät. Es geht von selbst weiter, sobald die Werte wieder da sind."
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.paused",
+  "args": {
+   "devices": "abc",
+   "minutes": "abc",
+   "kind": "other"
+  },
+  "expected": "SunCore steuert abc seit abc Minuten nicht. Ursache: Ein benötigter Wert fehlt oder ist unplausibel. Welche das ist, steht im SunCore-Panel bei jedem Gerät. Es geht von selbst weiter, sobald die Werte wieder da sind."
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.paused.title",
+  "args": {
+   "count": 0,
+   "devices": "abc"
+  },
+  "expected": "SunCore: 0 Geräte pausiert"
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.paused.title",
+  "args": {
+   "count": 1,
+   "devices": 42
+  },
+  "expected": "SunCore: 42 pausiert"
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.paused.title",
+  "args": {
+   "count": 2,
+   "devices": "abc"
+  },
+  "expected": "SunCore: 2 Geräte pausiert"
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.paused.title",
+  "args": {
+   "count": 5,
+   "devices": 42
+  },
+  "expected": "SunCore: 5 Geräte pausiert"
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.paused.title",
+  "args": {
+   "count": 21,
+   "devices": "abc"
+  },
+  "expected": "SunCore: 21 Geräte pausiert"
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.paused_by_input",
+  "args": {
+   "devices": "abc",
+   "minutes": "abc",
+   "entity_id": "abc",
+   "kind": "zzz"
+  },
+  "expected": "SunCore steuert abc seit abc Minuten nicht, weil abc keine brauchbaren Werte liefert. Es geht von selbst weiter, sobald der Wert wieder da ist."
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.paused_by_input",
+  "args": {
+   "devices": 42,
+   "minutes": 42,
+   "entity_id": 42,
+   "kind": "unavailable"
+  },
+  "expected": "SunCore steuert 42 seit 42 Minuten nicht, weil 42 in Home Assistant nicht verfügbar ist. Es geht von selbst weiter, sobald der Wert wieder da ist."
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.paused_by_input",
+  "args": {
+   "devices": "abc",
+   "minutes": "abc",
+   "entity_id": "abc",
+   "kind": "stale"
+  },
+  "expected": "SunCore steuert abc seit abc Minuten nicht, weil abc zu lange keinen Wert gesendet hat. Es geht von selbst weiter, sobald der Wert wieder da ist."
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.paused_by_input",
+  "args": {
+   "devices": 42,
+   "minutes": 42,
+   "entity_id": 42,
+   "kind": "invalid"
+  },
+  "expected": "SunCore steuert 42 seit 42 Minuten nicht, weil 42 einen ungültigen Wert oder eine ungültige Einheit meldet. Es geht von selbst weiter, sobald der Wert wieder da ist."
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.paused_by_input",
+  "args": {
+   "devices": "abc",
+   "minutes": "abc",
+   "entity_id": "abc",
+   "kind": "jump"
+  },
+  "expected": "SunCore steuert abc seit abc Minuten nicht, weil abc unplausibel gesprungen ist. Es geht von selbst weiter, sobald der Wert wieder da ist."
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.paused_by_input",
+  "args": {
+   "devices": 42,
+   "minutes": 42,
+   "entity_id": 42,
+   "kind": "frozen"
+  },
+  "expected": "SunCore steuert 42 seit 42 Minuten nicht, weil 42 sich lange nicht geändert hat. Es geht von selbst weiter, sobald der Wert wieder da ist."
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.paused_by_input",
+  "args": {
+   "devices": "abc",
+   "minutes": "abc",
+   "entity_id": "abc",
+   "kind": "balance"
+  },
+  "expected": "SunCore steuert abc seit abc Minuten nicht, weil abc nicht zur Leistungsbilanz passt. Es geht von selbst weiter, sobald der Wert wieder da ist."
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.paused_by_input",
+  "args": {
+   "devices": 42,
+   "minutes": 42,
+   "entity_id": 42,
+   "kind": "other"
+  },
+  "expected": "SunCore steuert 42 seit 42 Minuten nicht, weil 42 keine brauchbaren Werte liefert. Es geht von selbst weiter, sobald der Wert wieder da ist."
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.paused_by_input.title",
+  "args": {
+   "count": 0,
+   "devices": "abc"
+  },
+  "expected": "SunCore: 0 Geräte pausiert"
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.paused_by_input.title",
+  "args": {
+   "count": 1,
+   "devices": 42
+  },
+  "expected": "SunCore: 42 pausiert"
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.paused_by_input.title",
+  "args": {
+   "count": 2,
+   "devices": "abc"
+  },
+  "expected": "SunCore: 2 Geräte pausiert"
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.paused_by_input.title",
+  "args": {
+   "count": 5,
+   "devices": 42
+  },
+  "expected": "SunCore: 5 Geräte pausiert"
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.paused_by_input.title",
+  "args": {
+   "count": 21,
+   "devices": "abc"
+  },
+  "expected": "SunCore: 21 Geräte pausiert"
  },
  {
   "lang": "de",
@@ -16711,6 +17143,12 @@
  },
  {
   "lang": "de",
+  "key": "safety.ha_starting",
+  "args": {},
+  "expected": "Pausiert: Home Assistant startet noch. SunCore wartet, bis die Geräte geladen sind."
+ },
+ {
+  "lang": "de",
   "key": "safety.heat_limit",
   "args": {
    "temperature_c": "abc",
@@ -17359,6 +17797,12 @@
  },
  {
   "lang": "de",
+  "key": "safety.reconnect_cooldown",
+  "args": {},
+  "expected": "Pausiert: Home Assistant ist wieder verbunden. Die Steuerung läuft gleich weiter."
+ },
+ {
+  "lang": "de",
   "key": "safety.release_deferred",
   "args": {},
   "expected": "Das Gerät wird in den vorherigen Zustand zurückgesetzt, sobald seine Schutzzeit abgelaufen ist."
@@ -17392,6 +17836,22 @@
   "key": "safety.repeated_failures",
   "args": {},
   "expected": "Mehrere Schreibvorgänge nacheinander fehlgeschlagen: Das Gerät pausiert."
+ },
+ {
+  "lang": "de",
+  "key": "safety.sensor_grace",
+  "args": {
+   "entity_id": "abc"
+  },
+  "expected": "Nicht erhöht: abc liefert gerade keinen Wert oder ist eben erst zurück. SunCore hält den aktuellen Stand, bis der Wert stabil ist."
+ },
+ {
+  "lang": "de",
+  "key": "safety.sensor_grace",
+  "args": {
+   "entity_id": 42
+  },
+  "expected": "Nicht erhöht: 42 liefert gerade keinen Wert oder ist eben erst zurück. SunCore hält den aktuellen Stand, bis der Wert stabil ist."
  },
  {
   "lang": "de",

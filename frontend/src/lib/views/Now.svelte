@@ -7,6 +7,7 @@
   import DeviceCard from '../components/DeviceCard.svelte';
   import ProposalList from '../components/ProposalList.svelte';
   import PlannedActions from '../components/PlannedActions.svelte';
+  import PlanNow from '../components/PlanNow.svelte';
   import EnergyNow from '../components/EnergyNow.svelte';
   import Card from '../ui/Card.svelte';
   import SectionHeader from '../ui/SectionHeader.svelte';
@@ -14,7 +15,7 @@
   import { onMount, tick } from 'svelte';
   import { t } from '../i18n/index.svelte';
   import { isUsable } from '../flow';
-  import { plannedActions, windowIntervals } from '../plan/model';
+  import { currentState, plannedActions, surplusExpected, windowIntervals } from '../plan/model';
   import { router } from '../router.svelte';
   import { app } from '../stores/app.svelte';
   import { live } from '../stores/live.svelte';
@@ -31,7 +32,7 @@
   );
   const batteryW = $derived(isUsable(live.flows?.battery_w) ? live.flows.battery_w.value : null);
 
-  // The plan feeds the "next planned actions"; it is fetched again when the feed announces one.
+  // The plan feeds "now" and "next"; it is fetched again when the feed announces one.
   onMount(() => {
     void plan.refresh();
   });
@@ -53,9 +54,9 @@
       card?.focus({ preventScroll: true });
     });
   });
-  const upcoming = $derived(
-    plannedActions(windowIntervals(plan.view, 24, new Date(plan.nowMs)), new Date(plan.nowMs), 3),
-  );
+  const ahead = $derived(windowIntervals(plan.view, 24, new Date(plan.nowMs)));
+  const current = $derived(currentState(ahead, new Date(plan.nowMs)));
+  const upcoming = $derived(plannedActions(ahead, new Date(plan.nowMs), 3));
   /** Unit of an adjustable load's value, from its configured control. */
   const unitOf = (id: string): string | undefined => {
     const c = app.devices?.devices?.find((d) => d.id === id)?.control;
@@ -90,12 +91,22 @@
         <BatteryCard {battery} {socPct} powerW={batteryW} />
       {/if}
       {#if plan.view && !plan.unavailable}
+        {#if !plan.outdated}
+          <Card title={t('plan.current.title')} testid="now-plan-current">
+            <PlanNow {current} now={new Date(plan.nowMs)} testid="now-current" />
+          </Card>
+        {/if}
         <Card title={t('plan.next.title')} testid="now-next-actions">
           {#snippet actions()}<a href="#/plan">{t('plan.next.open')}</a>{/snippet}
           {#if plan.outdated}
             <p class="notice warn" data-testid="now-plan-outdated">{t('plan.now_outdated')}</p>
           {:else}
-            <PlannedActions actions={upcoming} testid="now-planned-actions" />
+            <PlannedActions
+              actions={upcoming}
+              hours={24}
+              surplus={surplusExpected(ahead)}
+              testid="now-planned-actions"
+            />
           {/if}
         </Card>
       {/if}

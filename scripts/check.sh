@@ -13,6 +13,7 @@ uv run python scripts/gen_compat.py --check
 uv run python scripts/gen_backend_catalogue.py --check
 uv run python scripts/sync_beta_translations.py --check
 uv run python scripts/gen_params.py --check
+uv run python scripts/gen_reason_kinds.py --check
 uv run python scripts/validate_templates.py --check
 if [ "${FAST:-0}" = "1" ]; then
   uv run pytest -q -x -m "not slow"

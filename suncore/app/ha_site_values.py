@@ -13,11 +13,12 @@ from typing import Final
 
 from suncore.core.control import Plan
 from suncore.i18n import load_catalogue
+from suncore.planner.reasons import ACTION, reason_kind
 from suncore.storage.summaries import AccuracyDayRow, DaySummaryRow
 
-NO_ACTION_KEYS: Final = frozenset({"planner.interval.balanced"})
-"""Reason keys that say "nothing to do" (the plan view skips such intervals too)."""
 NEXT_ACTION_KEY: Final = "mqtt.next_action.value"
+NEXT_ACTION_NONE_KEY: Final = "mqtt.next_action.none"
+"""The plan has time left and holds no action."""
 MAX_STATE_CHARS: Final = 255
 """Home Assistant ignores a sensor state longer than this."""
 
@@ -54,20 +55,23 @@ def plan_cost_today(plan: Plan | None, now: datetime, tz: tzinfo) -> float | Non
 def next_action(plan: Plan | None, now: datetime, tz: tzinfo, language: str) -> str | None:
     """The plan's next planned action as one line in ``language``.
 
-    The first interval that has not ended and whose reasons say more than "balanced"; the text
-    is its first reason, rendered by the backend ICU catalogue, with the start day and time in
-    front. ``None`` for no plan or nothing to do.
+    An action is something SunCore does (``suncore.planner.reasons.ACTION_KEYS``); a reason that
+    only describes a state ("the battery is at its reserve, the house draws from the grid") is
+    not one. The first interval that has not ended and holds an action gives the line: its first
+    action reason, rendered by the backend ICU catalogue, with the start day and time in front.
+    A plan with time left and no action says "nothing planned"; ``None`` for no plan or a plan
+    that has run out.
     """
     if plan is None:
         return None
-    for interval in plan.intervals:
-        if interval.end <= now:
+    upcoming = [interval for interval in plan.intervals if interval.end > now]
+    if not upcoming:
+        return None
+    catalogue = load_catalogue(language)
+    for interval in upcoming:
+        headline = next((r for r in interval.reasons if reason_kind(r.key) == ACTION), None)
+        if headline is None:
             continue
-        reasons = interval.reasons
-        if not reasons or all(r.key in NO_ACTION_KEYS for r in reasons):
-            continue
-        catalogue = load_catalogue(language)
-        headline = reasons[0]
         text = catalogue.render(headline.key, dict(headline.args))
         start = interval.start.astimezone(tz)
         days = (start.date() - now.astimezone(tz).date()).days
@@ -84,7 +88,7 @@ def next_action(plan: Plan | None, now: datetime, tz: tzinfo, language: str) -> 
         if len(line) > MAX_STATE_CHARS:
             line = line[: MAX_STATE_CHARS - 1].rstrip() + "…"
         return line
-    return None
+    return catalogue.render(NEXT_ACTION_NONE_KEY)
 
 
 def savings_today(row: DaySummaryRow | None) -> float | None:

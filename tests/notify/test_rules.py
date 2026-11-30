@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 from suncore.notify.model import Category
 from suncore.notify.rules import (
+    PAUSE_HOLD_S,
     DeviceObs,
     EvTargetObs,
     Observation,
@@ -95,13 +96,17 @@ def test_the_same_decision_seen_twice_counts_once() -> None:
         assert keys(engine, obs(ts, devices=[device("failed", ts)])) == []
 
 
-def test_a_watchdog_trip_is_an_error_but_not_at_start() -> None:
+def test_a_watchdog_pause_is_an_error_after_five_minutes_but_not_at_start() -> None:
+    """The details are in ``test_pause_rules.py``."""
     engine = RuleEngine()
     assert keys(engine, obs(devices=[device(None, None, tripped=True)])) == []  # baseline
     engine.evaluate(obs(devices=[device(None, None)]))
-    assert keys(engine, obs(devices=[device(None, None, tripped=True)])) == ["tripped:pump"]
-    cleared = engine.evaluate(obs(devices=[device(None, None)]))
-    assert cleared.resolved == ("tripped:pump",)
+    later = T0 + timedelta(minutes=10)
+    assert keys(engine, obs(later, devices=[device(None, None, tripped=True)])) == []
+    due = later + timedelta(seconds=PAUSE_HOLD_S)
+    assert keys(engine, obs(due, devices=[device(None, None, tripped=True)])) == ["paused:pump"]
+    cleared = engine.evaluate(obs(due + timedelta(seconds=5), devices=[device(None, None)]))
+    assert cleared.resolved == ("paused:pump",)
 
 
 def test_the_planner_error_needs_an_hour() -> None:

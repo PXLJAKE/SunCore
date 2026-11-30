@@ -52,6 +52,24 @@ The stable app goes from 0.2.0 straight to 1.0.0.
   `timeseries.db` schema 3). 0.2.0 refuses to start on it with "newer than the supported". Make
   a Home Assistant backup before you update; going back means restoring it.
 - **The stable app is no longer marked experimental.**
+- **Short dropouts no longer pause a device.** A device whose sensor or control entity is
+  missing for less than 60 seconds keeps its level (SunCore raises nothing meanwhile), and after
+  a Home Assistant restart SunCore waits until Home Assistant has finished starting before it
+  counts missing entities as a fault. Before, every restart paused every device and sent a
+  notification for each. Both times are expert parameters; 0 restores the old behaviour. See
+  [Fail-safe](surplus-control.md#6-fail-safe).
+- **Fewer "paused" notifications.** A device paused by the watchdog is announced only after 5
+  minutes of pause, devices with the same kind of fault share one message, and a Home Assistant
+  restart is never announced. Every sent notification, every watchdog pause (with the entity)
+  and every emergency stop (with its origin) is in the log. See
+  [Notifications](notifications.md#2-what-is-announced).
+- **"Now" and "next" apart.** The card "Next planned actions" also listed plain descriptions of
+  the current state, such as "The battery is at its reserve: the house draws from the grid".
+  Now **The plan right now** shows one sentence about this moment, marked as a state or an
+  action, and **Planned next** lists only what SunCore will actively do, or says that nothing is
+  planned. The Home Assistant sensor **Next action** follows the same rule and shows "Nothing
+  planned" instead of the current state. See
+  [Planning and battery](planning-and-battery.md).
 
 ### Checked in the simulator only
 

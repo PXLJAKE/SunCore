@@ -132,7 +132,7 @@ from suncore.safety.gate import (
 from suncore.safety.inverter import InverterGateConfig
 from suncore.safety.modes import ModeProvider
 from suncore.safety.runtime import MemoryRuntimeStore, RuntimeStore
-from suncore.safety.watchdog import Watchdog
+from suncore.safety.watchdog import SITE_SCOPE, Fault, ScopeState, Watchdog
 from suncore.safety.wiring import StatefulActuator, WriterFn, build_actuator, build_actuators
 from suncore.storage import PowerModelStateStore
 
@@ -141,6 +141,13 @@ log = structlog.get_logger(__name__)
 DEFAULT_POWER_SAVE_INTERVAL_S: Final = 300.0
 """The learned power models are saved this often (and on shutdown)."""
 DEVIATION_HISTORY: Final = 100
+HA_STATE_RUNNING: Final = "RUNNING"
+"""``get_config`` ``state`` of a Home Assistant that has finished starting (``CoreState.running``;
+the other values are ``NOT_RUNNING``, ``STARTING``, ``STOPPING``, ``FINAL_WRITE``, ``STOPPED``)."""
+STARTUP_POLL_TIMEOUT_S: Final = 2.0
+"""Longest wait for the answer to the start-up poll (never longer than a tick): the poll runs
+inside the tick, ahead of the plausibility checks, and must not hold them up for the command
+timeout of the connection (30 s)."""
 BATTERY_FLOW_SEEN_W: Final = 1.0
 """A battery flow above this counts as a measured battery (E6, review 6-I H3)."""
 CELSIUS: Final = "°C"
@@ -470,6 +477,8 @@ class ControlStack:
         self._tick_task: asyncio.Task[TickResult | None] | None = None
         self._last_save: datetime | None = None
         self._lost = False
+        self._tripped: dict[str, datetime] = {}
+        """Watchdog scopes with a trip that was logged and has not ended, with its start."""
         self.recovered = False
         """``gate.recover()`` has run (after the first successful connect)."""
         self.stopped = False
@@ -726,7 +735,12 @@ class ControlStack:
                 return
             await self._restore_models()
             await self.gate.recover(after_handover=self._after_handover)
+            # Home Assistant may still be loading its integrations (a host reboot starts both):
+            # ask it now, so a running server costs no pause; a starting one is asked again by
+            # every tick until it runs or the grace period is over.
+            self.gate.begin_startup()
             self.recovered = True
+        await self._poll_startup()
         self._notify()
 
     def start_ticking(self) -> None:
@@ -887,7 +901,61 @@ class ControlStack:
         if self._lost and self._connection.state is ConnectionState.CONNECTED:
             self._lost = False
             await self.gate.connection_restored()
+            await self._poll_startup()
         self._notify()
+
+    def _log_trip(self, scope: str, faults: tuple[Fault, ...], now: datetime) -> None:
+        """Log a watchdog trip of ``scope`` with the input that caused it, and its end.
+
+        A trip of a device SunCore does not control (shadow mode) releases nothing and so leaves
+        no decision behind; this line is its only trace. One trip lasts until the scope is back
+        to normal, so an input that flaps during the cool-down is one entry, not one per tick.
+        Warning level on purpose: the diagnostics export keeps warnings and above.
+        """
+        since = self._tripped.get(scope)
+        if since is None:
+            if faults:
+                self._tripped[scope] = now
+                first = faults[0]
+                log.warning(
+                    "control.watchdog_tripped",
+                    scope=scope,
+                    kind=first.kind.value,
+                    entity_id=first.entity_id,
+                    reason=first.reason.key,
+                    faults=len(faults),
+                )
+        elif not faults and self.watchdog.state(scope, now) is ScopeState.NORMAL:
+            del self._tripped[scope]
+            log.info(
+                "control.watchdog_resumed",
+                scope=scope,
+                paused_s=round((now - since).total_seconds()),
+            )
+
+    async def _poll_startup(self) -> None:
+        """While the start-up grace runs, ask Home Assistant whether it has finished starting.
+
+        ``get_config`` carries ``state`` (``CoreState``: ``RUNNING`` once every integration had
+        its chance to load; verified in research/ha-websocket-api.md). A server that does not
+        send the field gives no information: the grace ends and the strict checks apply, as
+        before Phase 8. A failed or slow call (``STARTUP_POLL_TIMEOUT_S``) leaves the grace
+        running until its time limit; the next tick asks again.
+        """
+        if not self.gate.startup_active():
+            return
+        timeout = min(STARTUP_POLL_TIMEOUT_S, self._settings.tick_s)
+        try:
+            config = await asyncio.wait_for(self._connection.get_config(), timeout)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            log.debug("control.startup_poll_failed", error=type(exc).__name__)
+            return
+        state = config.get("state")
+        if state is None or state == HA_STATE_RUNNING:
+            self.gate.ha_running()
+            self._notify()
 
     async def _disconnected(self) -> None:
         await self.gate.connection_lost()
@@ -978,11 +1046,12 @@ class ControlStack:
         """
         if self._lost:
             return None
+        await self._poll_startup()
         now = self._clock()
         samples = self.cache.samples(self.entity_ids)
         flows = None
         if self._site is not None:
-            await self.gate.check_site(self._site, samples)
+            self._log_trip(SITE_SCOPE, await self.gate.check_site(self._site, samples), now)
             flows = compute_flows(self._site, samples)
             await self.gate.check_battery(flows)
         if self.inverter_driver is not None:
@@ -994,11 +1063,12 @@ class ControlStack:
             state = self._device_state(device_id)
             assert state is not None
             dev_samples = self._device_samples(device, model)
-            await self.gate.check_device(
+            faults = await self.gate.check_device(
                 device_id,
                 {e: s for e in self._watched(device, model) if (s := samples.get(e)) is not None},
                 state,
             )
+            self._log_trip(device_id, faults, now)
             model.observe(now, state, dev_samples)
             states[device_id] = state
             estimates[device_id] = model.estimate(now, state, dev_samples)

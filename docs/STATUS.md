@@ -3,14 +3,144 @@
 Read this first in every session, then `CLAUDE.md` (once it exists) and the
 ADRs relevant to your task. Keep it short; history lives in git.
 
-**Last update:** 2026-11-25 (Phase 7 integrated: 7-A to 7-O and 7-Q on one branch, 7-P release
-preparation; state: **1.0 release candidate**, not tagged) ·
-**Phase:** 7, final integration (7-P). Phases 1 to 6 are built; Phases 3 and 4 are merged into
-`main`, the Phase 5, 6 and 7 stacks wait for review and merge (order: "1.0 candidate" below).
+**Last update:** 2026-11-29 (Phase 8, PR 8-C: state or action, on 8-B; `main` is the
+**1.0 release candidate** `0.3.0-beta.212`, not tagged) ·
+**Phase:** 8, robustness and an understandable plan ([`plans/phase-8.md`](plans/phase-8.md)),
+started on the maintainer's findings of 2026-11-29. Phases 1 to 7 are merged into `main`.
 The acceptance on the maintainer's system (plan phase 7, section 6, H0 to H7) is still open,
 because no PV surplus, wallbox, heat pump, §14a box or backup switch was available in the
 sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
-**Branch:** `phase-7/p-release` (integration of all Phase 7 branches on `phase-7/n-hygiene`)
+**Branch:** `claude/project-thread-k8goij` (PR 8-A, base `main`); 8-B and 8-C follow on it
+
+## Phase 8 (running)
+
+Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, test lab; 14 PRs).
+
+- **8-A, grace periods (`control-safety`; plan package 1.1 and 1.2)** - on the maintainer's
+  system every Home Assistant restart paused all four air conditioners and announced each of
+  them. Causes: the cool-down after *every* reconnect counted as a watchdog trip for the
+  notification rules, and Home Assistant restores entities as `unavailable` until their
+  integration has loaded.
+  - `ControlSettings.device_grace_s` (60 s, 0 to 300) and `startup_grace_s` (180 s, 0 to 300),
+    both expert parameters with hard limits; 0 is the behaviour before Phase 8.
+  - Watchdog: device grace (only `unavailable`, only from `normal` or from the cool-down that
+    follows the start-up grace, no grace in the cool-down after a trip;
+    one period per episode: the clock is dropped only after the input has been back for
+    `device_grace_s`, so a flapping input trips 60 s after its first dropout), start-up grace
+    (pause with `safety.ha_starting`, `unavailable` waived for site and devices, ends on
+    `get_config` `state == RUNNING` or the time limit; a running cool-down restarts and a scope
+    with a waived fault enters one, also on the first connect), and
+    `safety.reconnect_cooldown` for the cool-down after a connection loss alone.
+  - New invariant **W1** (`check_sensor_grace`): no load increase while an input of the device
+    is bridged; lowering, switching off and releasing stay possible. It reads the direction from
+    the command and the observed control state (`command_raises`), never from a power estimate.
+    Judged again at the head of the write path and right before the write. Without a usable
+    estimate `power_delta_w` now compares against the observed level (`observed_level_w`), for
+    every control kind and also outside a grace period.
+  - Simulator: fault kind `starting`, scenarios `device_dropout` (10 s bridged, 120 s trips
+    after 60 s), `device_flapping` (5 s gone every 20 s: one grace period, then the trip) and
+    `ha_restart` (entities 40 s late: no trip, no notification) and `ha_restart_late` (one
+    unit's entities 30 s after `RUNNING`: no trip, it resumes one cool-down after they arrived);
+    the first three are also played without grace periods to show that they bite.
+  - `control-safety` review: round 1 rejected the first version (F1 blocking: a step up or a
+    higher value passed W1 and the grid rule while the power sensor was bridged; F2 flapping
+    reset the clock; F3 no cool-down after waived faults on the first connect; F4 to F6 low).
+    All fixed with tests. Round 2 was cut off by a usage limit before its verdict; its probes
+    showed two more ways past W1 (N1: a measured model without nominal power and without a
+    sample expects 0 W from a switch-on; N2: a learned model's lower bound above the set level)
+    and one behaviour (N3: an entity that arrives after `RUNNING` tripped at once). Fixed: W1 by
+    command direction, the device grace inside the start-up cool-down, and tests for the
+    mutants that had survived (the re-check at the head of the write path, the level of
+    chargers, SG-ready, relays and modes).
+  - Round 3 (complete, on `ba03133`): **approved with notes**, no blocking finding. No physical
+    raise was accepted in 24 288 contexts across every control kind, and the watchdog held its
+    properties in 150 000 random walks. Notes, all taken up: R3-1 a property test that could
+    trip the frozen-PV check (a latent flake); R3-2 `expected_power_w` read the W of a
+    `PowerSetpointAction` as a value in the control's unit, so a lowering on a number entity
+    in A was refused as an increase (older than Phase 8, also in the grid rules; now converted
+    and clamped like the driver); R3-3 before the take-over W1 took the set-point base from the
+    action, now from the observed set-point; R3-4 the gate checks once more after the baseline
+    is saved and takes a blocked take-over back; R3-5 tests for the start-up at `recover`, at
+    the reconnect and for W1 on evcc loadpoints.
+  - Confirmation pass (on `17c8d15`): **rejected**, one blocking finding. B1: the set-point
+    base the gate records at a take-over survived the release, so a later take-over was judged
+    against it. A cooling unit taken over at 24 °C, released and then set to 27 °C by the user
+    was allowed 25 °C as "toward the base" while the house imported, by W1 and by the grid
+    rule alike (the grid rule's part is older than Phase 8). Fixed at both ends: a release
+    clears the record, a take-over never carries an older one along, and W1, the grid rules and
+    H4 read it only while the device is under control. N1: the property test of R3-1 could
+    still trip the frozen-PV check (a PV value that repeated); it now never repeats. N2, two
+    notes taken up for W1: "0 W" on a number entity counted as a switch-off although the
+    driver writes the control's minimum, and a set-point past the base on the far side passed
+    when it was no farther away than the observed one. Tests added for the mutants that had
+    survived (an emergency stop while the baseline is saved; the undo restores identity, time
+    and base; nothing reaches the store when the block comes before the save). Re-checked on
+    `c98b327`: **approved with notes**, nothing blocking and nothing new opened; the notes are
+    older than Phase 8 and joined the follow-up below.
+  - Bundle: the three new pause reasons brought the first paint to 125.06 kB, 60 bytes over
+    its budget. Maintainer decision of 2026-11-29: the first-paint budget is 130 kB (was 125).
+    Loading reason texts on demand stays an option if it fills up again.
+  - Not in 8-A: the per-device grace override (moves to 8-G with the device form); the
+    notification rules themselves (8-B: nothing under 5 minutes, one message per cause).
+  - `UNVERIFIED`: the behaviour on a real restart of the maintainer's Home Assistant (how early
+    the WebSocket accepts the connection, how long the LG ThinQ integrations need after
+    `RUNNING`). Acceptance: restart Home Assistant once with the beta that contains 8-A and
+    check that no "paused" notification arrives.
+  - Observation, not changed: a watched power sensor that is *absent* from Home Assistant (not
+    `unavailable`) is not judged by the device check (`ControlStack.tick` passes only existing
+    samples); the power model then falls back to the nominal power.
+  - Observation, not changed (review F7): the scope names `site`, `battery` and `inverter` are
+    not reserved as device ids; a device with such an id would share that scope's watchdog
+    state. To be closed with the device form (8-G).
+  - Observation, not changed (review round 2, older than Phase 8): the surplus and grid rules
+    (G1, G3 to G6) judge an increase by the power delta (`is_load_increase`). For a device with
+    a measured model and **no nominal power**, a switch-on is expected to draw only the
+    estimate's upper bound: about 10 W after a 0 W sample (accepted on 15 W of surplus), and
+    0 W while the estimate is unusable (no sample yet, or a power sensor that is absent from
+    Home Assistant and therefore not judged by the device check), which is "no increase" for
+    those rules. A learned model's lower bound can likewise make a higher value look like a
+    reduction, and before a take-over those rules take the set-point base from the action
+    (review R3-3; not reachable through the controller, which reads the base from the state).
+    The same family, from the confirmation pass: before a take-over H4 trusts the base the
+    action names as well, and outside W1 "0 W" on a number with a minimum above zero still
+    counts as a switch-off (`action_turns_on`), which G3 to G6 and the heat limit rely on (G1
+    sees the raise through the delta).
+    W1 no longer depends on any of it. The review asks for this to be closed before any device
+    leaves shadow mode and before 1.0. Proposed follow-up (question to the
+    maintainer in PR 8-A): let the grid rules treat an unusable estimate as unknown power and
+    read the command direction as W1 does.
+  - Observation, not changed: a release that fails because the unit is unreachable is retried
+    with a growing delay (30 s, 60 s, 120 s); with a flapping entity a retry can meet the next
+    dropout, so the hand-back may come minutes after the trip.
+- **8-B, calmer notifications and a log of what happened (plan package 1.3 and 1.4)** - no file
+  under `suncore/safety`.
+  - Rules: a watchdog pause is announced after 5 minutes (`PAUSE_HOLD_S`), one message per fault
+    kind lists the devices (`notify.error.paused_by_input` / `notify.error.paused`, key
+    `paused:<ids>`), a Home Assistant restart is never announced and does not reset a running
+    pause. `notify.error.device_tripped` is removed.
+  - Log: `notify.sent`, `control.watchdog_tripped` / `control.watchdog_resumed` (entity and
+    fault kind), `control.emergency_stop` / `control.emergency_stop_cleared` (`source`: `api`
+    or `ha_entity`). Warnings, so they are in the diagnostics export.
+  - Tests: `tests/notify/test_pause_rules.py` (also the restarts of 2026-11-29 with the reasons
+    as they were then and as they are now: 0 messages), `tests/notify/test_sent_log.py`,
+    `tests/app/test_stop_log.py`, the scenarios of 8-A with the log lines.
+  - Open: the emergency stop's "since when" is not stored yet (8-F, banner); the three events are
+    not in the decision log (they are not gate verdicts, plan section 12).
+- **8-C, state or action (plan package 4.1 to 4.3)** - "Next planned action" showed the current
+  state ("battery at its reserve, the house draws from the grid").
+  - `planner/reasons.py`: every key is in `ACTION_KEYS` (15) or `STATE_KEYS`; the generator
+    `scripts/gen_reason_kinds.py` writes `frontend/src/lib/plan/reason-kinds.json` and its
+    `--check` (check.sh, CI) fails for a key without a kind.
+  - Panel: cards "The plan right now" (one sentence, tagged state or action, with its end time)
+    and "Planned next" (actions only, or "nothing is planned", with "no solar surplus is
+    expected" where that is the cause) in Now and Plan.
+  - HA sensor `next_action`: actions only; "Nothing planned" for a plan without one.
+  - Tests: `tests/planner/test_reason_kinds.py`, `tests/app/test_ha_site_values.py`,
+    `frontend/src/lib/plan/model.test.ts` with the reconstructed plan of 2026-11-29, E2E in
+    `plan.spec.ts` and `battery.spec.ts`.
+  - Open: warnings (target shortfalls) are states and no longer list entries; the honest
+    evening target follows in 8-D. Documentation screenshots show the old card until the
+    design pass.
 
 ## 1.0 candidate (7-P, branch `phase-7/p-release`)
 

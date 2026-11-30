@@ -8,10 +8,14 @@
 
   interface Props {
     actions: readonly PlannedAction[];
+    /** The hours the list looks ahead, for the sentence shown when it is empty. */
+    hours: number;
+    /** Whether those hours expect more solar power than the house needs at any time. */
+    surplus: boolean;
     /** Heading level of the list's title is the parent's business; the list has no title. */
     testid?: string;
   }
-  let { actions, testid = 'planned-actions' }: Props = $props();
+  let { actions, hours, surplus, testid = 'planned-actions' }: Props = $props();
 
   const socText = (a: PlannedAction): string | null => {
     if (a.socToPct == null) return null;
@@ -22,7 +26,9 @@
 </script>
 
 {#if actions.length === 0}
-  <p class="hint" data-testid="{testid}-none">{t('plan.next.none')}</p>
+  <p class="hint" data-testid="{testid}-none">
+    {surplus ? t('plan.next.none', { hours }) : t('plan.next.none_no_surplus', { hours })}
+  </p>
 {:else}
   <!-- A compact timeline: time, what happens, chips; the row opens to show why. -->
   <ol class="timeline" data-testid={testid}>

@@ -226,8 +226,10 @@ def test_setpoint_toward_base_never_adds_load() -> None:
 
 
 def test_continuous_power_conversion() -> None:
-    amps = continuous_device(unit="A")
-    assert inv.expected_power_w(PowerSetpointAction(power_w=10.0), amps, None) == 10 * 230 * 3
+    # The action carries W for every unit of the control (review of PR 8-A, R3-2).
+    amps = continuous_device(unit="A")  # 0 to 16 A on three phases
+    assert inv.expected_power_w(PowerSetpointAction(power_w=4140.0), amps, None) == 4140.0
+    assert inv.expected_power_w(PowerSetpointAction(power_w=99_000.0), amps, None) == 16 * 690
     watts = continuous_device()
     assert inv.expected_power_w(PowerSetpointAction(power_w=1234.0), watts, None) == 1234.0
     assert inv.expected_power_w(StepAction(step=2), steps_device(), None) == 3000.0

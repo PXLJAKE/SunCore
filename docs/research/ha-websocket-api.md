@@ -49,7 +49,7 @@ the connector takes the URL and token as parameters.
 | `call_service` | `domain`, `service`, `service_data`, `target`, `return_response` | actuation; `return_response: true` for actions that return data (`weather.get_forecasts`, `tibber.get_prices`, `solcast_solar.query_forecast_data`, `nordpool.get_prices_for_date`) |
 | `get_states` | – | initial snapshot |
 | `get_services` | – | capability discovery (which actions exist) |
-| `get_config` | – | unit system, time zone, currency, location, version; `latitude`/`longitude` (floats, degrees) feed the PV clear-sky model of the forecast calibration – verified in `home-assistant/core` `5cfe9aad7cb428c2c2ebb449719ae81976780de1` `homeassistant/core_config.py` `Config.as_dict` (lines 706, 713) returned unchanged by `websocket_api/commands.py` `handle_get_config` (only `external_url` is removed for local-only users) |
+| `get_config` | – | unit system, time zone, currency, location, version; `latitude`/`longitude` (floats, degrees) feed the PV clear-sky model of the forecast calibration – verified in `home-assistant/core` `5cfe9aad7cb428c2c2ebb449719ae81976780de1` `homeassistant/core_config.py` `Config.as_dict` (lines 706, 713) returned unchanged by `websocket_api/commands.py` `handle_get_config` (only `external_url` is removed for local-only users). Phase 8: `state` is the core state, see [Core state during a restart](#core-state-during-a-restart-phase-8-pr-8-a-2026-11-29) |
 | `config/entity_registry/list_for_display` (preferred), `config/entity_registry/list`, `config/device_registry/list`, `config/area_registry/list` | – | setup wizard auto-detection (platform, device, area, category, translation key); verified, shapes in [Registries](#registries) |
 | `render_template` | `template` | last resort for integrations without actions |
 | `energy/get_prefs` | – | pre-fill from the Energy dashboard |
@@ -964,3 +964,29 @@ documentation and `auth/permissions/events.py`):
   name, entities come from the entity cache.
 - Wire shape used (the generic `call_service` command, `service_data`/`target`, as in "Service
   calls" above) and `subscribe_events` with `event_type` (as for the registry events).
+
+## Core state during a restart (Phase 8, PR 8-A, 2026-11-29)
+
+Read from `home-assistant/core` branch `dev` at `caed1d35c8939e89e5a4431cb4e0efb5429eefca`
+(`raw.githubusercontent.com`, 2026-11-29):
+
+- `homeassistant/core_config.py` `Config.as_dict`: `"state": self.hass.state.value`, returned by
+  `get_config` (`components/websocket_api/commands.py` `handle_get_config`).
+- `homeassistant/core.py` `CoreState`: `NOT_RUNNING`, `STARTING`, `RUNNING`, `STOPPING`,
+  `FINAL_WRITE`, `STOPPED`. `HomeAssistant.async_start` sets `starting`, fires
+  `EVENT_HOMEASSISTANT_START`, waits for the pending set-up tasks and start-up jobs (with
+  timeouts) and then sets `running` right before `EVENT_HOMEASSISTANT_STARTED`.
+- `homeassistant/helpers/entity_registry.py` `_async_setup_entity_restore`: at
+  `EVENT_HOMEASSISTANT_START` every registered entity that has no state yet gets the state
+  `unavailable` (`RegistryEntry.write_unavailable_state`). Before that event such an entity is
+  absent from `get_states`. So after a restart a client sees an entity first missing, then
+  `unavailable`, then with its real state once the integration has loaded.
+
+Use in SunCore: the control stack polls `get_config` while the watchdog's start-up grace runs
+and ends the grace at `state == "RUNNING"` (`suncore/app/control.py` `_poll_startup`). A reply
+without `state` is treated as "no information" and ends the grace (strict checks).
+
+`UNVERIFIED` on a running system: how early during a restart the WebSocket API accepts the
+connection, and how long the LG ThinQ integrations (`lg_thinq`, `smartthinq_sensors`) need after
+`RUNNING` until their entities carry real states (they retry their cloud set-up on their own
+schedule; the device grace of 60 s covers that or the device trips as before).

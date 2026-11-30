@@ -317,6 +317,54 @@ async def test_temperature_is_recorded_and_the_forecast_days_get_a_mean(
     assert reader.weather_calls == 1  # hourly
 
 
+async def test_a_replacing_service_takes_over_the_weather_forecast(
+    store: TimeseriesStore, learned: LearnedParamStore
+) -> None:
+    """A ``devices`` or ``forecast`` change builds a new service, and the connection admits one
+    forecast call per entity and hour: without the hand-over the outdoor temperature is gone
+    until then (the heat pump card showed its COP as unknown)."""
+    await fill_history(store)
+    reader = FakeReader()
+    reader.points = [(NOW + timedelta(hours=h), 8.0) for h in range(48)]
+    clock = Clock(NOW)
+    first = service(store, learned, clock, reader, weather_entity="weather.home")
+    await first.refresh()
+    clock.now = NOW + timedelta(minutes=20)
+    second = service(store, learned, clock, reader, weather_entity="weather.home")
+    assert second.outdoor_forecast(clock.now) is None
+    second.adopt_weather(first)
+    assert second.outdoor_forecast(clock.now) == first.outdoor_forecast(clock.now)
+    assert second.daily_temperatures(clock.now) == first.daily_temperatures(clock.now)
+    await second.refresh()
+    assert reader.weather_calls == 1  # not asked again within the hour
+    clock.now = NOW + timedelta(hours=1)
+    await second.refresh()
+    assert reader.weather_calls == 2  # due one interval after the first service's call
+
+
+async def test_weather_of_another_entity_is_not_taken_over(
+    store: TimeseriesStore, learned: LearnedParamStore
+) -> None:
+    clock = Clock(NOW)
+    points = [(NOW + timedelta(hours=h), 8.0) for h in range(48)]
+    other = service(store, learned, clock, FakeReader(), weather_entity="weather.other")
+    other._weather_points = points
+    other._weather_at = NOW
+    home = service(store, learned, clock, FakeReader(), weather_entity="weather.home")
+    home.adopt_weather(other)
+    assert home.outdoor_forecast(NOW) is None
+    assert home._weather_at is None
+    without = service(store, learned, clock, FakeReader())
+    without.adopt_weather(other)
+    assert without.outdoor_forecast(NOW) is None
+    # the copy is the new service's own: a later forecast of the old one does not leak in
+    first = service(store, learned, clock, FakeReader(), weather_entity="weather.home")
+    first._weather_points = list(points)
+    home.adopt_weather(first)
+    first._weather_points.clear()
+    assert home.outdoor_forecast(NOW) is not None
+
+
 async def test_nightly_scores_the_load_forecast(
     store: TimeseriesStore, learned: LearnedParamStore
 ) -> None:
