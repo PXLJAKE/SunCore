@@ -452,7 +452,7 @@ inverter's own limit semantics in Phase 4).
   `name = "<entry title> <description name>"`.
 
   | `key` | Name | `module_id` / `data_id` | Unit | Default min / max / step |
-  |---|---|---|---|---|
+  | --- | --- | --- | --- | --- |
   | `battery_min_soc` | Battery min SoC | `devices:local` / `Battery:MinSoc` | % | 5 / 100 / 5 |
   | `battery_min_home_consumption` | Battery min Home Consumption | `devices:local` / `Battery:MinHomeComsumption` | W (power) | 50 / 38000 / 1 |
   | `active_power_limitation` | Active Power Limitation | `devices:local` / `Inverter:ActivePowerLimitation` | W (power) | 0 / 10000 / 1 |
@@ -516,7 +516,7 @@ wheels; `api.github.com`, the documentation sites, `open-meteo.com`,
 Pinned sources:
 
 | Repository | Ref (SHA) |
-|---|---|
+| --- | --- |
 | `home-assistant/core` | `dev` `5cfe9aad7cb428c2c2ebb449719ae81976780de1` (tag `2026.10.2` = `8d7fd8b68677c2585be36ec86043308f403875b8`) |
 | `BJReplay/ha-solcast-solar` | tag `v4.6.1` `34e1d007e9d4a9b7a783520d723fcd05adb2ff9a` |
 | `rany2/ha-open-meteo-solar-forecast` | tag `0.1.33` `7af5d681c3ffeb7d8f678fd4eadd7f5aebd2a1ac` |
@@ -553,7 +553,7 @@ test) and whether it survives an inverter restart.
 ## Summary: Phase 4 interfaces and consequences for the adapters
 
 | Interface | Verified? | Source (repo@ref path) | Consequence for the adapter |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `recorder/statistics_during_period` | yes | `core@5cfe9aad` `components/recorder/websocket_api.py:288-311`, `statistics.py` | Send ISO 8601 with offset, `period: "hour"` for >10 days (`5minute` only 10 days), pass `units: {"power":"W","energy":"Wh"}` (response has no unit; default = entity state unit), `start`/`end` are epoch ms, ids without data are absent |
 | `recorder/list_statistic_ids` | yes | `core@5cfe9aad` `recorder/websocket_api.py:344`, `statistics.py:1136` | Use `display_unit_of_measurement`, `mean_type`, `has_sum` to choose `types` |
 | `energy/solar_forecast` | yes | `core@5cfe9aad` `components/energy/{websocket_api,types}.py`; `forecast_solar/energy.py` | Result keyed by config entry id, `{wh_hours: {iso: Wh}}`; only linked entries; period length per provider (30 or 60 min) from key spacing; no P10/P90 |

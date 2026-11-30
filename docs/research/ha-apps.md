@@ -27,7 +27,7 @@ Required: `name`, `version` (string; quote numeric values), `slug`,
 `description`, `arch`.
 
 | Key | Default | Notes |
-|---|---|---|
+| --- | --- | --- |
 | `arch` | – | Allowed: `aarch64`, `amd64`. `armhf`, `armv7`, `i386` are `ARCH_DEPRECATED` and only trigger a warning. |
 | `image` | – | Registry image name. Preferred form is a multi-arch manifest name, e.g. `ghcr.io/pxljake/suncore`; `{arch}` placeholder still works as a fallback. `version` must match the image tag. |
 | `startup` | `application` | `initialize`, `system`, `services`, `application`, `once` |
@@ -199,7 +199,8 @@ Verified on 2026-10-12 against:
   `home-assistant/actions` `helpers/info/action.yml`
 - `home-assistant/docker-base` README
 - `frenck/action-app-linter` README and `action.yaml`
-- HAOS 17.0 release notes and the 2025-05-22 deprecation blog post (via search results; blog itself unreachable)
+- HAOS 17.0 release notes and the 2025-05-22 deprecation blog post (via search results; blog
+  itself unreachable)
 
 `UNVERIFIED`: theme-variable inheritance inside ingress iframes.
 

@@ -6,7 +6,7 @@ translated, where the strings live and how to contribute a translation.
 ## What is translated and how
 
 | What | Where | How you contribute |
-|---|---|---|
+| --- | --- | --- |
 | Panel texts (the UI) | `frontend/src/lib/i18n/locales/*.json`, source `en.json` | Weblate, once it is set up; until then a pull request |
 | Options of the app | `addon/suncore/translations/*.yaml` | Weblate, once it is set up; until then a pull request |
 | Texts of the backend (notifications, reasons) | generated from the panel catalogues | nothing to do: translate the panel texts |

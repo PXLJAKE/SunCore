@@ -110,7 +110,7 @@ is missing.
 SunCore uses these signs internally:
 
 | Value | Positive means |
-|---|---|
+| --- | --- |
 | Grid | import (power drawn from the grid) |
 | Battery | charging |
 | PV | generation |
@@ -133,7 +133,8 @@ are understood; other units are rejected rather than guessed.
   [Plan chart](https://github.com/pxljake/suncore/blob/main/docs/user/en/plan-chart.md).
 - **Expert mode** (**Settings → Advanced**, off by default) exposes every parameter with
   its range inside the safety limits, see the
-  [Expert mode guide](https://github.com/pxljake/suncore/blob/main/docs/user/en/expert-mode.md) and the
+  [Expert mode guide](https://github.com/pxljake/suncore/blob/main/docs/user/en/expert-mode.md)
+  and the
   [parameter reference](https://github.com/pxljake/suncore/blob/main/docs/user/en/reference/parameters.md).
 - **What-if** (a tab under **Analysis** in expert mode) replays the real planner
   over past days with other battery or tariff settings:
@@ -190,7 +191,7 @@ and nothing in these guides has run on real hardware yet.
 ## Options
 
 | Option | Default | Description |
-|---|---|---|
+| --- | --- | --- |
 | `log_level` | `info` | Log verbosity: `debug`, `info`, `warning`, `error`. |
 | `controller_interval_s` | `5` | Real-time controller tick in seconds (2–60). |
 | `demo_mode` | `false` | Run with simulated data instead of your Home Assistant (see below). |
@@ -203,7 +204,7 @@ Some timing and budget settings of the price service and the planner are not app
 (keep the Configuration tab simple). Experts can set them as environment variables of the container:
 
 | Variable | Default | Description |
-|---|---|---|
+| --- | --- | --- |
 | `SUNCORE_TARIFF_REFRESH_INTERVAL_S` | `3600` | Spacing of the regular price refresh in seconds (60–86400). |
 | `SUNCORE_TARIFF_TOMORROW_AFTER` | `13:00` | Local time from which tomorrow's day-ahead prices are expected. |
 | `SUNCORE_TARIFF_TOMORROW_POLL_S` | `900` | Spacing of the asks between that time and the arrival of tomorrow's prices. |

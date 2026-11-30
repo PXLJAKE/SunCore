@@ -76,7 +76,7 @@ Eine Rolle enthält nie eine Entitäts-ID, sondern einen Matcher; **alle**
 angegebenen Kriterien müssen zutreffen, und `domain` ist Pflicht:
 
 | Kriterium | Bedeutung |
-|---|---|
+| --- | --- |
 | `domain` | Domäne der Entität, zum Beispiel `switch`, `sensor`, `climate` |
 | `platforms` | Integrationen (Liste); die Plattform der Entität laut Registry |
 | `device_class` | Geräteklasse der Entität, zum Beispiel `power`, `energy` |

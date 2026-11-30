@@ -17,7 +17,7 @@ most **assisted** until you have confirmed its behaviour.
 In the setup assistant, step *Devices*, choose **Choose** on the wallbox template and map:
 
 | Role | Entity | Needed |
-|---|---|---|
+| --- | --- | --- |
 | Charging current | a `number` in A | yes |
 | Pause/resume | a `switch` of the same device | yes |
 | Phases | a `select` (1 or 3 phases) | only for phase switching |
@@ -39,7 +39,7 @@ No integration template has been checked against its source yet; only the generi
 Choose the mode on the charger's card on the **Now** view (default **PV**).
 
 | Mode | What SunCore does |
-|---|---|
+| --- | --- |
 | **Off** | No charging. |
 | **Now** | The maximum current at once. May draw from the grid, within your connection limit. |
 | **Min + PV** | At least the smallest current (6 A, may come from the grid), the rest from surplus. |

@@ -27,7 +27,7 @@ Everything below is verified against these two documents unless marked.
 ## Operating data the adapter reads (inverter, FC 0x03, Float = 2 regs)
 
 | Addr | Description | Unit |
-|---|---|---|
+| --- | --- | --- |
 | 56 | Inverter state (U32) | – |
 | 100 | Total DC power | W |
 | 104 | State of energy manager (U32; `0x02` = emergency battery charge among others) | – |
@@ -63,7 +63,7 @@ negates at the boundary.
 ## §3.3 Active and reactive power control (volatile, lost on reset)
 
 | Addr | Description | Format | FC |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 533 | Active power setpoint, 1..100 | U16 % | 0x06 |
 | 583 | Reactive power setpoint, −100..100 | S16 % | 0x06 |
 | 585 | Delta cos φ setpoint | S16 | 0x06 |
@@ -75,7 +75,7 @@ consumers and battery have absorbed what they can.
 ## §3.4 External battery management
 
 | Addr | Description | Format | Access |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1024 | Battery charge power (AC) setpoint (S16, with scale factor 1025) | W | WO |
 | 1025 | Power scale factor (`W = 1024 × 10^1025`) | – | RO |
 | 1026 | Battery charge power (AC) setpoint, absolute | W Float | RW |
@@ -115,7 +115,7 @@ document → `UNVERIFIED` here, confirmed by the maintainer in practice.
 ## §3.5 Battery limitation (G3 ≥ SW 03.05, with explicit fallback)
 
 | Addr | Description | Format |
-|---|---|---|
+| --- | --- | --- |
 | 1280 | Max battery charge power | W Float RW |
 | 1282 | Max battery discharge power | W Float RW |
 | 1284 | Max battery charge power (fallback case) | W Float RW |
@@ -151,7 +151,7 @@ Kostal-specific registers above are **not** in SunSpec.
 ## KSEM registers for the grid connection (TCP slave, FC 0x03)
 
 | Addr | Description | Type / unit |
-|---|---|---|
+| --- | --- | --- |
 | 0–1 | Active power+ (import) | uint32, 0.1 W |
 | 2–3 | Active power− (export) | uint32, 0.1 W |
 | 26–27 | Supply frequency | uint32, 0.001 Hz |

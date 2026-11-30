@@ -23,7 +23,7 @@ address (`#/history?period=week&date=2026-06-10`), so you can bookmark or share 
 ## 2. The tiles
 
 | Tile | Meaning |
-|---|---|
+| --- | --- |
 | Autarky | Share of your consumption that did not come from the grid |
 | Self-consumption | Share of your solar energy that you used yourself (house and battery) |
 | Grid cost (net) | Import cost minus feed-in revenue, from the prices stored at that time |

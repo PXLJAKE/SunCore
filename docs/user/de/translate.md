@@ -6,7 +6,7 @@ SunCore ist auf Englisch geschrieben und wird zuerst ins Deutsche übersetzt. Di
 ## Was übersetzt wird und wie
 
 | Was | Wo | Wie du beiträgst |
-|---|---|---|
+| --- | --- | --- |
 | Panel-Texte (die Oberfläche) | `frontend/src/lib/i18n/locales/*.json`, Quelle `en.json` | Weblate, sobald es eingerichtet ist; bis dahin ein Pull Request |
 | Optionen der App | `addon/suncore/translations/*.yaml` | Weblate, sobald es eingerichtet ist; bis dahin ein Pull Request |
 | Texte des Backends (Benachrichtigungen, Gründe) | aus den Panel-Katalogen erzeugt | nichts zu tun: übersetze die Panel-Texte |

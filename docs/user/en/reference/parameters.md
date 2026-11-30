@@ -19,7 +19,7 @@ Every parameter of the expert mode with its unit, default, hard range and help t
 ## Controller and safety
 
 | Key | Type | Unit | Default | Range | Marks | Description |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `controller.balance_tolerance_pct` | float | % | 20 | 5 – 30 | Safety | **Balance tolerance in percent.** Relative part of the balance tolerance. A wider tolerance accepts worse data, so it is capped. Stored in the `expert` section. |
 | `controller.balance_tolerance_w` | float | W | 500 | 100 – 1000 | Safety | **Balance tolerance.** The measured house load may deviate this much from PV plus grid minus battery before the data counts as inconsistent. A wider tolerance accepts worse data, so it is capped. Stored in the `expert` section. |
 | `controller.default_hysteresis_delay_s` | float | s | 60 | 0 – 3600 | – | **Default hysteresis delay.** How long a condition must hold before a device switches, used for devices that do not set their own. Stored in the `expert` section. |
@@ -47,7 +47,7 @@ Every parameter of the expert mode with its unit, default, hard range and help t
 ## Planner and solver
 
 | Key | Type | Unit | Default | Range | Marks | Description |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `planner.budget_s` | float | s | 8 | 0.5 – 120 | What-if | **Solver time budget.** Time one planner run may take. When the solver misses it, the simple heuristic plan covers the gap. Applies from the next run. Stored in the `expert` section. |
 | `planner.min_event_gap_s` | float | s | 60 | 10 – 3600 | – | **Minimum gap between triggered runs.** At most one planner run is started by an event (price, forecast or configuration change) in this time. Stored in the `expert` section. |
 | `planner.mip_gap` | float | ratio | 0.01 | 0 – 0.5 | What-if | **Solver optimality gap.** Relative distance to the optimum at which the solver stops. Smaller is more exact and slower. Stored in the `expert` section. |
@@ -59,13 +59,13 @@ Every parameter of the expert mode with its unit, default, hard range and help t
 ## Tariff
 
 | Key | Type | Unit | Default | Range | Marks | Description |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `tariff.export.negative_reference_entity` | entity | – | unset | – | – | **Spot price sensor for the negative-price rule.** Optional sensor with the spot price per kWh. With an all-in tariff such as Tibber the spot price is unknown, so the rule judges the import end price. With this sensor it judges the real spot price for the current slot; later slots keep using the end price. Empty keeps the end price. Stored in the `tariff` section at `export.negative_reference_entity`. |
 | `tariff.export.remunerate_negative` | bool | – | off | – | – | **Remunerated at negative prices.** Turn this on when your plant is paid for feed-in even in hours with a negative spot price (for example older plants not affected by section 51 EEG). Then the region's no-remuneration rule is not applied to your export price. Off keeps the region's rule. Stored in the `tariff` section at `export.remunerate_negative`. |
 
 ## Forecast
 
 | Key | Type | Unit | Default | Range | Marks | Description |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `forecast.learning.load_ml_mode` | enum | – | shadow | `off` / `shadow` / `auto` | – | **Machine-learning load model.** Off: not used. Shadow: runs in parallel and is only scored and shown. Auto: used when it beats the profile forecast in the accuracy statistics. Stored in the `forecast` section at `learning.load_ml_mode`. |
 | `forecast.learning.min_history_days` | int | d | 30 | 1 – 365 | – | **Days of history before learning.** Before this many days of history exist, calibration and the machine-learning load model only collect statistics and change nothing. Stored in the `forecast` section at `learning.min_history_days`. |

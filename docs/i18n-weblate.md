@@ -13,7 +13,7 @@ checked from source and must be tried once on the live project.
 ## What is translated where
 
 | Component | Files | Format | Source file |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `frontend` | `frontend/src/lib/i18n/locales/*.json` | `JSON file` | `en.json` |
 | `frontend-params` | `frontend/src/lib/i18n/locales/params.*.json` | `JSON file` | `params.en.json` |
 | `app-options` | `addon/suncore/translations/*.yaml` | `YAML file` | `en.yaml` |
@@ -26,7 +26,7 @@ frontend catalogues by `scripts/gen_backend_catalogue.py`, ADR-0016), the beta a
 ## Component `frontend`
 
 | Weblate field | Value |
-|---|---|
+| --- | --- |
 | File format | `JSON file` (id `json`) |
 | File mask | `frontend/src/lib/i18n/locales/*.json` |
 | Monolingual base language file | `frontend/src/lib/i18n/locales/en.json` |
@@ -74,7 +74,7 @@ Why these values:
 Same as `frontend`, with:
 
 | Weblate field | Value |
-|---|---|
+| --- | --- |
 | File mask | `frontend/src/lib/i18n/locales/params.*.json` |
 | Monolingual base language file | `frontend/src/lib/i18n/locales/params.en.json` |
 
@@ -87,7 +87,7 @@ repository of `frontend`: in the field "Source code repository" enter
 ## Component `app-options`
 
 | Weblate field | Value |
-|---|---|
+| --- | --- |
 | File format | `YAML file` (id `yaml`) |
 | File mask | `addon/suncore/translations/*.yaml` |
 | Monolingual base language file | `addon/suncore/translations/en.yaml` |

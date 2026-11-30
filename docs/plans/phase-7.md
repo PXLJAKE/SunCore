@@ -240,7 +240,7 @@ makes the Phase 6 views reachable for the design pass, the screenshots and accep
 **Tokens** (`frontend/src/lib/theme/tokens.css`, mirrored read-only in `tokens.ts` for charts):
 
 | Group | Tokens | Values (light / dark default; HA theme overrides the colour inputs) |
-|---|---|---|
+| --- | --- | --- |
 | Colour inputs | the twelve HA variables of `THEME_MAP` plus `--energy-*` | unchanged names (verified, §0.1); bridge unchanged |
 | Surfaces | `--sc-surface`, `--sc-surface-raised`, `--sc-surface-sunken`, `--sc-outline`, `--sc-outline-strong` | derived from `--card-background-color`, `--primary-background-color`, `--divider-color`; dark uses lighter raised surfaces instead of shadows |
 | Text | `--sc-text`, `--sc-text-muted`, `--sc-text-on-accent` | from `--primary-text-color`, `--secondary-text-color`, `--text-primary-color` |
@@ -526,7 +526,7 @@ Output `docs/security/review-1.0.md` (findings table: id, area, severity, status
 `fix(...)` PRs. Scope:
 
 | Area | What is checked |
-|---|---|
+| --- | --- |
 | Exposure | ingress only, no `ports`; the peer check (`172.30.32.2` / loopback), `SUNCORE_ALLOW_ANY_PEER` only for development and logged loudly; `panel_admin` default |
 | API | every state-changing route behind the same peer rule; body limits (`BODY_LIMITS`, the 6-M optional items); 422/409 never echo secrets; WebSocket origin |
 | HA commands | MQTT command topics: who can publish (anyone with broker access), mode raise opt-in, emergency stop semantics, flood limits; notification action tokens single-use and expiring |
@@ -552,7 +552,7 @@ before it is opened (findings as `fix(...)` commits); PRs marked **CS** need a d
 Frontend PRs attach before/after screenshots.
 
 | PR | Content | Depends on | Agent(s) and model | CS |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 7-A `docs(plan,adr)` plan and ADRs | WP1: this plan, ADR-0019/0020/0021, ADR-0018 addendum | Phase 6 tip (`phase-6/o-gaps`) | `architect` (Fable) | – (the addendum is read by `control-safety` in 7-J) |
 | 7-B `chore` integrate the Phase 5 tail | WP2 (skipped if `main` has both stacks) | 7-A | `backend-engineer`, `frontend-engineer` (Sonnet) | CS read of conflicts in `safety/` and the registry bounds |
 | 7-C `feat(sim,app)` demo flex devices | WP3 | 7-B | `backend-engineer` (Sonnet) | – |
@@ -596,7 +596,7 @@ commit on 7-G before 7-I and 7-J build on it.
 ## 4. Tests and verification
 
 | Layer | Tool | What |
-|---|---|---|
+| --- | --- | --- |
 | Tokens | Vitest, `check-tokens.mjs` | contrast pairs in light and dark (criterion 2); no colour literals outside the token files; the chart theme reads tokens (snapshot of the option defaults) |
 | Components | Vitest + Testing Library | `Card` collapse and ARIA (`aria-expanded`, heading levels), `Sheet` focus trap and Escape, `SegmentedControl` arrow keys, `Button` disabled and busy states |
 | Views | Playwright against the demo (`SUNCORE_DEMO_FLEX=1`) | Now, Plan, Analysis tabs, Settings groups, wizard stages; deep links `#/decisions`, `#/whatif`, `#/?device=`; phone, tablet, desktop |
@@ -619,7 +619,7 @@ maintainer's system is the acceptance test for everything in §6.
 ## 5. Risks
 
 | # | Risk | Impact | Mitigation |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R1 | The design pass becomes a rewrite and breaks behaviour | regressions in safety-relevant UI (emergency stop, mode switch, confirmations) | presentation only; stores, API calls and test ids unchanged; the existing Playwright suites must pass unchanged in every view PR |
 | R2 | Taste disagreements late | rework | review stop 1 on the shell and tokens before the views; stop 2 before anything builds on 7-G |
 | R3 | HA theme variables give low contrast in a user theme | unreadable panel | contrast is tested for our defaults only; document; the bridge already falls back when the parent is unreachable; no automatic override of user themes |
@@ -1586,7 +1586,7 @@ and the tests are in the review under each finding. Decisions:
 ##### Safety self-review SEC-13/15/16 (control-safety)
 
 | Invariant | Ergebnis | Nachweis |
-|---|---|---|
+| --- | --- | --- |
 | Netzbezug nie über dem Limit | bestanden (unberührt) | kein Pfad in `controller/` oder `safety/` geändert; `tests/safety`, `tests/controller` grün |
 | Batterie nie unter die Reserve | bestanden (unberührt) | wie oben |
 | Min-Lauf-/Pausenzeiten, Schaltungen pro Stunde | bestanden (unberührt) | wie oben; ein wiederholter Not-Aus ruft nur das idempotente `gate.emergency_stop()` auf; Läufe überlappen nur nach einem Aufheben (F1) und tun dann dasselbe |

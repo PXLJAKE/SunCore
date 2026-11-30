@@ -107,7 +107,7 @@ gesteuert, über ihren eigenen Modus auf der Akku-Karte; siehe
 Es gibt drei Modi, je Gerät und für das ganze System (den **Gesamtmodus**).
 
 | Modus | Was SunCore tut |
-|---|---|
+| --- | --- |
 | **Schatten** (Standard) | Rechnet und protokolliert, was es getan **hätte**. Schreibt nie etwas. |
 | **Assistiert** | Schlägt Aktionen im Panel vor und wartet auf deine Bestätigung. |
 | **Automatik** | Handelt selbstständig innerhalb aller Grenzen. |
@@ -293,7 +293,7 @@ zeigt **Wird bis ... zurückgegeben**. Not-Aus und Beenden warten nicht.
 ## 6. Ausfallsicherheit
 
 | Situation | Was passiert |
-|---|---|
+| --- | --- |
 | App wird beendet, neu gestartet oder aktualisiert | Alle Geräte werden innerhalb von 10 s zurückgegeben, bevor die Verbindung zu Home Assistant schließt. |
 | Absturz oder Stromausfall | Der Vermerk, was SunCore steuerte, ist gespeichert. Beim nächsten Start werden diese Geräte zurückgegeben, sobald Home Assistant verbunden ist. Bis dahin bleibt das Gerät, wie es war. |
 | Verbindung zu Home Assistant verloren | SunCore kann nicht schreiben: Die Steuerung pausiert, es wird nichts entschieden. Ist die Verbindung zurück, werden die Geräte zurückgegeben (nach ihrer Schutzzeit), und der Regler startet vom dann aktuellen Zustand neu, einschließlich Änderungen, die du inzwischen gemacht hast. |

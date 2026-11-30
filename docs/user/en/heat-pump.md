@@ -32,7 +32,7 @@ read: **check your heat pump's manual before you switch to assisted.**
 ## 2. What SunCore does
 
 | Aspect | Behaviour |
-|---|---|
+| --- | --- |
 | SG state 2 (normal) | The resting state. |
 | SG state 3 (raised) | Used when there is surplus and the store is below the comfort maximum. |
 | SG state 4 (forced on) | **Only with your explicit opt-in** (`allow_forced`). Off by default. |

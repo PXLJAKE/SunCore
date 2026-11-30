@@ -286,7 +286,7 @@ additionally `control-safety`. Open questions go into each PR under "Offene Frag
 Maintainer".
 
 | PR | Content | Depends on |
-|---|---|---|
+| --- | --- | --- |
 | 5-A `docs(adr)` plan and ADRs | this plan, ADR-0014, ADR-0015, boundary test rule | Phase 4 |
 | 5-B `feat(analysis)` analytics core | WP2 | 5-A |
 | 5-C `feat(storage,app)` summaries and recording | WP3, demo history seeding | 5-B |
@@ -316,7 +316,7 @@ PR needs. Merge in that order. After every WP: `./scripts/check.sh`, frontend
 ## 4. Tests and verification
 
 | Layer | Tool | What |
-|---|---|---|
+| --- | --- | --- |
 | Analytics | pytest, hypothesis | flow balance, KPI bounds, baseline ordering, DST day buckets (23/25 h), ISO weeks, energy-preserving bucketing, coverage handling |
 | Storage | pytest | `day_summary` and `accuracy_day` migrations, nightly compute and repair, backfill of 365 days, retention, a config change does not alter frozen days |
 | History API | httpx ASGI | every endpoint, point caps, CSV equals JSON numbers, 404 for pruned snapshots, response time on a year-sized synthetic database (marked `slow`) |
@@ -336,7 +336,7 @@ for the numbers; the simulator history is the acceptance test for correctness.
 ## 5. Risks
 
 | # | Risk | Impact | Mitigation |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R1 | Savings numbers mislead (baseline choice, unshifted device load unknown, standing charges missing, export tiers changed) | wrong trust in SunCore | two baselines with attribution, labels and a "how this is computed" panel, frozen daily cost with the tariff fingerprint, incomplete days marked, no hidden extrapolation (question 1) |
 | R2 | Backtest overloads the Pi (CPU, RSS > 300 MB, delays the planner or the controller) | missed ticks, OOM | one job at a time, worker thread, one day of data in memory, hourly replans, default 14 days (cap 30), refuses to start while a plan run is active or the controller loop is late, short solve budgets, memory guard aborts above 200 MB RSS, benchmark in CI |
 | R3 | The replay is not the real system (controller and gate absent, forecasts stored only 45 days, prices 400 days) | over-optimistic results | labelled "perfect execution", days without stored forecasts skipped and listed, perfect-foresight bound shown separately, tolerance test against a known history, list of what is not modelled |

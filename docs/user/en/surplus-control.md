@@ -101,7 +101,7 @@ card; see [Control](planning-and-battery.md#5-control-shadow-assisted-automatic)
 There are three modes, per device and for the whole system (the **overall mode**).
 
 | Mode | What SunCore does |
-|---|---|
+| --- | --- |
 | **Shadow** (default) | Calculates and logs what it **would have** done. Writes nothing, ever. |
 | **Assisted** | Proposes actions in the panel and waits for your confirmation. |
 | **Automatic** | Acts on its own within all limits. |
@@ -277,7 +277,7 @@ back by ...**. The emergency stop and shutdown do not wait.
 ## 6. Fail-safe
 
 | Situation | What happens |
-|---|---|
+| --- | --- |
 | App stops, restarts or updates | All devices are handed back within 10 s before the connection to Home Assistant closes. |
 | Crash or power loss | The record of what SunCore controlled is persisted. At the next start, once Home Assistant is connected, those devices are handed back. Until then the device stays as it was. |
 | Home Assistant connection lost | SunCore cannot write: control is paused and nothing is decided. When the connection is back, devices are handed back (after their protection time) and the controller starts again from the then current state, including changes you made meanwhile. |
@@ -369,8 +369,8 @@ day with sun. The window of a few days is the point: you decide on evidence, not
 - **Downgrade**: this version stores its data in database schema 6 (`timeseries.db` schema 3),
   which earlier versions cannot open. Export the configuration before updating.
 - **Compared with evcc, EMHASS and Predbat**: evcc is the better choice for charge points and
-  has years of hardware experience; SunCore's wallbox control is new and simulator-only. EMHASS and Predbat
-  optimise the battery over time with years of field experience; SunCore's planner is new and
+  has years of hardware experience; SunCore's wallbox control is new and simulator-only. EMHASS and
+  Predbat optimise the battery over time with years of field experience; SunCore's planner is new and
   unproven on hardware. What SunCore adds is one app with a safety layer, shadow mode and a reason
   for every decision; see the [roadmap](https://github.com/pxljake/suncore/blob/main/docs/roadmap.md).
 

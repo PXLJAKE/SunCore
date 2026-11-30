@@ -276,7 +276,7 @@ before opening; 3-A and 3-B additionally signed off by `control-safety` with the
 table in the PR description.
 
 | PR | Content | Depends on |
-|---|---|---|
+| --- | --- | --- |
 | 3-A `feat(core,safety,storage)` | WP1, WP2, WP3, WP4 | – |
 | 3-B `feat(devices,controller,sim)` | WP5, WP6, WP7, WP8, WP9 | 3-A |
 | 3-C `feat(frontend),docs` | WP10, WP11, STATUS/CHANGELOG | 3-B |
@@ -293,7 +293,7 @@ produced by release-please from the Conventional Commits (no hand edits).
 ## 4. Tests and verification
 
 | Layer | Tool | What |
-|---|---|---|
+| --- | --- | --- |
 | Invariants | hypothesis | each invariant over random intents/clocks/runtimes; the gate never writes in shadow/assisted, never under emergency stop, never with a violated invariant |
 | Controller | pytest, time injected | surplus formula, allocation order, hysteresis state machine, switch counting, windows |
 | Power models | pytest, hypothesis | counter deltas with quantisation/reset/backwards, RLS bounds, uncertainty monotone in age |
@@ -311,7 +311,7 @@ maintainer's shadow-mode run is the acceptance test.
 ## 5. Risks
 
 | # | Risk | Impact | Mitigation |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R1 | A bug writes to real devices | comfort/hardware harm, trust lost | shadow default everywhere, automatic needs two explicit switches (global + device), invariants property-tested, `control-safety` sign-off, release on any doubt |
 | R2 | Counter-only climate (hourly Wh) too slow to control | late or wrong switching | uncertainty-widened hysteresis, learned model, grid-balance validation; set-point shift (gentle) instead of on/off; scenario `climate_counter_only` |
 | R3 | Override detection mis-fires (cloud push echoes, LG 2 s delay) | SunCore fights the user or holds forever | context-id check if WP1 verifies it, else value comparison after `settle_s`; conservative hold; test `manual_override` |

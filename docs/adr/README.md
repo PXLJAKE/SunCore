@@ -5,7 +5,7 @@ the status line; a new ADR supersedes an old one. Template:
 [`0000-template.md`](0000-template.md).
 
 | ADR | Title | Status | Recommendation |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | [0001](0001-backend-stack.md) | Backend stack | accepted | Python 3.13 image / 3.12 minimum, FastAPI, Pydantic v2, aiohttp, SQLite, Alpine base |
 | [0002](0002-frontend-framework-and-charts.md) | Frontend framework and charts | accepted | Svelte 5 + Vite + TS, Apache ECharts |
 | [0003](0003-optimizer-solver.md) | Optimiser and solver | accepted | HiGHS via `highspy`, LP first, MILP where needed, heuristic fallback |

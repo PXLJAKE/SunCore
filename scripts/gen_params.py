@@ -166,7 +166,7 @@ def render(lang: str, locales: Path = LOCALES) -> str:
     # The parameter help lives in its own lazily loaded catalogue.
     catalogue |= json.loads((locales / f"params.{lang}.json").read_text(encoding="utf-8"))
     words = TEXT[lang]
-    head = "| " + " | ".join(words["cols"]) + " |\n|" + "---|" * len(words["cols"])
+    head = "| " + " | ".join(words["cols"]) + " |\n|" + " --- |" * len(words["cols"])
     lines = [_wrap(words["header"])]
     for group in GROUPS:
         rows = [_row(s, lang, catalogue) for s in specs_of_group(group)]

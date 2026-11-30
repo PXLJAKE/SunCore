@@ -26,7 +26,7 @@ setzen oder den Link teilen.
 ## 2. Die Kacheln
 
 | Kachel | Bedeutung |
-|---|---|
+| --- | --- |
 | Autarkie | Anteil deines Verbrauchs, der nicht aus dem Netz kam |
 | Eigenverbrauch | Anteil deiner Solarenergie, den du selbst genutzt hast (Haus und Akku) |
 | Netzkosten (netto) | Bezugskosten minus Einspeiseerlös, mit den damals gespeicherten Preisen |

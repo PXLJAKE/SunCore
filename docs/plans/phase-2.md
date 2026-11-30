@@ -212,7 +212,7 @@ Four stacked PRs (same pattern as Phase 1), each reviewed by `reviewer`
 (Fable) before opening; 2-B additionally by `control-safety`:
 
 | PR | Content | Depends on |
-|---|---|---|
+| --- | --- | --- |
 | 2-A `feat(devices,templates,storage)` | WP1, WP2, WP3, WP4 | – |
 | 2-B `feat(ha,api)` | WP5, WP6 | 2-A |
 | 2-C `feat(frontend): setup wizard` | WP7, WP8 | 2-B |
@@ -230,7 +230,7 @@ WP and commit per WP.
 ## 4. Tests and verification
 
 | Layer | Tool | What |
-|---|---|---|
+| --- | --- | --- |
 | Python unit | pytest, hypothesis | device model validation, template loader/overrides, matcher ranking, migrations v1→v2, history |
 | Templates | `validate_templates.py`, `gen_schemas.py --check`, `-m simulator` | schema, lint, conformance scenario per template |
 | HA | fake WS server | registry and energy-prefs commands, cache-backed entity list |
@@ -245,7 +245,7 @@ No Docker daemon in the session: image and smoke test run in CI only.
 ## 5. Risks
 
 | # | Risk | Impact | Mitigation |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R1 | Registry command names/payloads differ from the research note | detection fails on HA OS | WP1 verifies from HA source; detection degrades to the Phase 1 `get_states` rules when a command errors |
 | R2 | Energy prefs only reference energy statistics, not power sensors | import maps nothing useful | treat import as suggestions, correlate via `device_id`; explain in the step |
 | R3 | Schema v1 frozen before Phase 3/4 needs are known | breaking template changes later | `architect` review in WP2, schema frozen only at the end of Phase 2, versioned migrations for templates |

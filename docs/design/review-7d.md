@@ -16,7 +16,7 @@ noch, weil 7-C parallel entsteht.
 ## Was sich geändert hat und warum
 
 | Bereich | Vorher | Nachher | Warum |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Navigation | fünf Pillen-Links, auf dem Handy drei Zeilen Kopf | vier Ziele: **Jetzt, Plan, Analyse, Einstellungen**; Analyse hat Reiter Verlauf, Entscheidungen (und Was-wäre-wenn im Expertenmodus) | weniger Punkte, klare Gruppen; Verlauf und Entscheidungen gehören zusammen |
 | Handy | Navigation oben, scrollt weg | Navigationsleiste unten mit Symbol und Text, wie in Handy-Apps üblich | mit dem Daumen erreichbar, Kopf bleibt einzeilig |
 | Not-Aus | in der Kopfleiste, scrollt mit der Seite weg | Kopfleiste bleibt beim Scrollen stehen, Not-Aus immer sichtbar (Handy: Kurzlabel „Stop“, Vorleser sagen „Emergency stop“) | Sicherheit: in jeder Lage ein Tipp |
@@ -38,7 +38,7 @@ hoch; keine waagerechte Scrollleiste bei 390 px; Bewegungen entfallen bei „Bew
 ### Jetzt
 
 | | Vorher | Nachher |
-|---|---|---|
+| --- | --- | --- |
 | Handy hell | ![Jetzt, Handy, hell, vorher](../assets/screenshots/before/now-phone-light.png) | ![Jetzt, Handy, hell, nachher](../assets/screenshots/after-7d/now-phone-light.png) |
 | Handy dunkel | ![Jetzt, Handy, dunkel, vorher](../assets/screenshots/before/now-phone-dark.png) | ![Jetzt, Handy, dunkel, nachher](../assets/screenshots/after-7d/now-phone-dark.png) |
 | Desktop hell | ![Jetzt, Desktop, hell, vorher](../assets/screenshots/before/now-desktop-light.png) | ![Jetzt, Desktop, hell, nachher](../assets/screenshots/after-7d/now-desktop-light.png) |
@@ -47,7 +47,7 @@ hoch; keine waagerechte Scrollleiste bei 390 px; Bewegungen entfallen bei „Bew
 ### Plan
 
 | | Vorher | Nachher |
-|---|---|---|
+| --- | --- | --- |
 | Handy hell | ![Plan, Handy, hell, vorher](../assets/screenshots/before/plan-phone-light.png) | ![Plan, Handy, hell, nachher](../assets/screenshots/after-7d/plan-phone-light.png) |
 | Handy dunkel | ![Plan, Handy, dunkel, vorher](../assets/screenshots/before/plan-phone-dark.png) | ![Plan, Handy, dunkel, nachher](../assets/screenshots/after-7d/plan-phone-dark.png) |
 | Desktop hell | ![Plan, Desktop, hell, vorher](../assets/screenshots/before/plan-desktop-light.png) | ![Plan, Desktop, hell, nachher](../assets/screenshots/after-7d/plan-desktop-light.png) |
@@ -56,7 +56,7 @@ hoch; keine waagerechte Scrollleiste bei 390 px; Bewegungen entfallen bei „Bew
 ### Analyse (Verlauf)
 
 | | Vorher | Nachher |
-|---|---|---|
+| --- | --- | --- |
 | Handy hell | ![Analyse, Handy, hell, vorher](../assets/screenshots/before/analysis-phone-light.png) | ![Analyse, Handy, hell, nachher](../assets/screenshots/after-7d/analysis-phone-light.png) |
 | Handy dunkel | ![Analyse, Handy, dunkel, vorher](../assets/screenshots/before/analysis-phone-dark.png) | ![Analyse, Handy, dunkel, nachher](../assets/screenshots/after-7d/analysis-phone-dark.png) |
 | Desktop hell | ![Analyse, Desktop, hell, vorher](../assets/screenshots/before/analysis-desktop-light.png) | ![Analyse, Desktop, hell, nachher](../assets/screenshots/after-7d/analysis-desktop-light.png) |
@@ -65,7 +65,7 @@ hoch; keine waagerechte Scrollleiste bei 390 px; Bewegungen entfallen bei „Bew
 ### Einstellungen
 
 | | Vorher | Nachher |
-|---|---|---|
+| --- | --- | --- |
 | Handy hell | ![Einstellungen, Handy, hell, vorher](../assets/screenshots/before/settings-phone-light.png) | ![Einstellungen, Handy, hell, nachher](../assets/screenshots/after-7d/settings-phone-light.png) |
 | Handy dunkel | ![Einstellungen, Handy, dunkel, vorher](../assets/screenshots/before/settings-phone-dark.png) | ![Einstellungen, Handy, dunkel, nachher](../assets/screenshots/after-7d/settings-phone-dark.png) |
 | Desktop hell | ![Einstellungen, Desktop, hell, vorher](../assets/screenshots/before/settings-desktop-light.png) | ![Einstellungen, Desktop, hell, nachher](../assets/screenshots/after-7d/settings-desktop-light.png) |
@@ -74,7 +74,7 @@ hoch; keine waagerechte Scrollleiste bei 390 px; Bewegungen entfallen bei „Bew
 ### Einrichtung, Schritt „Solar“
 
 | | Vorher | Nachher |
-|---|---|---|
+| --- | --- | --- |
 | Handy hell | ![PV-Schritt, Handy, hell, vorher](../assets/screenshots/before/wizard-pv-phone-light.png) | ![PV-Schritt, Handy, hell, nachher](../assets/screenshots/after-7d/wizard-pv-phone-light.png) |
 | Handy dunkel | ![PV-Schritt, Handy, dunkel, vorher](../assets/screenshots/before/wizard-pv-phone-dark.png) | ![PV-Schritt, Handy, dunkel, nachher](../assets/screenshots/after-7d/wizard-pv-phone-dark.png) |
 | Desktop hell | ![PV-Schritt, Desktop, hell, vorher](../assets/screenshots/before/wizard-pv-desktop-light.png) | ![PV-Schritt, Desktop, hell, nachher](../assets/screenshots/after-7d/wizard-pv-desktop-light.png) |

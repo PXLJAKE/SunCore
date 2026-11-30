@@ -72,7 +72,7 @@ A role never contains an entity id. It contains a matcher; **all** given
 criteria must hold, and `domain` is mandatory:
 
 | Criterion | Meaning |
-|---|---|
+| --- | --- |
 | `domain` | Entity domain, for example `switch`, `sensor`, `climate` |
 | `platforms` | Integrations (list); the registry's platform of the entity |
 | `device_class` | Device class of the entity, for example `power`, `energy` |

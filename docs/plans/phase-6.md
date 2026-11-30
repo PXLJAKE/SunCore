@@ -247,7 +247,7 @@ Sonnet; the renderer by `backend-engineer` (Sonnet).
 **Entity catalogue v1** (object ids are stable; names rendered from `mqtt.entity.<id>.name`):
 
 | HA device | Platform | Object ids |
-|---|---|---|
+| --- | --- | --- |
 | site | sensor | `status` (enum), `mode` (enum), `next_action` (text), `plan_cost_today`, `savings_today`, `savings_month` (monetary), `autarky_today` (%), `pv_forecast_error` (%), `month_peak` (W), `available_surplus` (W), `grid_state` (enum) |
 | site | binary_sensor | `healthy`, `shadow_mode`, `emergency_stop`, `para14a_active`, `island` |
 | site | switch | `auto` (global automatic; raise needs the opt-in) |
@@ -297,7 +297,7 @@ Sonnet, with `ha-integration`; `control-safety` reviews the confirm path.
 - Defaults per category:
 
 | Category | Default | Sinks | Min interval | Quiet hours apply |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | error (trip, failed write ×3, adapter refuses, planner failed 1 h, MQTT lost 15 min) | on | persistent + push if set | 30 min per key | no |
 | safety (emergency stop, island, §14a start/end) | on | persistent + push | per event | no |
 | proposal (assisted) | on | push with actions | per proposal | yes |
@@ -315,7 +315,7 @@ Sonnet, with `ha-integration`; `control-safety` reviews the confirm path.
   `safety.island_*`):
 
 | # | Invariant |
-|---|---|
+| --- | --- |
 | G1 | every load increase keeps import ≤ the effective import limit (fuse and peak), devices, EV, heat pump, programs and battery alike |
 | G2 | reductions are always accepted, except min run of thermal kinds; above the fuse limit min run is waived for non-thermal kinds |
 | G3 | while §14a is active the summed power of flagged devices after the action ≤ `para14a_budget_w`; battery grid charging rejected |
@@ -342,7 +342,7 @@ Stronger model; the adapters by `device-adapters` (Sonnet).
 - Invariants:
 
 | # | Invariant |
-|---|---|
+| --- | --- |
 | X1 | the written limit is never above the configured static export limit nor the baseline |
 | X2 | `ac_limit`: `max_ac_pct × nominal ≥ house load + battery charge + margin (500 W)`; else reject (must not cause import) |
 | X3 | a limit below the current export only when devices and battery cannot absorb more (chain order) |
@@ -388,7 +388,7 @@ controller and the invariants.
 - Invariants `safety/flex.py` (EV part):
 
 | # | Invariant |
-|---|---|
+| --- | --- |
 | E1 | `current_a` is 0 or within `[min_current_a, max_current_a]` and the live entity range |
 | E2 | phase change only when paused for `phase_switch_pause_s`, ≤ `max_phase_switches_per_hour`, never in `now` |
 | E3 | demand above free surplus only per ADR-0017 decision 4 (`now`, `min_pv` floor, plan `grid_power_max_w`) |
@@ -446,7 +446,7 @@ the templates.
 - Invariants P1–P6:
 
 | # | Invariant |
-|---|---|
+| --- | --- |
 | P1 | switch-on only for an armed job of that device |
 | P2 | never switch off a running program (until run time + 15 min and power < `idle_w` for 5 min) |
 | P3 | the plug's takeover baseline is on; release and crash recovery switch it on |
@@ -493,7 +493,7 @@ Every PR gets the `reviewer` agent before it is opened (findings as `fix(...)` c
 questions go into each PR under "Offene Fragen an den Maintainer".
 
 | PR | Content | Depends on | Agent(s) | CS |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 6-A `docs(adr)` plan and ADRs | WP1: this plan, ADR-0016/0017/0018, boundary rules | Phase 5 tip | `architect` | – |
 | 6-B `feat(core,safety,storage)` contracts | WP2: actions rejected as not supported, control variants, specs, grid resolver, config sections, migrations | 6-A | `control-safety`, `optimizer-engineer` (plan fields) | **CS** |
 | 6-C `feat(ha,i18n)` MQTT base and backend ICU | WP3: client, broker lookup, discovery, sensors, events, hint, renderer | 6-B | `ha-integration`, `backend-engineer` | – |
@@ -528,7 +528,7 @@ After every WP: `./scripts/check.sh`, frontend `npm run lint|test|build` where t
 ## 4. Tests and verification
 
 | Layer | Tool | What |
-|---|---|---|
+| --- | --- | --- |
 | Contracts | pytest, hypothesis | new actions/control variants/specs validate and round-trip; every `ActionKind` handled or rejected with its `not_supported` key; config migrations from v-1 fixtures; template schema `--check` |
 | Grid resolver | pytest, hypothesis | effective import limit = min(fuse, peak) and never above the fuse; §14a budget; export limit ≤ static; DST month boundaries for peaks |
 | Invariants | hypothesis | G1–G6, X1–X6, E1–E9, L1–L5, H1–H5, P1–P6: random intents and site states never violate them; reductions always pass (G2) |
@@ -549,7 +549,7 @@ logic; the maintainer's system is the acceptance test for MQTT, notifications, t
 ## 5. Risks
 
 | # | Risk | Impact | Mitigation |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R1 | HA commands bypass safety or arm devices | uncontrolled writes | services layer only, gate unchanged, mode-raise opt-in off, boundary test, `control-safety` review of 6-D |
 | R2 | Retained/ghost entities, unique-id collisions with the later companion integration | clutter, migration pain | configs not retained, install id, removal on disable, "republish" and "remove all" buttons, ADR-0005 migration path |
 | R3 | `hassio_api` widens privileges | security rating, review | used for one call, test, documented |
@@ -772,7 +772,7 @@ detection; CO₂ weighting.
 **Safety self-review (6-D), for the `control-safety` review**
 
 | # | Requirement | Where | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | S1 | A command reaches the system only through the services layer, never a device | `commands.py` talks to `CommandPort`; `RuntimeCommandPort` calls `Runtime` methods | `test_commands_reach_the_system_only_through_the_command_port`, `test_the_app_command_port_calls_only_service_methods`, boundary list extended (`submit`, `hold`, ...) |
 | S2 | No `apply()`, no direct gate access | same | `test_mqtt_package_never_calls_a_write_path`; port test bans `gate`, `stack`, `apply`, `put_section` |
 | S3 | Raising autonomy refused by default | `_mode`, `emergency_stop_clear` | `test_raising_a_mode_is_refused_by_default`, `test_clearing_the_emergency_stop_is_refused_by_default`, runtime e2e |
@@ -841,7 +841,7 @@ Batterie-Einstellungen bleiben im Panel.
 **Safety self-review (6-E), for the `control-safety` review of the confirm path**
 
 | # | Requirement | Where | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | S1 | A confirm from a notification takes the panel's service path | `NotificationService._handle` -> `ProposalPort.confirm_proposal` -> `Runtime.confirm_proposal` -> `gate.confirm` (`Origin.USER`) | `test_a_tap_confirms_through_the_same_gate_path_as_the_panel`, boundary tests (`confirm_proposal` only at `self._proposals`, port has two methods) |
 | S2 | Proposal still current: id, expiry, mode | token bound to the intent id and `expires_at`; `open_proposals()` must list the id, `now < expires_at`, device `assisted`; the gate re-checks expiry | `test_confirm_after_expiry...`, `test_confirm_needs_the_proposal_to_be_current_and_assisted`, `test_the_port_expiry_is_checked_by_the_service_too`, runtime tests (expired, panel first, mode lowered) |
 | S3 | Idempotent | the token is consumed synchronously by the first tap (its sibling dies with it); the gate pops the proposal once | `test_confirm_goes_through_the_services_layer_once_and_is_idempotent`, `test_a_second_tap_does_not_confirm_again`, `tests/notify/test_actions.py` |
@@ -932,7 +932,7 @@ reconnect is not detected (the service stays `active`, taps just never arrive).
 #### Safety self-review 6-F (control-safety)
 
 | Invariant | Result | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | G1 import <= effective limit (fuse and peak), devices and battery | pass | `GateInputs.import_limit_w` = `core.grid.effective_import_limit_w` from `controller/grid.py`; `check_grid` and B5 unchanged; `test_effective_limit_never_above_the_fuse`; scenarios `import_limit_fuse_shed`, `peak_shaving_month` (no rise while importing above the limit) |
 | G2 reductions accepted; min run kept for thermal kinds; waived above the fuse for non-thermal | pass | `fuse_shed_waiver`; `test_min_run_is_waived_only_above_the_fuse_for_non_thermal_kinds`, `test_the_waiver_needs_an_ok_reading_and_a_fuse_limit`, `test_a_release_and_a_switch_off_pass_every_grid_situation`; scenario: pump shed after < 30 min only above the fuse, not under peak shaving |
 | G3 §14a sum <= budget; no battery grid charging | pass | `check_para14a`, `check_battery_grid`; `test_para14a_sum_never_exceeds_the_budget`, `test_gate_para14a_budget_counts_the_other_flagged_devices`, `test_para14a_caps_keep_the_sum_within_the_budget`; scenario `para14a_dimming` (sum <= 2500 W throughout the window, under flicker) |
@@ -1043,7 +1043,7 @@ reconnect is not detected (the service stays `active`, taps just never arrive).
 #### Safety self-review 6-I (control-safety)
 
 | Invariant | Result | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | E1 current 0 (pause possible) or in control and entity range | pass | `check_current_range`; `test_e1_an_accepted_current_is_a_possible_pause_or_inside_both_ranges`, `test_e1_current_outside_the_range_is_rejected`; driver snaps down to the step (`test_current_is_clamped_to_the_control_range`) |
 | E2 phase change only paused, <= max/h, never in `now`, resume after the pause | pass | `check_phases` with the gate-observed idle time; `test_e2_a_phase_change_is_accepted_only_paused_rarely_and_never_in_now`, `test_m2_e2_counts_the_pause_from_the_gates_own_observation`, `test_m2_a_charging_observation_restarts_the_pause`, `test_flicker_never_exceeds_the_phase_switch_limit`; scenario `ev_phase_switching`; also for a release (A1) |
 | E3 import for the car <= the mode's allowance (ADR-0017 d. 4) | pass | `check_charge_grid`, `ev_allowance_w`; `test_e3_e6_g1_an_accepted_charge_imports_at_most_the_allowance`, `test_surplus_only_modes_get_no_grid_power`, `test_target_uses_the_fresh_plan_band_only`; scenarios `ev_pv_only_flicker` (caused import <= 2 % of moved energy), `ev_min_pv` (no import beyond the floor) |
@@ -1169,7 +1169,7 @@ reconnect is not detected (the service stays `active`, taps just never arrive).
 #### Safety self-review 6-L (control-safety)
 
 | Invariant | Result | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | P1 switch-on only for an armed job of that device, with a fresh measured power | pass | `check_program`; `test_p1_a_start_needs_an_armed_job_and_a_known_power` (hypothesis), `test_p1_no_start_without_an_armed_job`, `test_p1_no_start_while_the_power_is_unknown_or_stale`, `test_an_unreadable_job_lookup_counts_as_no_job` |
 | P2 never switch off a running program | pass | `program_running` (job running, power >= `idle_w`, unknown power, run time + 15 min after SunCore's switch-on); `test_p2_a_switch_off_never_passes_while_the_program_may_run` (hypothesis), `test_p2_drawing_idle_power_or_more_counts_as_running`, `test_p2_a_running_program_is_not_switched_off_even_above_the_fuse_limit`, `test_p2_a_release_never_switches_a_running_program_off`; scenarios: `interruptions == 0` in all program scenarios |
 | P3 plug baseline on; release and crash recovery switch it on | pass | gate takeover `PROGRAM_BASELINE_ON`; `test_p1_an_armed_start_on_surplus_is_written_and_the_baseline_is_on`, `test_p3_a_release_restores_the_on_baseline`, `test_plug_program_is_released_to_on_after_it_finished`, `test_the_crash_recovery_switches_the_plug_on_and_the_program_runs` |
@@ -1326,7 +1326,7 @@ Approved with conditions; all done in the follow-up commit:
 #### Safety self-review 6-J (control-safety)
 
 | Invariant | Result | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | L1 values in range: `maxCurrent` in `[max(6 A, evcc minCurrent), configured max]`, `limitSoc` 1-100, no plan | pass | `check_values`; `test_l1_a_value_in_range_passes_and_one_outside_never_does` (hypothesis), `test_l1_max_current_outside_the_range_is_refused`, `test_l1_evccs_own_minimum_raises_the_floor`, `test_l1_a_vehicle_plan_is_refused`; the driver refuses a plan and a value below evcc's minimum (`test_a_plan_is_refused`, `test_max_current_below_evccs_minimum_is_refused`) |
 | L2 `now` only in EV mode `now` or a planned grid interval of `target`; no raise in `off`, unplugged or with unknown evcc state; E6 battery lock | pass | `check_raise`, `loadpoint_allowance_w`, `check_charge_grid`; `test_now_without_an_allowance_is_refused`, `test_now_in_a_planned_grid_interval_of_target_is_accepted_within_the_band`, `test_e6_now_needs_a_battery_lock`, `test_a_mode_off_user_gets_no_raise_but_a_lowering`, `test_an_unplugged_vehicle_gets_no_raise`, `test_an_unknown_evcc_state_blocks_every_raise`, `test_l2_now_never_passes_without_an_allowance`, `test_l2_an_unknown_state_blocks_every_raise` |
 | L3 the potential power (`maxCurrent` x V x phases) keeps G1/G3/G4/G5/G6; a raise to `smart` keeps G1 and the peak limit with the worst case `minCurrent` x phases x V (review A2) | pass | `potential_power_w` in `expected_power_w`, `_check_smart_import`; `test_g1_the_import_limit_holds_for_now`, `test_a2_a_raise_to_smart_is_judged_against_the_import_limit`, `test_a2_the_worst_case_uses_evccs_own_minimum`, `test_a2_lowering_and_off_are_never_blocked_by_the_import_limit`, `test_potential_power_is_zero_for_off_and_never_above_the_wiring` (hypothesis); reducing path `EvccIntents._import_cut` (`test_a2_*` in `test_evcc_intents.py`); scenarios `evcc_actor` (caused import <= 3 %) and `evcc_plan` (evcc imports by its own plan, cut within 20 s) |
@@ -1484,7 +1484,7 @@ A1, B1, B2 and C1-C3 are confirmed fixed; A2 is partly fixed. Two new items, bot
 #### Safety self-review (6-K)
 
 | Rule | Enforced in | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | H1 never state 1 | driver: contacts one at a time along `contact_path` (only writable intermediates, else refused before any call); release writes nothing for a non-writable baseline; gate `sg_state_invalid` | `test_no_write_sequence_ever_shows_the_block` (hypothesis), scenario: states seen ⊆ {2, 3} |
 | H2 state 4 only with `allow_forced` | `SgReadyControl.steps` without it; gate `sg_forced_not_allowed`; driver refuses | `test_state_4_is_not_writable_without_the_opt_in`, gate tests |
 | H3 dwell ≥ 600 s, switch limit, min run/pause | gate `sg_dwell` + invariants; controller `level_ts` / `heat_pump.dwell_wait` | scenario: gaps ≥ 600 s, ≤ 3 writes per hour |
@@ -1589,7 +1589,7 @@ A1, B1, B2 and C1-C3 are confirmed fixed; A2 is partly fixed. Two new items, bot
 #### Safety self-review 6-G (control-safety)
 
 | Invariant | Ergebnis | Nachweis |
-|---|---|---|
+| --- | --- | --- |
 | X1 nie über Baseline oder statischer Grenze | bestanden | `check_bounds`; `test_x1_a_written_limit_is_never_looser_than_baseline_or_static`, `test_x1_never_above_the_baseline_or_the_static_limit`; Szenario: 13,5 kW nie geschrieben |
 | X2 kein Netzbezug durch das Limit (AC- und unverifiziertes Export-Limit >= Haus + Ladung + 500 W, Lease >= halbe Marge) | bestanden | `check_no_import`, `_lease_no_import`; `test_x2_an_ac_or_unverified_limit_never_cuts_below_house_and_charging`, `test_x2_a_held_ac_limit_keeps_at_least_half_the_margin`; alle drei Szenarien: kein Bezug während Abregelung (`assert_no_import_while_curtailing`) |
 | X3 Abregeln erst nach Geräten und Batterie | bestanden | `check_chain`, `absorb_headroom_w`; `test_x3_curtailing_below_the_export_needs_an_exhausted_chain`; `test_zero_export_curtails_only_after_devices_and_battery` (Pool an, Batterie auf Maximum, dann 0 W) |
@@ -1800,7 +1800,7 @@ under `tests/`; scenario tests run with `-m simulator`. The aarch64 and memory b
 measured. Nothing below has run against real hardware.
 
 | # | Criterion (section 1) | Status | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1a | MQTT discovery: site device, one device per configured device, entities, last will, birth | met, with gaps | `tests/ha/mqtt/test_discovery.py` (`test_read_only_flex_views_are_announced_per_device_kind`), `tests/app/test_phase6_gaps_runtime.py`, `test_client.py::test_last_will_is_published_when_the_connection_drops`, `test_service.py::test_birth_message_republishes_configs_and_states`. Announced: status, mode, available surplus, healthy, shadow, emergency stop, events, the grid view (month peak, grid state, §14a, island), the battery device (action, lease) and per device mode, power, last decision plus read-only EV, heat pump and program views (`SUPPORTED`, 6-O). Not announced: costs, savings, autarky, forecast error, next action and the EV, program, comfort and battery-setting controls (plan 6-O, WP4 open; costs, savings, autarky, forecast error and next action are announced since 7-H). **UNVERIFIED (hardware)** against a real HA and Mosquitto |
 | 1b | HA commands act like the panel; raising refused unless enabled | met for modes, emergency stop, overrides, replan | `tests/ha/mqtt/test_commands.py`, `test_service_commands.py`, `test_boundary.py::test_commands_reach_the_system_only_through_the_command_port`; control-safety table S1-S11 (section 8, 6-D). The "config history author `mqtt`" part does not apply: no config change is offered from HA (question 17, decision: modes and emergency stop only); WP4 config, EV and program commands stay open (6-O) |
 | 1c | Without a broker SunCore works and the panel says why | met | `test_service.py::test_no_broker_status_and_retry_until_one_appears`, `test_broker.py::test_no_broker_app_gives_no_broker_with_reason`; Playwright `phase6.spec.ts` "Home Assistant entities: status, hint without a broker, mode-raise opt-in" |

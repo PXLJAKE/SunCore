@@ -8,7 +8,7 @@ description: Synchronise translation keys between code and the en/de catalogues 
 Catalogues (ADR-0007, ADR-0016, ADR-0020, `docs/i18n-weblate.md`):
 
 | Catalogue | Path | Edited by |
-|---|---|---|
+| --- | --- | --- |
 | Panel texts | `frontend/src/lib/i18n/locales/{en,de}.json` | people, Weblate component `frontend` |
 | Parameter texts | `frontend/src/lib/i18n/locales/params.{en,de}.json` | people, Weblate `frontend-params` |
 | App options | `addon/suncore/translations/{en,de}.yaml` | people, Weblate `app-options` |
