@@ -24,7 +24,10 @@ dependencies = [
   "aiomqtt>=2.5.1",
   "aiosqlite>=0.22.1",
   "fastapi>=0.143.0",
-  "highspy>=1.11",
+  # 1.16 solves the EV reference case to a better optimum and then moves the last, partly used
+  # grid slot between two replans: the "earliest slot" tie-breaker is smaller than the MIP gap.
+  # Raise the bound together with a tie-breaker that holds at any gap (docs/STATUS.md).
+  "highspy>=1.11,<1.16",
   "numpy>=2.3,<2.4",  # 2.4+ needs an x86-64-v2 CPU; older hosts and VMs (qemu64) crash on import
   "pydantic>=2.11,<3",
   "pydantic-settings>=2.15.0",

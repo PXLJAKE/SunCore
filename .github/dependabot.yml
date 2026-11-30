@@ -14,12 +14,25 @@ updates:
     groups:
       python:
         patterns: ["*"]
+    # Dependabot widens an upper bound in pyproject.toml when a newer release exists, so the
+    # two bounds there need a rule here as well (reasons next to the bounds).
+    ignore:
+      - dependency-name: numpy
+        versions: [">=2.4"]
+      - dependency-name: highspy
+        versions: [">=1.16"]
+  # Both Dockerfiles must stay identical apart from the app name (tests/test_app_packaging.py):
+  # one pull request per image for both directories, not one per directory.
   - package-ecosystem: docker
     directories:
       - /addon/suncore
       - /addon/suncore_beta
     schedule:
       interval: weekly
+    groups:
+      docker:
+        patterns: ["*"]
+        group-by: dependency-name
   # Security review 1.0 (SEC-09): the SPA's npm lockfile was not watched. Runtime and
   # development dependencies in separate groups, so a test tool bump cannot hide a runtime one.
   - package-ecosystem: npm
@@ -31,3 +44,8 @@ updates:
         dependency-type: production
       npm-dev:
         dependency-type: development
+    # openapi-typescript 7 needs TypeScript 5 (peer dependency "^5.x"): `npm run gen:api:check`
+    # fails with a newer major. Remove when openapi-typescript supports it.
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
