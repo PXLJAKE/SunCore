@@ -28,7 +28,12 @@ from suncore.app.ha_site_values import (
 )
 from suncore.app.notifications import grid_flags
 from suncore.core.config import MqttConfig
-from suncore.core.controlstate import BatteryControlState, DeviceControlState, OverrideCommand
+from suncore.core.controlstate import (
+    STOP_SOURCE_HA_ENTITY,
+    BatteryControlState,
+    DeviceControlState,
+    OverrideCommand,
+)
 from suncore.core.decisions import BatteryAction, DecisionKind, OperatingMode, Reason
 from suncore.core.devices import DeviceKind
 from suncore.core.flex import EvMode, EvState, JobState
@@ -192,10 +197,10 @@ class RuntimeCommandPort:
         return self._rt.emergency_stop_active()
 
     async def command_emergency_stop(self) -> None:
-        await self._rt.emergency_stop()
+        await self._rt.emergency_stop(source=STOP_SOURCE_HA_ENTITY)
 
     async def command_clear_stop(self) -> None:
-        await self._rt.clear_emergency_stop()
+        await self._rt.clear_emergency_stop(source=STOP_SOURCE_HA_ENTITY)
 
     async def command_global_mode(self, mode: OperatingMode) -> None:
         await self._rt.set_global_mode(mode)

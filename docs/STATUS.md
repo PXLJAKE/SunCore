@@ -3,14 +3,14 @@
 Read this first in every session, then `CLAUDE.md` (once it exists) and the
 ADRs relevant to your task. Keep it short; history lives in git.
 
-**Last update:** 2026-11-29 (Phase 8, PR 8-A: grace periods of the watchdog; `main` is the
+**Last update:** 2026-11-29 (Phase 8, PR 8-B: calmer notifications, on 8-A; `main` is the
 **1.0 release candidate** `0.3.0-beta.212`, not tagged) ·
 **Phase:** 8, robustness and an understandable plan ([`plans/phase-8.md`](plans/phase-8.md)),
 started on the maintainer's findings of 2026-11-29. Phases 1 to 7 are merged into `main`.
 The acceptance on the maintainer's system (plan phase 7, section 6, H0 to H7) is still open,
 because no PV surplus, wallbox, heat pump, §14a box or backup switch was available in the
 sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
-**Branch:** `claude/project-thread-k8goij` (PR 8-A, base `main`)
+**Branch:** `claude/project-thread-k8goij` (PR 8-A, base `main`); 8-B follows on it
 
 ## Phase 8 (running)
 
@@ -112,6 +112,20 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
   - Observation, not changed: a release that fails because the unit is unreachable is retried
     with a growing delay (30 s, 60 s, 120 s); with a flapping entity a retry can meet the next
     dropout, so the hand-back may come minutes after the trip.
+- **8-B, calmer notifications and a log of what happened (plan package 1.3 and 1.4)** - no file
+  under `suncore/safety`.
+  - Rules: a watchdog pause is announced after 5 minutes (`PAUSE_HOLD_S`), one message per fault
+    kind lists the devices (`notify.error.paused_by_input` / `notify.error.paused`, key
+    `paused:<ids>`), a Home Assistant restart is never announced and does not reset a running
+    pause. `notify.error.device_tripped` is removed.
+  - Log: `notify.sent`, `control.watchdog_tripped` / `control.watchdog_resumed` (entity and
+    fault kind), `control.emergency_stop` / `control.emergency_stop_cleared` (`source`: `api`
+    or `ha_entity`). Warnings, so they are in the diagnostics export.
+  - Tests: `tests/notify/test_pause_rules.py` (also the restarts of 2026-11-29 with the reasons
+    as they were then and as they are now: 0 messages), `tests/notify/test_sent_log.py`,
+    `tests/app/test_stop_log.py`, the scenarios of 8-A with the log lines.
+  - Open: the emergency stop's "since when" is not stored yet (8-F, banner); the three events are
+    not in the decision log (they are not gate verdicts, plan section 12).
 
 ## 1.0 candidate (7-P, branch `phase-7/p-release`)
 

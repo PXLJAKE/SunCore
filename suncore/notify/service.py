@@ -51,6 +51,26 @@ from suncore.notify.sink import Button, HaNotificationSink, NotifyPort
 
 log = structlog.get_logger(__name__)
 
+
+def _log_sent(event: NotifyEvent, *, persistent: bool, pushed: bool) -> None:
+    """Every notification that left SunCore, without its text (names stay out of the log).
+
+    Errors and safety events are logged as warnings: the diagnostics export keeps warnings and
+    above, so "which message did SunCore send, and when" can be answered from it.
+    """
+    fields = {
+        "key": event.key,
+        "category": event.category.value,
+        "text": event.reason.key,
+        "persistent": persistent,
+        "pushed": pushed,
+    }
+    if event.category in (Category.ERROR, Category.SAFETY):
+        log.warning("notify.sent", **fields)
+    else:
+        log.info("notify.sent", **fields)
+
+
 POLL_S: Final = 5.0
 MAX_IN_FLIGHT: Final = 8
 TEST_INTERVAL_S: Final = 5.0
@@ -312,6 +332,7 @@ class NotificationService:
             # The category switch only silences push; the persistent notice stays (safety).
             if delivered:
                 self._limiter.commit(event, now, tz, pushed=False)
+                _log_sent(event, persistent=True, pushed=False)
             return
         verdict = self._limiter.judge_push(event, config, now, tz)
         pushed = False
@@ -321,6 +342,7 @@ class NotificationService:
             log.info("notify.suppressed", key=event.key, verdict=verdict.value)
         if delivered or pushed:
             self._limiter.commit(event, now, tz, pushed=pushed)
+            _log_sent(event, persistent=delivered, pushed=pushed)
 
     async def _push(self, event: NotifyEvent, language: str) -> bool:
         config = self._config

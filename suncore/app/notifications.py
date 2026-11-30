@@ -18,7 +18,7 @@ import structlog
 from suncore.core.battery import BATTERY_ASSET_ID
 from suncore.core.config import NotificationsConfig
 from suncore.core.controlstate import UnknownProposalError
-from suncore.core.decisions import DecisionKind, OperatingMode
+from suncore.core.decisions import DecisionKind, OperatingMode, Reason
 from suncore.core.flex import EvMode
 from suncore.core.grid import GridState, Para14aStatus
 from suncore.core.haentities import BrokerState
@@ -44,6 +44,11 @@ log = structlog.get_logger(__name__)
 
 PRICE_REFRESH_S: Final = 300.0
 WATCHDOG_PREFIX: Final = "safety.watchdog"
+HA_AWAY_KEYS: Final = frozenset(
+    {"safety.connection_lost", "safety.ha_starting", "safety.reconnect_cooldown"}
+)
+"""Pause reasons that Home Assistant's own restart explains (``suncore.safety.watchdog``). They
+come first in the watchdog's order, so a device's own trip cannot be read while one is shown."""
 EV_SHORTFALL_KEY: Final = "planner.ev.target_shortfall"
 """Reason key of the planner (``suncore.planner.reasons.EV_TARGET_SHORTFALL``): the deadline slot
 of a target the plan cannot deliver. Kept as text here so ``app`` reads the plan's public reasons
@@ -64,6 +69,16 @@ def grid_flags(monitor: GridMonitor | None) -> tuple[bool | None, bool | None]:
         None if para is None or para is Para14aStatus.UNKNOWN else para is Para14aStatus.ACTIVE
     )
     return island, flagged
+
+
+def watchdog_tripped(paused: Reason | None) -> bool | None:
+    """Whether a device's pause reason is a watchdog trip; ``None`` while Home Assistant is away
+    or starting (:data:`HA_AWAY_KEYS`): that is not a trip, and it hides whether there is one."""
+    if paused is None:
+        return False
+    if paused.key in HA_AWAY_KEYS:
+        return None
+    return paused.key.startswith(WATCHDOG_PREFIX)
 
 
 class RuntimeProposalPort:
@@ -134,7 +149,8 @@ class RuntimeObservationSource:
                 d.name,
                 None if d.last_decision is None else d.last_decision.kind.value,
                 None if d.last_decision is None else d.last_decision.ts,
-                d.paused is not None and d.paused.key.startswith(WATCHDOG_PREFIX),
+                watchdog_tripped(d.paused),
+                d.paused,
             )
             for d in state.devices
         ]

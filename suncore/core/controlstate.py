@@ -9,7 +9,7 @@ Nothing here decides anything.
 
 from __future__ import annotations
 
-from typing import Annotated, Literal, Self
+from typing import Annotated, Final, Literal, Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
@@ -20,6 +20,11 @@ from suncore.core.decisions import Decision, InverterLimitAction, OperatingMode,
 from suncore.core.devices import DeviceKind
 from suncore.core.signals import Quality
 from suncore.core.validation import invalid
+
+STOP_SOURCE_API: Final = "api"
+"""The emergency stop was set or cleared through the HTTP API (the panel, or a caller of it)."""
+STOP_SOURCE_HA_ENTITY: Final = "ha_entity"
+"""... through SunCore's button entities in Home Assistant (MQTT)."""
 
 
 class _Frozen(BaseModel):
@@ -320,6 +325,8 @@ class ModeRaiseRejectedError(RuntimeError):
 
 
 __all__ = [
+    "STOP_SOURCE_API",
+    "STOP_SOURCE_HA_ENTITY",
     "BatteryControlState",
     "BatteryModeRequest",
     "BatteryNotControllableError",

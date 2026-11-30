@@ -25,7 +25,7 @@ Open **Settings → Notifications**.
 
 | Category | Default | Examples | Quiet hours |
 |---|---|---|---|
-| Errors | on, persistent | a device tripped by the watchdog, three failed writes in a row, the planner has produced no plan for 1 h, MQTT lost for 15 min | not held back |
+| Errors | on, persistent | a device the watchdog has paused for 5 minutes, three failed writes in a row, the planner has produced no plan for 1 h, MQTT lost for 15 min | not held back |
 | Safety | on, persistent | emergency stop and its end, island operation and its end, grid operator limit (§14a) and its end, a Home Assistant raise that was refused | not held back |
 | Proposals | on | an assisted proposal, with buttons where possible | held back |
 | Programs | on | "start the washing machine now", finished, missed | only "start now" is not held back; "finished" and "missed" are dropped |
@@ -41,6 +41,21 @@ the end only after the signal stayed off for 2 minutes, so a flickering signal g
 and one end. A program's "start now" is not held back by quiet
 hours, and "start now" and "missed" ignore the daily limit: for a notify-only program that
 message is the only way to start the appliance.
+
+**Watchdog pauses.** A device that SunCore pauses because a value is missing or implausible is
+announced only when the pause has lasted **5 minutes**; a dropout that repairs itself sooner
+shows in the panel and sends nothing. Devices paused for the same kind of fault share **one**
+message that lists them and, when they all wait for the same entity, names it. The message
+disappears when the last of them is back. A restart of Home Assistant is never announced: while
+it is away or starting, the panel says so for each device ("Home Assistant is not connected",
+"Home Assistant is still starting"), and a pause that was already running keeps its clock.
+
+**What was sent.** Every notification is written to SunCore's log (`notify.sent`, with its
+category and key, without the text). So is every watchdog pause with the entity that caused it
+(`control.watchdog_tripped`) and every emergency stop with its origin (`control.emergency_stop`,
+`source` `api` for the panel or `ha_entity` for the button in Home Assistant). Errors, safety
+events, pauses and stops are warnings and therefore part of the diagnostics export
+(**Settings → Advanced → Diagnostics**).
 
 The MQTT **Events** entity is separate: it fires for a switched device, a proposal and an
 error, not for every notification (see
