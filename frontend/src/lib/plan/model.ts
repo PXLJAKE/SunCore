@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Pure helpers for the plan view: the plan's intervals as chart series, the "next actions" list and
+// Pure helpers for the plan view: the plan's intervals as chart series, "now" and "next" and
 // the key numbers of the first-plan preview. No locale, no DOM, no ECharts: unit-testable.
 import type { PlanInterval, PlanView, Reason, RiskView } from '../api/types';
+import reasonKinds from './reason-kinds.json';
 
 export type HoursWindow = 24 | 48;
 
@@ -109,17 +110,28 @@ export function targetLines(risk: RiskView | null): TargetLines {
   };
 }
 
-// --- next actions ------------------------------------------------------------------------
+// --- now and next ------------------------------------------------------------------------
 
-/** Reason keys that describe the absence of an action. */
-const NO_ACTION = new Set(['planner.interval.balanced']);
+export type ReasonKind = 'action' | 'state';
+
+/**
+ * Whether a plan reason says that SunCore actively does something (charge from the grid, hold
+ * the battery back, run or throttle a device, limit export) or only describes how things are.
+ * The table is generated from `suncore/planner/reasons.py`; a key it does not know is a state.
+ */
+export function reasonKind(key: string): ReasonKind {
+  return (reasonKinds as Record<string, string>)[key] === 'action' ? 'action' : 'state';
+}
+
+const actionsOf = (i: PlanInterval): Reason[] =>
+  (i.reasons ?? []).filter((r) => reasonKind(r.key) === 'action');
 
 export interface PlannedAction {
   start: Date;
   end: Date;
-  /** Reasons of the first interval of the run (the numbers differ slightly within a run). */
+  /** Reasons of the first interval of the run, actions first (numbers differ within a run). */
   reasons: Reason[];
-  /** The first reason: what the plan does. */
+  /** The first action of the run: what the plan does. */
   headline: Reason | null;
   socFromPct: number | null;
   socToPct: number | null;
@@ -130,14 +142,18 @@ export interface PlannedAction {
 }
 
 function signature(i: PlanInterval): string {
-  const keys = (i.reasons ?? []).map((r) => r.key).join('|');
+  const keys = actionsOf(i)
+    .map((r) => r.key)
+    .join('|');
   const b = i.battery;
   return `${keys}#${b?.discharge_lock ? 'L' : ''}${(b?.grid_charge_max_w ?? 0) > 0 ? 'G' : ''}`;
 }
 
 /**
- * The plan from `now` on as runs of consecutive intervals with the same reasons. Intervals
- * without anything to say ("balanced") are skipped; at most `limit` runs are returned.
+ * What the plan will actively do after `now`: runs of consecutive intervals with the same
+ * actions. Intervals that only describe a state ("battery at its reserve", "balanced") are
+ * skipped, and so is a run that is already under way at `now` (that one is the current state,
+ * see {@link currentState}). At most `limit` runs are returned.
  */
 export function plannedActions(
   intervals: readonly PlanInterval[],
@@ -147,27 +163,35 @@ export function plannedActions(
   const out: PlannedAction[] = [];
   let lastSig: string | null = null;
   let lastEnd = 0;
+  let running = false; // the run being extended began at or before `now`: not listed
   for (const i of intervals) {
     if (Date.parse(i.end) <= now.getTime()) continue;
-    const reasons = i.reasons ?? [];
-    const quiet = reasons.length === 0 || reasons.every((r) => NO_ACTION.has(r.key));
-    if (quiet) {
+    const actions = actionsOf(i);
+    if (actions.length === 0) {
       lastSig = null;
+      running = false;
       continue;
     }
     const sig = signature(i);
     const start = Date.parse(i.start);
-    const current = out[out.length - 1];
-    if (current && sig === lastSig && start <= lastEnd) {
-      current.end = new Date(i.end);
-      current.socToPct = i.expected?.soc_pct ?? current.socToPct;
+    const continues = sig === lastSig && start <= lastEnd;
+    if (continues) {
+      const current = out[out.length - 1];
+      if (!running && current) {
+        current.end = new Date(i.end);
+        current.socToPct = i.expected?.soc_pct ?? current.socToPct;
+      }
+    } else if (start <= now.getTime()) {
+      running = true;
     } else {
       if (out.length >= limit) break;
+      running = false;
+      const states = (i.reasons ?? []).filter((r) => reasonKind(r.key) === 'state');
       out.push({
         start: new Date(i.start),
         end: new Date(i.end),
-        reasons: [...reasons],
-        headline: reasons[0] ?? null,
+        reasons: [...actions, ...states],
+        headline: actions[0] ?? null,
         socFromPct: null,
         socToPct: i.expected?.soc_pct ?? null,
         flows: i.expected ?? null,
@@ -184,6 +208,47 @@ export function plannedActions(
     a.socFromPct = before?.expected?.soc_pct ?? null;
   }
   return out;
+}
+
+export interface CurrentState {
+  /** What the plan says about this moment: its action if it has one, else its first state. */
+  headline: Reason | null;
+  kind: ReasonKind;
+  /** Until when that holds: the end of the run of intervals with the same headline. */
+  until: Date;
+  /** Every reason of the current interval, actions first. */
+  reasons: Reason[];
+  socPct: number | null;
+}
+
+const headlineOf = (i: PlanInterval): Reason | null => actionsOf(i)[0] ?? i.reasons?.[0] ?? null;
+
+/** The plan's view of the interval that contains `now`, `null` when the plan has none. */
+export function currentState(intervals: readonly PlanInterval[], now: Date): CurrentState | null {
+  const ms = now.getTime();
+  const at = intervals.findIndex((i) => Date.parse(i.start) <= ms && ms < Date.parse(i.end));
+  const first = intervals[at];
+  if (!first) return null;
+  const headline = headlineOf(first);
+  let until = Date.parse(first.end);
+  for (const i of intervals.slice(at + 1)) {
+    if (Date.parse(i.start) > until || headlineOf(i)?.key !== headline?.key) break;
+    until = Date.parse(i.end);
+  }
+  const actions = actionsOf(first);
+  const states = (first.reasons ?? []).filter((r) => reasonKind(r.key) === 'state');
+  return {
+    headline,
+    kind: actions.length > 0 ? 'action' : 'state',
+    until: new Date(until),
+    reasons: [...actions, ...states],
+    socPct: first.expected?.soc_pct ?? null,
+  };
+}
+
+/** Whether any of the intervals expects more solar power than the house needs. */
+export function surplusExpected(intervals: readonly PlanInterval[]): boolean {
+  return intervals.some((i) => (i.expected?.pv_p50_w ?? 0) > (i.expected?.load_w ?? 0));
 }
 
 // --- key numbers (first plan preview) ------------------------------------------------------

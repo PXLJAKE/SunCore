@@ -9,7 +9,8 @@ keys (``planner.battery.morning_buffer``, ``planner.battery.evening_target``) ar
 
 from __future__ import annotations
 
-from typing import Final
+from collections.abc import Mapping
+from typing import Final, Literal
 
 # --- plan level: who made the plan and on what ------------------------------------------
 SOLVER_OPTIMAL: Final = "planner.solver.optimal"
@@ -82,3 +83,113 @@ GRID_PARA14A_UNKNOWN: Final = "planner.grid.para14a_unknown"
 # Built by the risk model (WP7); listed so the planner names them in one place.
 MORNING_BUFFER: Final = "planner.battery.morning_buffer"
 EVENING_TARGET: Final = "planner.battery.evening_target"
+
+# --- state or action (Phase 8, PR 8-C) --------------------------------------------------
+ReasonKind = Literal["action", "state"]
+ACTION: Final = "action"
+"""SunCore intervenes: it charges from the grid, holds the battery back, runs, starts or holds
+back a device, limits the export, or works towards a target the user set."""
+STATE: Final = "state"
+"""What happens anyway or what the plan knows: where the energy flows, a level that is reached,
+a target SunCore derived by itself, a warning, who made the plan."""
+
+ACTION_KEYS: Final = frozenset(
+    {
+        GRID_CHARGE,
+        HOLD_FOR_EVENING,
+        HOLD_FOR_PRICE,
+        USER_TARGET,
+        DEVICE_SURPLUS,
+        DEVICE_THROTTLED,
+        EXPORT_NEGATIVE_PRICE_AVOIDED,
+        EXPORT_LIMIT,
+        EV_SURPLUS,
+        EV_GRID_FOR_TARGET,
+        EV_FLOOR,
+        JOB_START,
+        THERMAL_PREHEAT_SURPLUS,
+        THERMAL_PREHEAT_GRID,
+        GRID_PARA14A,
+    }
+)
+"""The reasons a "next action" may show."""
+
+STATE_KEYS: Final = frozenset(
+    {
+        AT_RESERVE,
+        CHARGE_SURPLUS,
+        DISCHARGE_HOUSE,
+        EVENING_TARGET,
+        BATTERY_FULL,
+        MORNING_BUFFER,
+        PREFER_FULL,
+        TARGET_SHORTFALL,
+        EV_NEED_UNKNOWN,
+        EV_NOT_CONNECTED,
+        EV_TARGET_SHORTFALL,
+        EXPORT_SURPLUS,
+        FALLBACK_ERROR,
+        FALLBACK_HEURISTIC_BETTER,
+        FALLBACK_INFEASIBLE,
+        FALLBACK_INVALID_SOLUTION,
+        FALLBACK_NO_PRICES,
+        FALLBACK_SOLVER_UNAVAILABLE,
+        FALLBACK_SPOT_WITHOUT_FORMULA,
+        FALLBACK_TIMEOUT,
+        GRID_IMPORT,
+        GRID_IMPORT_LIMIT_EXCEEDED,
+        GRID_PARA14A_UNKNOWN,
+        GRID_PEAK,
+        HEURISTIC_RULES,
+        INPUT_DEVICE_POWER_UNKNOWN,
+        INPUT_NO_BATTERY_SOC,
+        INPUT_NO_LOAD_FORECAST,
+        INPUT_NO_PV_FORECAST,
+        INPUT_PRICES_PARTIAL,
+        BALANCED,
+        JOB_DEADLINE_INFEASIBLE,
+        JOB_IGNORED,
+        JOB_RUNNING,
+        SOLVER_INCUMBENT,
+        SOLVER_OPTIMAL,
+        STATUS_EXPIRED,
+        STATUS_NO_INPUTS,
+        STATUS_NO_PLAN,
+        STATUS_RUN_FAILED,
+        STATUS_RUN_STUCK,
+        STATUS_RUN_TIMEOUT,
+        STATUS_STALE,
+        STATUS_WAITING,
+        STATUS_WAITING_SOC,
+        THERMAL_COMFORT_SHORTFALL,
+        THERMAL_ENERGY_ONLY,
+    }
+)
+"""The reasons that only describe: flows, levels, derived targets, warnings, who made the plan.
+Every key of this module is in exactly one of the two sets; ``scripts/gen_reason_kinds.py
+--check`` and the tests fail for a key in neither, so a new reason gets its kind on purpose."""
+
+
+def _all_keys() -> frozenset[str]:
+    return frozenset(
+        value
+        for name, value in globals().items()
+        if name.isupper() and isinstance(value, str) and value.startswith("planner.")
+    )
+
+
+UNCLASSIFIED_KEYS: Final = _all_keys() - ACTION_KEYS - STATE_KEYS
+"""Keys without a kind. Empty in a correct tree (enforced by the generator check)."""
+
+REASON_KINDS: Final[Mapping[str, ReasonKind]] = {
+    **dict.fromkeys(sorted(STATE_KEYS), STATE),
+    **dict.fromkeys(sorted(ACTION_KEYS), ACTION),
+}
+"""Every key of this module with its kind (the frontend gets it as a generated file,
+``scripts/gen_reason_kinds.py``)."""
+
+
+def reason_kind(key: str) -> ReasonKind:
+    """The kind of a plan reason. A key without one counts as a state: nothing is announced as
+    an action by accident."""
+    return REASON_KINDS.get(key, STATE)

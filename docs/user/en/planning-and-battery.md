@@ -36,8 +36,15 @@ self-sufficiency keeps the plan sensible when prices are flat (see
   target stays reachable, grid charging only to reach a target.
 - **"Why?"** Every interval carries reasons in plain language, for example "Evening target
   60.6 % (cautious risk level): the night needs 4.6 kWh" or "Hold the battery at 0.287/kWh: its
-  energy is worth more at 19:00". You find them in the plan view (tooltip, list **Next planned
-  actions**) and on the **Now** view.
+  energy is worth more at 19:00". You find them in the plan view (tooltip, **The plan right
+  now**, **Planned next**) and on the **Now** view.
+- **State or action.** A reason either describes how things are ("The battery is at its
+  reserve: the house draws from the grid", a target SunCore derived, a warning) or says that
+  SunCore actively does something: charge from the grid, hold the battery back, run or throttle
+  a device, limit the export, charge to a target you set. **The plan right now** shows one
+  sentence about this moment, marked **State** or **Action**. **Planned next** lists only
+  actions with their time. If there are none it says so, for example "Nothing is planned for the
+  next 24 hours: no solar surplus is expected."
 - **The plan guides, the controller decides.** The real-time controller of
   [Surplus control](surplus-control.md) keeps the last word every few seconds. The plan sets
   bands (how much power a device may use, "battery first until X %") and the controller compares
@@ -45,14 +52,14 @@ self-sufficiency keeps the plan sensible when prices are flat (see
   the controller behaves exactly as without a planner. Shadow, assisted and automatic apply to
   the plan's effects as before.
 
-![Plan view with chart, next planned actions and the forecast panel](../assets/screenshots/plan-tablet-light-en.png)
+![Plan view with chart, the plan right now, what is planned next and the forecast panel](../assets/screenshots/plan-tablet-light-en.png)
 
 The **Plan** view shows a chart of the next 24 or 48 hours (solar with its P10 to P90 band,
 house load, battery power, grid import and export, the planned charge with the morning buffer
 and evening target as lines, and the import and export price), the planner's status (last run,
-trigger, next run, failures), the **Next planned actions** with **Why?**, a table version of the
-chart for screen readers and the panel **Forecasts and accuracy**. The plan is a plan, not a
-switching command: every device still follows its own operating mode.
+trigger, next run, failures), **The plan right now** and **Planned next** with **Why?**, a table
+version of the chart for screen readers and the panel **Forecasts and accuracy**. The plan is a
+plan, not a switching command: every device still follows its own operating mode.
 
 ## 2. Forecasts
 
@@ -326,8 +333,8 @@ section 7 needs the evening instead), with the battery well above its reserve an
    (see [section 7](#7-adapters)). In step 3 enter your **import limit**. Export a backup under
    **Settings**.
 2. **Stay in shadow.** Open the **Plan** view for a day or two. Does the chart look plausible?
-   Read the reasons under **Next planned actions**. Is the evening target near what the night
-   really needs? Does the plan say "Rule-based" or show warnings (see
+   Read the reasons under **The plan right now** and **Planned next**. Is the evening target near
+   what the night really needs? Does the plan say "Rule-based" or show warnings (see
    [Troubleshooting](#9-troubleshooting))? On the **Now** view the battery card shows
    **Current limits** (what the inverter has now) and, when relevant, **SunCore would set**.
 3. **Check the forecasts.** After the first night look at **Forecasts and accuracy**. A source
@@ -337,7 +344,7 @@ section 7 needs the evening instead), with the battery well above its reserve an
    **Settings → Operating mode**), otherwise the battery stays in the lower one. Devices keep
    their own modes.
 5. **Wait for a proposal.** Proposals appear when the plan wants a limit, for example a
-   discharge lock ("Battery discharge held back" in **Next planned actions**). That can take
+   discharge lock ("Battery discharge held back" in **Planned next**). That can take
    hours or days: with a flat tariff and a full battery the plan may never need one. A proposal
    is valid for 2 minutes. **Confirm** only if the reason makes sense; **Dismiss** otherwise.
 6. **Watch the first write.** After **Confirm** the card shows **SunCore holds these limits**.

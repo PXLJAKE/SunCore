@@ -68,6 +68,13 @@ Die stabile App springt von 0.2.0 direkt auf 1.0.0.
   ein Neustart von Home Assistant wird nie gemeldet. Jede gesendete Benachrichtigung, jede Pause
   des Watchdogs (mit der Entity) und jeder Not-Aus (mit seiner Herkunft) steht im Log. Siehe
   [Benachrichtigungen](notifications.md#2-was-gemeldet-wird).
+- **„Jetzt“ und „Als Nächstes“ getrennt.** Die Karte „Nächste geplante Aktionen“ listete auch
+  reine Beschreibungen des aktuellen Zustands, etwa „Der Akku ist an seiner Reserve: Das Haus
+  bezieht aus dem Netz“. Jetzt zeigt **Laut Plan jetzt** einen Satz zu diesem Moment, markiert
+  als Zustand oder Aktion, und **Als Nächstes geplant** listet nur, was SunCore aktiv tun wird,
+  oder sagt, dass nichts geplant ist. Der Home-Assistant-Sensor **Nächste Aktion** folgt
+  derselben Regel und zeigt „Nichts geplant“ statt des aktuellen Zustands. Siehe
+  [Planung und Akku](planning-and-battery.md).
 
 ### Nur im Simulator geprüft
 

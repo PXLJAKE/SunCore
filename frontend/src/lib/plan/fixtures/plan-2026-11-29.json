@@ -1,0 +1,1382 @@
+{
+  "note": "Reconstructed from the maintainer's description of the plan of 2026-11-29 (docs/plans/phase-8.md, section 0); not an export.",
+  "now": "2026-11-29T17:20:00+01:00",
+  "intervals": [
+    {
+      "start": "2026-11-29T17:00:00+01:00",
+      "end": "2026-11-29T17:15:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        },
+        {
+          "key": "planner.battery.evening_target",
+          "args": {
+            "soc_pct": 100,
+            "risk": "cautious",
+            "cause": "max_soc",
+            "night_kwh": 9,
+            "deficit_kwh": 0
+          }
+        },
+        {
+          "key": "planner.battery.target_shortfall",
+          "args": {
+            "goal": "evening_target",
+            "target_pct": 100,
+            "time": "19:00",
+            "planned_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T17:15:00+01:00",
+      "end": "2026-11-29T17:30:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        },
+        {
+          "key": "planner.battery.evening_target",
+          "args": {
+            "soc_pct": 100,
+            "risk": "cautious",
+            "cause": "max_soc",
+            "night_kwh": 9,
+            "deficit_kwh": 0
+          }
+        },
+        {
+          "key": "planner.battery.target_shortfall",
+          "args": {
+            "goal": "evening_target",
+            "target_pct": 100,
+            "time": "19:00",
+            "planned_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T17:30:00+01:00",
+      "end": "2026-11-29T17:45:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        },
+        {
+          "key": "planner.battery.evening_target",
+          "args": {
+            "soc_pct": 100,
+            "risk": "cautious",
+            "cause": "max_soc",
+            "night_kwh": 9,
+            "deficit_kwh": 0
+          }
+        },
+        {
+          "key": "planner.battery.target_shortfall",
+          "args": {
+            "goal": "evening_target",
+            "target_pct": 100,
+            "time": "19:00",
+            "planned_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T17:45:00+01:00",
+      "end": "2026-11-29T18:00:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        },
+        {
+          "key": "planner.battery.evening_target",
+          "args": {
+            "soc_pct": 100,
+            "risk": "cautious",
+            "cause": "max_soc",
+            "night_kwh": 9,
+            "deficit_kwh": 0
+          }
+        },
+        {
+          "key": "planner.battery.target_shortfall",
+          "args": {
+            "goal": "evening_target",
+            "target_pct": 100,
+            "time": "19:00",
+            "planned_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T18:00:00+01:00",
+      "end": "2026-11-29T18:15:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        },
+        {
+          "key": "planner.battery.evening_target",
+          "args": {
+            "soc_pct": 100,
+            "risk": "cautious",
+            "cause": "max_soc",
+            "night_kwh": 9,
+            "deficit_kwh": 0
+          }
+        },
+        {
+          "key": "planner.battery.target_shortfall",
+          "args": {
+            "goal": "evening_target",
+            "target_pct": 100,
+            "time": "19:00",
+            "planned_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T18:15:00+01:00",
+      "end": "2026-11-29T18:30:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        },
+        {
+          "key": "planner.battery.evening_target",
+          "args": {
+            "soc_pct": 100,
+            "risk": "cautious",
+            "cause": "max_soc",
+            "night_kwh": 9,
+            "deficit_kwh": 0
+          }
+        },
+        {
+          "key": "planner.battery.target_shortfall",
+          "args": {
+            "goal": "evening_target",
+            "target_pct": 100,
+            "time": "19:00",
+            "planned_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T18:30:00+01:00",
+      "end": "2026-11-29T18:45:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        },
+        {
+          "key": "planner.battery.evening_target",
+          "args": {
+            "soc_pct": 100,
+            "risk": "cautious",
+            "cause": "max_soc",
+            "night_kwh": 9,
+            "deficit_kwh": 0
+          }
+        },
+        {
+          "key": "planner.battery.target_shortfall",
+          "args": {
+            "goal": "evening_target",
+            "target_pct": 100,
+            "time": "19:00",
+            "planned_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T18:45:00+01:00",
+      "end": "2026-11-29T19:00:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        },
+        {
+          "key": "planner.battery.evening_target",
+          "args": {
+            "soc_pct": 100,
+            "risk": "cautious",
+            "cause": "max_soc",
+            "night_kwh": 9,
+            "deficit_kwh": 0
+          }
+        },
+        {
+          "key": "planner.battery.target_shortfall",
+          "args": {
+            "goal": "evening_target",
+            "target_pct": 100,
+            "time": "19:00",
+            "planned_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T19:00:00+01:00",
+      "end": "2026-11-29T19:15:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T19:15:00+01:00",
+      "end": "2026-11-29T19:30:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T19:30:00+01:00",
+      "end": "2026-11-29T19:45:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T19:45:00+01:00",
+      "end": "2026-11-29T20:00:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T20:00:00+01:00",
+      "end": "2026-11-29T20:15:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T20:15:00+01:00",
+      "end": "2026-11-29T20:30:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T20:30:00+01:00",
+      "end": "2026-11-29T20:45:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T20:45:00+01:00",
+      "end": "2026-11-29T21:00:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T21:00:00+01:00",
+      "end": "2026-11-29T21:15:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T21:15:00+01:00",
+      "end": "2026-11-29T21:30:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T21:30:00+01:00",
+      "end": "2026-11-29T21:45:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T21:45:00+01:00",
+      "end": "2026-11-29T22:00:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T22:00:00+01:00",
+      "end": "2026-11-29T22:15:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T22:15:00+01:00",
+      "end": "2026-11-29T22:30:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T22:30:00+01:00",
+      "end": "2026-11-29T22:45:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T22:45:00+01:00",
+      "end": "2026-11-29T23:00:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T23:00:00+01:00",
+      "end": "2026-11-29T23:15:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T23:15:00+01:00",
+      "end": "2026-11-29T23:30:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T23:30:00+01:00",
+      "end": "2026-11-29T23:45:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-29T23:45:00+01:00",
+      "end": "2026-11-30T00:00:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-30T00:00:00+01:00",
+      "end": "2026-11-30T00:15:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-30T00:15:00+01:00",
+      "end": "2026-11-30T00:30:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-30T00:30:00+01:00",
+      "end": "2026-11-30T00:45:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-30T00:45:00+01:00",
+      "end": "2026-11-30T01:00:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-30T01:00:00+01:00",
+      "end": "2026-11-30T01:15:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-30T01:15:00+01:00",
+      "end": "2026-11-30T01:30:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-30T01:30:00+01:00",
+      "end": "2026-11-30T01:45:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    },
+    {
+      "start": "2026-11-30T01:45:00+01:00",
+      "end": "2026-11-30T02:00:00+01:00",
+      "devices": {},
+      "battery": {
+        "charge_from_surplus": true,
+        "discharge_lock": false
+      },
+      "expected": {
+        "pv_p10_w": 0,
+        "pv_p50_w": 0,
+        "pv_p90_w": 0,
+        "load_w": 650,
+        "import_w": 650,
+        "export_w": 0,
+        "battery_w": 0,
+        "soc_pct": 6,
+        "devices_w": 0,
+        "curtail_w": 0
+      },
+      "prices": {
+        "import_price": 0.32,
+        "export_price": 0.08,
+        "estimated": true
+      },
+      "reasons": [
+        {
+          "key": "planner.battery.at_reserve",
+          "args": {
+            "soc_pct": 6
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -337,6 +337,7 @@
   "mqtt.entity.target_soc.name": "Target charge",
   "mqtt.entity.target_time.name": "Target time",
   "mqtt.hint.install_broker": "SunCore shows its values in Home Assistant through an MQTT broker. Install the “Mosquitto broker” app (Settings, Apps, App store), start it and let it be added to the MQTT integration. SunCore looks for the broker again every minute. Everything else in SunCore works without it.",
+  "mqtt.next_action.none": "Nothing planned",
   "mqtt.next_action.value": "{day, select, today {{time}} tomorrow {Tomorrow {time}} other {{date} {time}}}: {text}",
   "mqtt.reason.auth_failed": "The broker rejected the user name or password.",
   "mqtt.reason.connect_refused": "The broker refused or did not answer the connection.",
