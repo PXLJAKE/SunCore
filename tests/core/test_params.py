@@ -105,13 +105,15 @@ def test_safety_ranges_are_the_safety_limits_and_inside_the_model_bounds() -> No
 
 
 def test_safety_limits_are_finite_and_never_allow_a_check_to_be_disabled() -> None:
-    """A protection that is a limit (interval, count, age, window) has a positive minimum;
-    the only zero-able safety value is the battery budget (0 = no deficit allowed at all)."""
+    """A protection that is a limit (interval, count, age, window) has a positive minimum.
+    Zero is allowed only where it is the *strict* end: the battery budget (0 = no deficit
+    allowed at all) and the Phase 8 grace periods (0 = trip at once, no waiting)."""
+    strict_at_zero = {"deficit_budget_wh", "device_grace_s", "startup_grace_s"}
     for name, (lo, hi) in SAFETY_LIMITS.items():
         assert math.isfinite(lo)
         assert math.isfinite(hi)
         assert lo <= hi
-        if name != "deficit_budget_wh":
+        if name not in strict_at_zero:
             assert lo > 0, name
 
 

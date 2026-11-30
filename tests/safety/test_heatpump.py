@@ -424,8 +424,12 @@ def test_h4_lift_base_is_the_users_baseline_not_the_controllers_base() -> None:
     assert "safety.lift_below_base" in keys(evaluate(ctx(sneaky, device, rt=rt)))
     assert evaluate(ctx(SetpointAction(setpoint_c=52.0, base_c=46.0), device, rt=rt)) == ()
     # without a set-point baseline the runtime's base applies
-    plain = DeviceRuntime(device_id="dhw", base_setpoint_c=50.0)
+    plain = DeviceRuntime(device_id="dhw", baseline=SwitchAction(on=True), base_setpoint_c=50.0)
     assert "safety.lift_below_base" in keys(evaluate(ctx(sneaky, device, rt=plain)))
+    # ... but only while the device is under control: after a release nobody keeps the record
+    # current, so one left from an earlier episode says nothing (review of Phase 8-A, B1)
+    left_over = DeviceRuntime(device_id="dhw", base_setpoint_c=50.0)
+    assert evaluate(ctx(sneaky, device, rt=left_over)) == ()
 
 
 def test_a_lift_never_switches_the_heat_pump_on() -> None:

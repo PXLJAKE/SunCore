@@ -7901,6 +7901,12 @@
  },
  {
   "lang": "en",
+  "key": "safety.ha_starting",
+  "args": {},
+  "expected": "Paused: Home Assistant is still starting. SunCore waits until its devices are loaded."
+ },
+ {
+  "lang": "en",
   "key": "safety.heat_limit",
   "args": {
    "temperature_c": "abc",
@@ -8549,6 +8555,12 @@
  },
  {
   "lang": "en",
+  "key": "safety.reconnect_cooldown",
+  "args": {},
+  "expected": "Paused: Home Assistant is connected again. Control resumes shortly."
+ },
+ {
+  "lang": "en",
   "key": "safety.release_deferred",
   "args": {},
   "expected": "The device is returned to its previous state once its protection time has elapsed."
@@ -8582,6 +8594,22 @@
   "key": "safety.repeated_failures",
   "args": {},
   "expected": "Several writes failed in a row: the device is paused."
+ },
+ {
+  "lang": "en",
+  "key": "safety.sensor_grace",
+  "args": {
+   "entity_id": "abc"
+  },
+  "expected": "Not raised: abc is not reporting or has only just come back. SunCore keeps the current level until the value is stable."
+ },
+ {
+  "lang": "en",
+  "key": "safety.sensor_grace",
+  "args": {
+   "entity_id": 42
+  },
+  "expected": "Not raised: 42 is not reporting or has only just come back. SunCore keeps the current level until the value is stable."
  },
  {
   "lang": "en",
@@ -16711,6 +16739,12 @@
  },
  {
   "lang": "de",
+  "key": "safety.ha_starting",
+  "args": {},
+  "expected": "Pausiert: Home Assistant startet noch. SunCore wartet, bis die Geräte geladen sind."
+ },
+ {
+  "lang": "de",
   "key": "safety.heat_limit",
   "args": {
    "temperature_c": "abc",
@@ -17359,6 +17393,12 @@
  },
  {
   "lang": "de",
+  "key": "safety.reconnect_cooldown",
+  "args": {},
+  "expected": "Pausiert: Home Assistant ist wieder verbunden. Die Steuerung läuft gleich weiter."
+ },
+ {
+  "lang": "de",
   "key": "safety.release_deferred",
   "args": {},
   "expected": "Das Gerät wird in den vorherigen Zustand zurückgesetzt, sobald seine Schutzzeit abgelaufen ist."
@@ -17392,6 +17432,22 @@
   "key": "safety.repeated_failures",
   "args": {},
   "expected": "Mehrere Schreibvorgänge nacheinander fehlgeschlagen: Das Gerät pausiert."
+ },
+ {
+  "lang": "de",
+  "key": "safety.sensor_grace",
+  "args": {
+   "entity_id": "abc"
+  },
+  "expected": "Nicht erhöht: abc liefert gerade keinen Wert oder ist eben erst zurück. SunCore hält den aktuellen Stand, bis der Wert stabil ist."
+ },
+ {
+  "lang": "de",
+  "key": "safety.sensor_grace",
+  "args": {
+   "entity_id": 42
+  },
+  "expected": "Nicht erhöht: 42 liefert gerade keinen Wert oder ist eben erst zurück. SunCore hält den aktuellen Stand, bis der Wert stabil ist."
  },
  {
   "lang": "de",

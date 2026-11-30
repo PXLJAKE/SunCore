@@ -749,7 +749,9 @@ def test_site_fault_releases_everything_and_pauses_until_the_cooldown_ends() -> 
 
 
 def test_device_fault_pauses_and_releases_only_that_device() -> None:
-    h = make_harness(settings=ControlSettings(min_write_interval_s=1.0, default_settle_s=0))
+    h = make_harness(
+        settings=ControlSettings(min_write_interval_s=1.0, default_settle_s=0, device_grace_s=0)
+    )
     _take_over(h)
     h.clock.advance(5)
     faults = asyncio.run(h.gate.check_device("pool", {}, DeviceState(quality=Quality.UNAVAILABLE)))
@@ -1206,7 +1208,8 @@ def test_n1_a_deferred_release_is_not_re_deferred_on_every_tick() -> None:
     """A persisting device fault defers the release once, not once per tick."""
     dev = switch_device(min_run_s=600)
     h = make_harness(
-        devices=(dev,), settings=ControlSettings(min_write_interval_s=1.0, default_settle_s=0)
+        devices=(dev,),
+        settings=ControlSettings(min_write_interval_s=1.0, default_settle_s=0, device_grace_s=0),
     )
     _take_over(h)
     h.clock.advance(60)

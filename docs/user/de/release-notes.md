@@ -56,6 +56,13 @@ Die stabile App springt von 0.2.0 direkt auf 1.0.0.
   `timeseries.db` Schema 3). 0.2.0 startet darauf nicht und meldet „newer than the supported“.
   Mach vor dem Update eine Sicherung in Home Assistant; zurück geht es nur über diese Sicherung.
 - **Die stabile App ist nicht mehr als experimentell markiert.**
+- **Kurze Aussetzer pausieren ein Gerät nicht mehr.** Fehlt der Sensor oder die Steuer-Entity
+  eines Geräts kürzer als 60 Sekunden, behält das Gerät seinen Stand (SunCore erhöht in der Zeit
+  nichts), und nach einem Neustart von Home Assistant wartet SunCore, bis Home Assistant fertig
+  gestartet ist, bevor fehlende Entities als Störung zählen. Vorher hat jeder Neustart jedes
+  Gerät pausiert und je eine Benachrichtigung verschickt. Beide Zeiten sind Expertenparameter;
+  0 stellt das alte Verhalten wieder her. Siehe
+  [Ausfallsicherheit](surplus-control.md#6-ausfallsicherheit).
 
 ### Nur im Simulator geprüft
 

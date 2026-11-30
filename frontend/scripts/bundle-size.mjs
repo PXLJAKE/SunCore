@@ -10,7 +10,9 @@
 //     manifest (`dist/.vite/manifest.json`) by source file, see `bundle-classify.mjs`, never by
 //     hashed file names. Budget split pending maintainer decision; option A implemented
 //     (before the split the single total was 262.3 kB against 250 kB),
-//   * first paint (index.html plus its static import graph): 125 kB,
+//   * first paint (index.html plus its static import graph): 130 kB (125 kB until Phase 8;
+//     raised by maintainer decision on 2026-11-29 when three pause reasons of 8-A brought it
+//     to 125.06 kB),
 //   * every ECharts chunk (loaded on demand): 200 kB, and the chunks of one view together
 //     (`echarts-core` plus `echarts-plan` or `echarts-history`): 240 kB (Phase 5, decision 6),
 //   * ECharts must not be reachable from index.html through static imports.
@@ -21,7 +23,7 @@ import { expertFiles } from './bundle-classify.mjs';
 
 const BUDGET_BYTES = 260 * 1000;
 const EXPERT_BYTES = 30 * 1000;
-const FIRST_PAINT_BYTES = 125 * 1000;
+const FIRST_PAINT_BYTES = 130 * 1000;
 const ECHARTS_BYTES = 200 * 1000;
 const ECHARTS_VIEW_BYTES = 240 * 1000;
 const dist = new URL('../dist/', import.meta.url).pathname;

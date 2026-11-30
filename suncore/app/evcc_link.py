@@ -14,7 +14,8 @@ anything changes). evcc counts as alive only while the link is up **and** that v
 than 120 s by evcc's own clock and was received within 120 s; a stale retained value replayed
 after a reconnect therefore never makes a dead evcc look alive. A broker without a retained copy
 or an evcc that went silent make every read ``None`` / not alive: the driver reports its state
-unavailable, the watchdog trips the device and the gate releases it.
+unavailable; the gate refuses every raise at once (W1) and the watchdog trips the device after
+``device_grace_s``, upon which the gate releases it.
 """
 
 from __future__ import annotations

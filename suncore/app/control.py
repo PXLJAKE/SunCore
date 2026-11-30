@@ -141,6 +141,13 @@ log = structlog.get_logger(__name__)
 DEFAULT_POWER_SAVE_INTERVAL_S: Final = 300.0
 """The learned power models are saved this often (and on shutdown)."""
 DEVIATION_HISTORY: Final = 100
+HA_STATE_RUNNING: Final = "RUNNING"
+"""``get_config`` ``state`` of a Home Assistant that has finished starting (``CoreState.running``;
+the other values are ``NOT_RUNNING``, ``STARTING``, ``STOPPING``, ``FINAL_WRITE``, ``STOPPED``)."""
+STARTUP_POLL_TIMEOUT_S: Final = 2.0
+"""Longest wait for the answer to the start-up poll (never longer than a tick): the poll runs
+inside the tick, ahead of the plausibility checks, and must not hold them up for the command
+timeout of the connection (30 s)."""
 BATTERY_FLOW_SEEN_W: Final = 1.0
 """A battery flow above this counts as a measured battery (E6, review 6-I H3)."""
 CELSIUS: Final = "°C"
@@ -726,7 +733,12 @@ class ControlStack:
                 return
             await self._restore_models()
             await self.gate.recover(after_handover=self._after_handover)
+            # Home Assistant may still be loading its integrations (a host reboot starts both):
+            # ask it now, so a running server costs no pause; a starting one is asked again by
+            # every tick until it runs or the grace period is over.
+            self.gate.begin_startup()
             self.recovered = True
+        await self._poll_startup()
         self._notify()
 
     def start_ticking(self) -> None:
@@ -887,7 +899,32 @@ class ControlStack:
         if self._lost and self._connection.state is ConnectionState.CONNECTED:
             self._lost = False
             await self.gate.connection_restored()
+            await self._poll_startup()
         self._notify()
+
+    async def _poll_startup(self) -> None:
+        """While the start-up grace runs, ask Home Assistant whether it has finished starting.
+
+        ``get_config`` carries ``state`` (``CoreState``: ``RUNNING`` once every integration had
+        its chance to load; verified in research/ha-websocket-api.md). A server that does not
+        send the field gives no information: the grace ends and the strict checks apply, as
+        before Phase 8. A failed or slow call (``STARTUP_POLL_TIMEOUT_S``) leaves the grace
+        running until its time limit; the next tick asks again.
+        """
+        if not self.gate.startup_active():
+            return
+        timeout = min(STARTUP_POLL_TIMEOUT_S, self._settings.tick_s)
+        try:
+            config = await asyncio.wait_for(self._connection.get_config(), timeout)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            log.debug("control.startup_poll_failed", error=type(exc).__name__)
+            return
+        state = config.get("state")
+        if state is None or state == HA_STATE_RUNNING:
+            self.gate.ha_running()
+            self._notify()
 
     async def _disconnected(self) -> None:
         await self.gate.connection_lost()
@@ -978,6 +1015,7 @@ class ControlStack:
         """
         if self._lost:
             return None
+        await self._poll_startup()
         now = self._clock()
         samples = self.cache.samples(self.entity_ids)
         flows = None
