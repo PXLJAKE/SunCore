@@ -3,14 +3,14 @@
 Read this first in every session, then `CLAUDE.md` (once it exists) and the
 ADRs relevant to your task. Keep it short; history lives in git.
 
-**Last update:** 2026-11-29 (Phase 8, PR 8-C: state or action, on 8-B; `main` is the
-**1.0 release candidate** `0.3.0-beta.212`, not tagged) ·
+**Last update:** 2026-12-01 (Phase 8: 8-A, 8-B and 8-C are merged; `main` is the
+**1.0 release candidate**, beta channel `0.3.0-beta.236`, not tagged) ·
 **Phase:** 8, robustness and an understandable plan ([`plans/phase-8.md`](plans/phase-8.md)),
 started on the maintainer's findings of 2026-11-29. Phases 1 to 7 are merged into `main`.
 The acceptance on the maintainer's system (plan phase 7, section 6, H0 to H7) is still open,
 because no PV surplus, wallbox, heat pump, §14a box or backup switch was available in the
 sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
-**Branch:** `claude/project-thread-k8goij` (PR 8-A, base `main`); 8-B and 8-C follow on it
+**Branch:** none open for Phase 8; the next plan PR is 8-D
 
 ## Phase 8 (running)
 
@@ -135,6 +135,10 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
     and "Planned next" (actions only, or "nothing is planned", with "no solar surplus is
     expected" where that is the cause) in Now and Plan.
   - HA sensor `next_action`: actions only; "Nothing planned" for a plan without one.
+  - Fix after the merge: the panel's "now" followed only its minute tick, so a plan that began at
+    the quarter hour just started met a "now" from before it and the card said "the plan says
+    nothing about this moment" for up to a minute (in the demo, at 60 times the speed, almost
+    always). The plan store now moves "now" at every fetch (`planClock.svelte.test.ts`).
   - Tests: `tests/planner/test_reason_kinds.py`, `tests/app/test_ha_site_values.py`,
     `frontend/src/lib/plan/model.test.ts` with the reconstructed plan of 2026-11-29, E2E in
     `plan.spec.ts` and `battery.spec.ts`.
