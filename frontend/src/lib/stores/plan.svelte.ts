@@ -38,7 +38,10 @@ export class PlanStore {
 
   /** Server clock minus browser clock at the last fetch (ms). */
   private offsetMs = 0;
-  /** Bumped once a minute so "now" moves on between fetches. */
+  /**
+   * Bumped once a minute so "now" moves on between fetches, and at every fetch: a plan that starts
+   * at the quarter hour just begun must not meet a "now" from before it.
+   */
   private tick = $state(0);
   private clock: ReturnType<typeof setInterval> | null = null;
   private seen = -1;
@@ -53,6 +56,7 @@ export class PlanStore {
       this.view = view;
       this.status = status;
       this.offsetMs = Date.parse(view.generated_at) - Date.now();
+      this.tick += 1;
       this.startClock();
       this.error = null;
     } catch (e) {
