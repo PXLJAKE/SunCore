@@ -150,6 +150,31 @@ README; PyPI wheel `open-meteo-solar-forecast 0.1.32`:
   the library (`coordinator.py:230-233`), which uses the Open-Meteo API convention
   (see the built-in fallback section).
 
+### Helios Forecast (HACS, `ReikanYsora/Helios-Forecast`)
+
+A PV forecast that learns from the plant's own production (README). Read on 2026-12-14 from the
+README and from a running installation (2026.9.6, the maintainer's Home Assistant); the
+integration source was not read.
+
+- **Domain `helios_forecast`** (`manifest.json` as served by the running instance: config flow,
+  `integration_type service`, `iot_class cloud_polling`, `after_dependencies: [energy]`).
+- **Sensors**: power now / now (high) / now (low) / next hour, peak power day 1–7 (all W,
+  `device_class power`, `state_class measurement`), energy this hour / next hour / today
+  remaining / day 1–7 (kWh), peak time day 1–7, weather values (irradiance, cloud cover,
+  temperature, wind, snow), reliability and trend. **No translation keys** in the registry;
+  `unique_id` = `<entry_id>_<key>` (e.g. `_power_now`), entity ids
+  `sensor.helios_forecast_<key>` by default.
+- **Series**: `sensor.helios_forecast_power_now` attribute `forecast` = list of
+  `{datetime, watts, p10, p90}`, ISO 8601 with the local offset, 15-minute spacing, from local
+  midnight today to the end of a seven-day horizon (~670 points); `p10`/`p90` are `null` on some
+  points (learning phase, edges of the day). The irradiance sensor has its own hourly
+  `forecast` (`{datetime, ghi}`).
+- **Actions** (README): `helios_forecast.get_forecast` (response `forecast`, same fields,
+  optional `config_entry_id`) and `get_battery_soc_forecast`. Not on SunCore's action
+  allowlist; the attribute is enough.
+- **Template**: `helios_forecast.pv` reads the attribute (`W`, 15 min, P10/P90); the role is
+  matched by `entity_id_pattern` because a dozen sensors share platform, class and unit.
+
 ### Built-in fallback: Open-Meteo API + plant model
 
 Open-Meteo: free for non-commercial and open-source use, fair use, contact

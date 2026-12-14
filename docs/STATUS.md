@@ -145,6 +145,20 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
   - Open: warnings (target shortfalls) are states and no longer list entries; the honest
     evening target follows in 8-D. Documentation screenshots show the old card until the
     design pass.
+- **Helios Forecast template (outside the plan, maintainer's request 2026-12-14)** - the
+  maintainer runs Helios Forecast because it learns from his plant and should fit better than
+  Forecast.Solar and Solcast.
+  - New forecast template `helios_forecast.pv`: attribute `forecast` of "Power now", points
+    `{datetime, watts, p10, p90}` in W every 15 minutes, P10/P90 where the integration has them
+    (a null band stays unknown).
+  - Matcher criterion `entity_id_pattern` (additive, schema v1): Helios entities have no
+    translation key and a dozen share platform, class and unit; the role takes
+    `sensor.<device>_power_now`.
+  - Simulator: three Helios power sensors (one with the curve), so the device scenarios whose
+    power role lists every power sensor of the house list them too.
+  - Tests: `tests/forecast/test_pv_adapter.py` with points copied from the running
+    installation, `tests/templates/test_matcher.py`, conformance scenario
+    `tests/scenarios/forecast/helios_forecast.pv.yaml`.
 
 ## 1.0 candidate (7-P, branch `phase-7/p-release`)
 
@@ -2253,6 +2267,7 @@ Each was built with the proposed default; the answer may change that default.
 | evcc REST API paths | `research/competitors.md` | not needed: the MQTT API is verified from source and sufficient |
 | Solcast day sensors d3/d4: translation keys `total_kwh_forecast_d3`/`_d4` from the research notes; the date-time format the fallback action `query_forecast_data` accepts for `start_date_time`/`end_date_time` (SunCore sends ISO 8601 with offset) | `templates/forecast/solcast.pv.yaml`, `suncore/forecast/pv/adapter.py` | maintainer's HA with Solcast |
 | Open-Meteo Solar Forecast: translation key assumed equal to the description key (the CC BY 4.0 attribution is shown in the plan view since 4-H) | `templates/forecast/open_meteo_solar_forecast.pv.yaml` | a running integration |
+| Helios Forecast: attribute shape seen on one installation (2026.9.6), source not read; a point read as the average power of the 15 minutes from its `datetime`; the role found by entity id (`..._power_now`), so a renamed entity is not offered | `templates/forecast/helios_forecast.pv.yaml` | the integration source; the maintainer's HA after the template is in the beta |
 | Forecast.Solar `wh_hours`/`watt_hours_period` keys read as period *start* (vendor API unreachable) | `templates/forecast/forecast_solar.pv.yaml`, `suncore/forecast/pv/parsing.py` | live comparison with the integration's sensors |
 | Supervisor proxy forwards `energy/solar_forecast` | `suncore/ha/` (`fetch_solar_forecast`) | first run on HA OS |
 | PV calibration constants (classes kt 0.3/0.65, shrink k = 16, decay 0.98, factor 0.5–1.5) and the clipping thresholds (plateau ±0.3 % for ≥ 1 h on ≥ 2 days; export within max(3 %, 50 W)) are reasoned, not fitted to real data | `suncore/forecast/pv/` | 30+ days of the maintainer's data |

@@ -8,10 +8,10 @@ the user are exactly the ones that decided the ranking:
 
 ``detect.criterion.<name>`` with ``<name>`` one of ``domain``, ``device_class``, ``units``,
 ``unit_pattern``, ``platforms``, ``translation_key``, ``translation_key_pattern``,
-``state_class``, ``same_device`` (matcher criteria), ``name`` (a role keyword occurs in the
-entity name or id; a weak tie-breaker only) and ``name_affinity`` (template roles only: the
-candidate's device name or friendly name contains the name of the device the user already
-mapped, see :func:`detect_template_role`).
+``entity_id_pattern``, ``state_class``, ``same_device`` (matcher criteria), ``name`` (a role
+keyword occurs in the entity name or id; a weak tie-breaker only) and ``name_affinity``
+(template roles only: the candidate's device name or friendly name contains the name of the
+device the user already mapped, see :func:`detect_template_role`).
 
 Entities that are disabled, hidden or of entity category ``config``/``diagnostic`` never
 appear: a diagnostic "grid power" mirror or a hidden duplicate is not what a user wants to
@@ -53,6 +53,7 @@ CRITERION_KEYS: Final[Mapping[str, str]] = {
     "platforms": "detect.criterion.platforms",
     "translation_key": "detect.criterion.translation_key",
     "translation_key_pattern": "detect.criterion.translation_key_pattern",
+    "entity_id_pattern": "detect.criterion.entity_id_pattern",
     "state_class": "detect.criterion.state_class",
     "same_device": "detect.criterion.same_device",
     "name": "detect.criterion.name",

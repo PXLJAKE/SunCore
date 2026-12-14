@@ -133,6 +133,35 @@ def test_translation_key_pattern_is_anchored() -> None:
         assert match_role(LG_ENERGY, meta(key)) is None
 
 
+def test_entity_id_pattern_picks_one_of_many_alike_sensors() -> None:
+    # Helios Forecast: a dozen power sensors in W, none with a translation key.
+    helios = EntityMatcher(
+        domain="sensor",
+        platforms=["helios_forecast"],
+        entity_id_pattern=r"sensor\.[a-z0-9_]*power_now(_\d+)?",
+        device_class="power",
+        units=["W"],
+    )
+
+    def meta(entity_id: str) -> EntityMeta:
+        return EntityMeta.of(entity_id, platform="helios_forecast", device_class="power", unit="W")
+
+    for eid in ("sensor.helios_forecast_power_now", "sensor.helios_forecast_power_now_2"):
+        assert matched_criteria(helios, meta(eid)) == (
+            "domain",
+            "device_class",
+            "platforms",
+            "entity_id_pattern",
+            "units",
+        )
+    for eid in (
+        "sensor.helios_forecast_power_now_high",
+        "sensor.helios_forecast_power_next_hour",
+        "sensor.helios_forecast_peak_power_day_1",
+    ):
+        assert match_role(helios, meta(eid)) is None
+
+
 def test_unit_pattern() -> None:
     matcher = EntityMatcher(domain="sensor", unit_pattern=r"[A-Z]{3}/kWh")
     assert matched_criteria(matcher, EntityMeta.of("sensor.p", unit=" EUR/kWh ")) == (
