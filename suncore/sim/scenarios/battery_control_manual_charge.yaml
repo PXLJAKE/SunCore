@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+name: battery_control_manual_charge
+description: A winter night without any plan. The user charges the battery from the grid by hand through an integration that offers a charge power, a target SoC and a start switch (Kostal Plenticore Battery Control). SunCore hands over the target and the power, turns the switch on, ends the charge at the target and restores the user's own values.
+start: "2026-12-07T01:00:00+01:00"
+duration_s: 7200
+step_s: 10
+house:
+  seed: 7
+  load: {noise_fraction: 0.05}
+  battery: {capacity_wh: 10000, max_charge_w: 5000, max_discharge_w: 5000, initial_soc_pct: 30}
+  inverter:
+    adapter: battery_control
+control:
+  import_limit_w: 12000
+battery:
+  mode: automatic

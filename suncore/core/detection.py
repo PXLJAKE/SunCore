@@ -72,3 +72,16 @@ class EnergySuggestions:
     the choices for ``ForecastSourceConfig.config_entry_id`` of a Forecast.Solar source."""
     solar_forecast_labels: Mapping[str, str] = field(default_factory=dict)
     """Readable labels of those entries from the device registry (may lack some entries)."""
+
+
+@dataclass(frozen=True, slots=True)
+class BatteryAdapterSuggestion:
+    """A battery adapter that fits the installed entities (ADR-0024). Never applied silently."""
+
+    template_id: str
+    name: str
+    """Catalogue key of the template's name."""
+    entities: Mapping[str, str]
+    """Role -> entity id."""
+    grid_charge: bool
+    """The mapped entities can charge the battery from the grid."""

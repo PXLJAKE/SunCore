@@ -23,6 +23,14 @@ Sequence: before the first limit the fallback registers 1284 / 1286 get the batt
 Release stops the heartbeat and writes the battery's own limits to 1280 / 1282 explicitly; a
 dead SunCore leaves the inverter in its own control after the timeout.
 
+**Grid charging (§3.4, ADR-0024)**, only with the role ``charge_setpoint`` mapped: register 1034 is
+the DC charge power set-point (W, negative = charge). While SunCore charges, it writes *only* 1034,
+at least twice per ``setpoint_timeout_s`` (the time set in the inverter's web server, not readable).
+Any further write to an external battery register keeps the last set-point in force, so a charge
+ends with one write of 0 W and then **silence** for the timeout plus a margin: :meth:`refusal`
+answers ``safety.battery_setpoint_settling`` and nothing is written. The same silence follows a
+start, because a set-point of an earlier process may still be in force.
+
 ``modbus.write_register`` is a **write** action of this adapter only: it goes through the same
 rate-limited ``ServiceCaller.write`` as every device write and is never a read-only action.
 
@@ -33,6 +41,8 @@ until ``battery.fallback_measured``); the U32 word order; the modbus hub set-up 
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from typing import Final
 
 from suncore.core.battery import (
@@ -44,7 +54,12 @@ from suncore.core.battery import (
     ModbusByteOrder,
     ModbusLink,
 )
-from suncore.core.battery_adapter import KOSTAL_MODBUS_ROLES, BatteryAdapterSpec, ModbusRegisterSpec
+from suncore.core.battery_adapter import (
+    CHARGE_SETPOINT_ROLE,
+    KOSTAL_MODBUS_ROLES,
+    BatteryAdapterSpec,
+    ModbusRegisterSpec,
+)
 from suncore.core.decisions import Action, Intent, Reason
 from suncore.devices.battery.base import BatteryDriver
 from suncore.devices.battery.modbus_codec import float32_words, uint32_words
@@ -58,6 +73,9 @@ DEFAULT_MODBUS_SETTLE_S: Final = 15.0
 
 REASON_EXTERNAL_CONTROL_OFF: Final = "safety.battery_external_control_off"
 REASON_BYTE_ORDER_MISMATCH: Final = "safety.battery_byte_order_mismatch"
+REASON_SETPOINT_SETTLING: Final = "safety.battery_setpoint_settling"
+SETPOINT_MARGIN_S: Final = 15.0
+"""Silence after a set-point beyond the inverter's timeout (a late write, a proxy's retry)."""
 _BYTE_ORDER: Final = {0: ModbusByteOrder.LITTLE, 1: ModbusByteOrder.BIG}
 """Register 5: ``0x00`` little-endian (CDAB), ``0x01`` big-endian (ABCD)."""
 
@@ -72,6 +90,7 @@ class KostalModbusDriver(BatteryDriver):
         *,
         write: ServiceWriter,
         states: StateLookup,
+        clock: Callable[[], datetime] | None = None,
     ) -> None:
         if spec.modbus is None:
             msg = "kostal_modbus: the template has no register map"
@@ -88,6 +107,18 @@ class KostalModbusDriver(BatteryDriver):
         self._registers: ModbusRegisterSpec = spec.modbus
         self._link: ModbusLink = settings.modbus
         self._fallback_written: tuple[float, float] | None = None
+        self._clock = clock if clock is not None else lambda: datetime.now(UTC)
+        self._setpoint: int | None = (
+            spec.modbus.charge_setpoint if CHARGE_SETPOINT_ROLE in settings.entities else None
+        )
+        self._charging = False
+        """A charge set-point of this adapter may be in force (set before the first write)."""
+        self._setpoint_at: datetime | None = None
+        self._wrote = False
+        """This process applied a state (else a set-point in 1034 is an earlier process's)."""
+        self._silent_until: datetime | None = None
+        if self._setpoint is not None:
+            self._be_silent()
         timeout = self._link.fallback_timeout_s
         if not (
             self._registers.fallback_timeout_min_s
@@ -99,17 +130,20 @@ class KostalModbusDriver(BatteryDriver):
 
     @property
     def capabilities(self) -> frozenset[BatteryCapability]:
-        return frozenset(
-            {
-                BatteryCapability.CHARGE_LIMIT,
-                BatteryCapability.DISCHARGE_LIMIT,
-                BatteryCapability.HARDWARE_FALLBACK,
-            }
-        )
+        caps = {
+            BatteryCapability.CHARGE_LIMIT,
+            BatteryCapability.DISCHARGE_LIMIT,
+            BatteryCapability.HARDWARE_FALLBACK,
+        }
+        if self._setpoint is not None:
+            caps.add(BatteryCapability.GRID_CHARGE)
+        return frozenset(caps)
 
     @property
     def heartbeat_s(self) -> float | None:
-        return self._link.heartbeat_s
+        if self._setpoint is None:
+            return self._link.heartbeat_s
+        return min(self._link.heartbeat_s, self._link.setpoint_timeout_s / 2)
 
     @property
     def link(self) -> ModbusLink:
@@ -125,7 +159,35 @@ class KostalModbusDriver(BatteryDriver):
             return None
         return charge, discharge
 
+    def _be_silent(self) -> None:
+        self._silent_until = self._clock() + timedelta(
+            seconds=self._link.setpoint_timeout_s + SETPOINT_MARGIN_S
+        )
+
+    def _setpoint_expired(self) -> bool:
+        """No set-point was written for the timeout plus margin (the gate let go after an
+        override, without a release): the inverter left external control by itself."""
+        at = self._setpoint_at
+        span = timedelta(seconds=self._link.setpoint_timeout_s + SETPOINT_MARGIN_S)
+        return at is None or self._clock() - at > span
+
+    def _setpoint_charge_w(self) -> float | None:
+        """The charge power register 1034 shows (it keeps the last value after a fallback)."""
+        value = self.value_of(CHARGE_SETPOINT_ROLE)
+        return None if value is None else max(0.0, -value)
+
     def refusal(self) -> Reason | None:
+        refused = self._precondition()
+        if refused is not None or self._silent_until is None:
+            return refused
+        left = (self._silent_until - self._clock()).total_seconds()
+        if left <= 0:
+            self._silent_until = None
+            return None
+        return Reason(key=REASON_SETPOINT_SETTLING)
+
+    def _precondition(self) -> Reason | None:
+        """Register 1080 and the byte order."""
         value = self.value_of("external_control")
         expected = self._registers.external_control_value
         if value is None or round(value) != expected:
@@ -164,7 +226,12 @@ class KostalModbusDriver(BatteryDriver):
         if own is not None:
             charge, discharge = min(own[0], charge), min(own[1], discharge)
         return BatteryRanges(
-            max_charge_w=FieldRange(0.0, charge), max_discharge_w=FieldRange(0.0, discharge)
+            max_charge_w=FieldRange(0.0, charge),
+            max_discharge_w=FieldRange(0.0, discharge),
+            # Without the battery's own limit (1076) nothing is known about what it may take.
+            grid_charge_w=FieldRange(0.0, charge)
+            if self._setpoint is not None and own is not None
+            else None,
         )
 
     def prepared(self) -> bool:
@@ -188,16 +255,36 @@ class KostalModbusDriver(BatteryDriver):
         own = self.own_limits()
         if own is None:
             return None
-        return BatteryAction(max_charge_w=own[0], max_discharge_w=own[1])
+        return BatteryAction(
+            max_charge_w=own[0],
+            max_discharge_w=own[1],
+            grid_charge_w=None if self._setpoint is None else 0.0,
+        )
 
     async def read_back(self) -> Action | None:
+        applied = self._applied
+        if self._charging and applied is not None:
+            # §3.4: only the set-point is written and in force; 1280/1282 show older values.
+            grid = self._setpoint_charge_w()
+            if grid is None:
+                return None
+            return applied.model_copy(update={"grid_charge_w": grid})
         charge = self.value_of("charge_limit")
         discharge = self.value_of("discharge_limit")
         if charge is None or discharge is None:
             return None
-        return BatteryAction(max_charge_w=max(0.0, charge), max_discharge_w=max(0.0, discharge))
+        # 1034 keeps its last value after the inverter fell back, so it says nothing here.
+        return BatteryAction(
+            max_charge_w=max(0.0, charge),
+            max_discharge_w=max(0.0, discharge),
+            grid_charge_w=None if self._setpoint is None else 0.0,
+        )
 
     # --- writing ------------------------------------------------------------------------------
+
+    def _interrupted_charge(self) -> bool:
+        """Released without an ``apply`` of this process (a restart) while 1034 shows a charge."""
+        return not self._wrote and (self._setpoint_charge_w() or 0.0) > 0
 
     async def _register(self, address: int, words: list[int]) -> None:
         await self.service(
@@ -237,6 +324,11 @@ class KostalModbusDriver(BatteryDriver):
         await self._float(self._registers.max_charge, charge)
         await self._float(self._registers.max_discharge, discharge)
 
+    async def _write_setpoint(self, charge_w: float) -> None:
+        assert self._setpoint is not None
+        self._setpoint_at = self._clock()
+        await self._float(self._setpoint, -charge_w if charge_w > 0 else 0.0)
+
     async def apply(self, intent: Intent) -> str | None:
         action = self.battery_action(intent)
         refusal = self.refusal()
@@ -244,18 +336,31 @@ class KostalModbusDriver(BatteryDriver):
             raise WriteRefusedError(refusal.key)
         if not self.prepared():
             raise WriteRefusedError("the fallback registers are not confirmed")
+        grid = action.grid_charge_w or 0.0
+        if self._charging and grid <= 0:
+            if not self._setpoint_expired():
+                raise WriteRefusedError("a charge set-point is in force: release it first")
+            self._charging = False
+        self._wrote = True
         self.begin()
-        await self._write_limits(action)
+        if grid > 0:
+            self._charging = True
+            await self._write_setpoint(grid)
+        else:
+            await self._write_limits(action)
         self._applied = action
         return self.last_context_id()
 
     async def keep_alive(self) -> None:
-        """Re-write the held limits (only while the gate's lease holds)."""
+        """Re-write the held limits or set-point (only while the gate's lease holds)."""
         action = self._applied
         if action is None or self.refusal() is not None:
             return
         self.begin()
-        await self._write_limits(action)
+        if self._charging:
+            await self._write_setpoint(action.grid_charge_w or 0.0)
+        else:
+            await self._write_limits(action)
 
     async def release(self, baseline: Action | None) -> None:  # noqa: ARG002 - see below
         """Stop the heartbeat and give the inverter its own limits back explicitly.
@@ -263,9 +368,17 @@ class KostalModbusDriver(BatteryDriver):
         The release target of §3.5 is the battery's own limits (the fallback values), not the
         takeover read-back of 1280 / 1282, which may hold a stale foreign value. Without the
         own limits nothing is written: the stopped heartbeat lets the inverter fall back.
+
+        A charge set-point (§3.4) ends with 0 W and silence instead. 0.0 has the same words in
+        either byte order, so it is sent whatever the precondition sensors show.
         """
         self._applied = None
         self.begin()
+        if self._setpoint is not None and (self._charging or self._interrupted_charge()):
+            await self._write_setpoint(0.0)  # raises = still charging: the gate retries
+            self._charging = False
+            self._be_silent()
+            return
         if self.refusal() is not None:
             return  # nothing can be written; the stopped heartbeat lets the inverter fall back
         own = self.fallback_limits()

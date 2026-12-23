@@ -41,6 +41,7 @@ drift).
 | forecast | `open_meteo_solar_forecast.pv` | Open-Meteo Solar Forecast (HACS), `wh_period_15m` (Wh per 15 min), P50 only | from integration source (tag 0.1.33) |
 | forecast | `generic.pv_forecast` | any sensor attribute with points `{start, power_w}` (copy and adapt for others) | SunCore's own contract |
 | battery | `generic.battery` | battery limits through number entities (min SoC, charge/discharge caps, grid-charge power), driver `generic` | generic, simulator only (`UNVERIFIED`: no hardware) |
+| battery | `kostal.plenticore_battery_control` | KOSTAL PLENTICORE through the custom integration `kostal_modbus_control`: charge power, start switch, maximum SoC, discharge block (ADR-0024), driver `generic` | from integration source; simulator only |
 | battery | `kostal.plenticore` | KOSTAL PLENTICORE through the core integration: min SoC only (reserve floor, discharge lock), driver `kostal_plenticore` | from integration source; no write made on hardware yet |
 | battery | `kostal.plenticore_g3_modbus` | KOSTAL PLENTICORE G3 §3.5 limits through `modbus.write_register` with the inverter's fallback timer, driver `kostal_modbus` | from the vendor document; simulator only, capped at assisted until the fallback is measured |
 | inverter | `generic.inverter_limit` | any `number` entity with the export limit (W/kW) or the AC output limit (%), driver `generic_number` | generic, simulator only (`UNVERIFIED`: no hardware) |
@@ -80,7 +81,7 @@ unverified: []                     # facts you could not verify; required if tes
   `power_setpoint`, `temperature_setpoint`, `hvac_modes`, `preset_modes`, `fan_modes`,
   `price_now`, `price_curve`, `pv_curve`, `pv_quantiles`, `feed_in_tiers`,
   `negative_price_rule`, and for batteries `battery_soc`, `min_soc_limit`, `charge_limit`,
-  `discharge_limit`, `grid_charge`, `battery_modes`, `hardware_fallback`. Where a validator can
+  `max_soc_limit`, `discharge_limit`, `grid_charge`, `battery_modes`, `hardware_fallback`. Where a validator can
   check the claim (for example `pv_quantiles` needs `p10_field` and `p90_field`) an unfounded
   one is an error.
 - Devices write through the role(s) named by `defaults.control` (`on_off`, `steps`,
@@ -115,7 +116,10 @@ unverified: []                     # facts you could not verify; required if tes
   expresses: `min_soc` (number in %), `max_charge` / `max_discharge` /
   `grid_charge_power` (number in W, kW or %), `mode` (select; every option has a
   `meaning`: `auto` - exactly one, the release baseline -, `force_charge`,
-  `no_discharge`, `no_charge`, `other`) or `force_charge` (switch). The control kind
+  `no_discharge`, `no_charge`, `other`), `force_charge` (switch), `max_soc` (number in %, the target
+  handed over with a grid charge), `block_discharge` (switch) or `foreign_control` (switch that is
+  never written; while it is on SunCore does not write). A `force_charge` switch together with a
+  `grid_charge_power` number charges at that power. The control kind
   fixes the entity domain (`number`, `select`, `switch`). `driver` picks the adapter:
   `generic` (default, the `controls`), `kostal_plenticore` (exactly one `min_soc` control) or
   `kostal_modbus` (no `controls`; a `modbus` register map and the read-back roles
@@ -178,3 +182,4 @@ Every addition is recorded below with the SunCore version that introduced it.
 | 0.7.0 (unreleased, Phase 6, PR 6-B) | Device templates (all additive, ADR-0017): new `defaults.control` kinds `charger` (roles `role` current in A, optional `enable_role`, `phases_role` with `phase_option_1`/`phase_option_3`, `min_current_a` 6, `max_current_a`, `phases`, `phase_switching`, `voltage_v`, `phase_switch_pause_s` 120, `max_phase_switches_per_hour` 4; device kind `wallbox`), `sg_ready` (`contact_a`, `contact_b`, contact pairs `normal`, `intensified`, optional `forced` with `allow_forced`, `min_dwell_s` ≥ 600; state 1 has no step; device kind `heat_pump`) and `loadpoint` (evcc `loadpoint_id`, `vehicle`, `topic_prefix` `evcc`; no entity role; device kind `wallbox`); optional `defaults.ev`, `defaults.program` and `defaults.thermal` (COP curve with the template's `source`). New capabilities `ev_charging`, `phase_switching`, `sg_ready`, `remote_start` (device templates) and `export_limit`, `ac_limit`, `backup_state` (reserved for the inverter roles of battery templates, PR 6-G; rejected on device templates). Devices of the new controls run at most assisted until the user confirms the behaviour (`DeviceConfig.behaviour_confirmed`). |
 | 0.7.0 (unreleased, Phase 6, PR 6-L) | Device templates (additive): new `defaults.control` kind `notify` (no role; only with `defaults.program.start_method: notify`). `program.resume_confirmed` is checked on the device, not on the template, so a template can default to `start_method: plug`. |
 | 0.7.0 (unreleased, Phase 6, PR 6-G) | New template kind `inverter` (`inverter.schema.json`, additive): one role `limit`, `driver` (`generic_number`, `kostal_rest`, `kostal_modbus`), optional `limit_capability`, `min`, `max`, `settle_s` (default 10), `volatile`, `modbus_register`, `default_pct`. The capabilities `export_limit` and `ac_limit` are used by inverter templates (not by battery templates as reserved in 6-B). |
+| 0.7.0 (unreleased, ADR-0024) | Battery templates (additive): control kinds `max_soc`, `block_discharge`, `foreign_control`, capability `max_soc_limit`; the `kostal_modbus` driver takes the optional roles `charge_setpoint` and `phase_current_l1..l3`. Every matcher takes an optional `entity_id_pattern` (full match, for integrations without translation keys) and every role an optional `prefer` (id patterns that rank suggestions, never a requirement). |

@@ -31,6 +31,8 @@ class Capability(StrEnum):
     # Phase 4 (battery kind, additive):
     BATTERY_SOC = "battery_soc"
     MIN_SOC_LIMIT = "min_soc_limit"
+    MAX_SOC_LIMIT = "max_soc_limit"
+    """A charge target the inverter side keeps by itself (ADR-0024)."""
     CHARGE_LIMIT = "charge_limit"
     DISCHARGE_LIMIT = "discharge_limit"
     GRID_CHARGE = "grid_charge"

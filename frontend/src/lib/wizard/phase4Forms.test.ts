@@ -59,8 +59,17 @@ const FULL_BATTERY: BatterySettings = {
   morning_buffer_pct: 30,
   bridge_next_day: false,
   autarky_weight_per_kwh: 0.02,
-  modbus: { hub: 'kostal', slave: 71, byte_order: 'big', heartbeat_s: 15, fallback_timeout_s: 60 },
+  modbus: {
+    hub: 'kostal',
+    slave: 71,
+    byte_order: 'big',
+    heartbeat_s: 15,
+    fallback_timeout_s: 60,
+    setpoint_timeout_s: 90,
+  },
   fallback_measured: true,
+  setpoint_measured: true,
+  phase_limit_a: 35,
 };
 
 describe('battery form', () => {
@@ -75,6 +84,8 @@ describe('battery form', () => {
       entities: {},
       modbus: null,
       fallback_measured: false,
+      setpoint_measured: false,
+      phase_limit_a: null,
       grid_charge: { enabled: false, max_price: null, schedule: null },
     };
     const form = batteryFormFromConfig(FULL_BATTERY);

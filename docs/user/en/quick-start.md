@@ -296,7 +296,7 @@ control, grid limits and entities in Home Assistant, but **none of it has ever r
 real hardware**: that is what your shadow-mode run is for. Every device starts in shadow
 mode. A Kostal Modbus battery is capped at assisted mode until the inverter's fallback timer
 has been measured, and the inverter limit stays off until it has been verified (the panel has no
-verification dialog yet). Kostal Plenticore cannot be told to charge from the grid. Home
+verification dialog yet). Charging from the grid has only run in the simulator. Home
 Assistant shows the EV, heat pump and
 program values read only (no commands for them yet), and there is no companion integration and no
 custom Lovelace card (a [dashboard recipe](dashboard-recipe.md) with built-in cards is planned).

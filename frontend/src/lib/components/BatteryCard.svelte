@@ -10,6 +10,7 @@
   import Chip from '../ui/Chip.svelte';
   import ToggleGroup from '../ui/ToggleGroup.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
+  import ManualCharge from './ManualCharge.svelte';
   import ReasonList from './ReasonList.svelte';
 
   interface Props {
@@ -33,6 +34,7 @@
     charge_limit: 'bcard.cap.charge_limit',
     discharge_limit: 'bcard.cap.discharge_limit',
     grid_charge: 'bcard.cap.grid_charge',
+    max_soc: 'bcard.cap.max_soc',
     hardware_fallback: 'bcard.cap.hardware_fallback',
   };
   const ACTIVITY: Partial<Record<Activity, MessageKey>> = {
@@ -66,6 +68,8 @@
     }
     if (a.grid_charge_w != null)
       rows.push({ key: 'bcard.limit.grid_charge', value: tPower(a.grid_charge_w) });
+    if (a.max_soc_pct != null)
+      rows.push({ key: 'bcard.limit.max_soc', value: tPercent(a.max_soc_pct) });
     return rows;
   }
 
@@ -213,6 +217,10 @@
   {/if}
   {#if battery.mode_capped}
     <p class="notice info" data-testid="battery-cap-note">{t('bcard.cap_fallback')}</p>
+  {/if}
+
+  {#if battery.capabilities.includes('grid_charge')}
+    <ManualCharge {battery} />
   {/if}
 
   {#if error}

@@ -6,7 +6,9 @@ The battery is the first asset SunCore writes to that can **cause grid import on
 reserve). ADR-0013 replaces the Phase 3 rule "no SunCore-caused import" for the battery - and
 only for the battery - by a bounded exception: a battery action that can cause import is
 accepted only when a *fresh* plan interval covering ``now`` explicitly allows it and every
-live bound holds at execution time. Devices keep the Phase 3 rule unchanged.
+live bound holds at execution time. ADR-0024 adds one more permission for grid charging: the
+user's own **manual charge** (power, target SoC, end time), which replaces the plan and price
+conditions and nothing else. Devices keep the Phase 3 rule unchanged.
 
 Everything here is pure: the gate builds a :class:`BatteryContext` from the intent, the
 adapter's capabilities and live ranges, the takeover baseline, the live flows, the plan band
@@ -23,7 +25,7 @@ Signs and units per ``core/units.py``: grid + = import, battery + = charging, W 
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, tzinfo
 from typing import Final, Protocol, runtime_checkable
@@ -32,11 +34,14 @@ from suncore.core.balance import FlowSnapshot
 from suncore.core.battery import (
     BATTERY_ACTION_FIELDS,
     FIELD_CAPABILITY,
+    SOC_FIELDS,
     BatteryAction,
     BatteryCapability,
     BatteryModel,
     BatteryRanges,
     GridChargePolicy,
+    ManualCharge,
+    PhaseGuard,
     action_fields,
     round_up_to_step,
 )
@@ -80,6 +85,23 @@ class BatteryActuator(Actuator, Protocol):
     @property
     def heartbeat_s(self) -> float | None:
         """Re-write period of an accepted state while the lease holds (``None`` = none)."""
+        ...
+
+    def charging(self) -> bool:
+        """SunCore started a grid charge and every write of it went through."""
+        ...
+
+    def memory(self) -> dict[str, float]:
+        """User settings at takeover that a ``BatteryAction`` cannot express (persisted)."""
+        ...
+
+    def recall(self, memory: Mapping[str, float], held: BatteryAction | None) -> None:
+        """Before a release: what :meth:`memory` returned and the state SunCore held, for an
+        adapter that was restarted since."""
+        ...
+
+    def forget(self) -> None:
+        """SunCore let go without writing: whatever the entities show now is not SunCore's."""
         ...
 
     def ranges(self) -> BatteryRanges:
@@ -127,6 +149,14 @@ def _no_price(_: datetime) -> float | None:
     return None
 
 
+def _no_manual(_: datetime) -> ManualCharge | None:
+    return None
+
+
+def _no_phases() -> PhaseGuard | None:
+    return None
+
+
 def _default_plan(_: datetime) -> Plan:
     return Plan.default()
 
@@ -150,6 +180,12 @@ class BatteryGateConfig:
     plan: PlanSource = _default_plan
     import_price: PriceSource = _no_price
     watch: BatteryWatch | None = None
+    manual: Callable[[datetime], ManualCharge | None] = _no_manual
+    """The user's running manual charge (ADR-0024), if any."""
+    phases: Callable[[], PhaseGuard | None] = _no_phases
+    """``battery.phase_limit_a`` with the live phase currents (``None`` = not configured)."""
+    setpoint_verified: bool = True
+    """Until it is set, *planned* grid charging is at most proposed (ADR-0024 decision 7)."""
 
 
 # --- context ---------------------------------------------------------------------------------
@@ -225,6 +261,10 @@ class BatteryContext:
     """PR 6-I (E6): an EV charger under SunCore's control may draw grid power now (mode
     ``now``/``min_pv``, or a fresh ``target`` band with grid power); the house battery must
     not discharge into it, so a discharge lock is allowed (B4) while this holds."""
+    manual: ManualCharge | None = None
+    """The user's manual charge (ADR-0024): replaces the plan and price conditions of B3."""
+    phases: PhaseGuard | None = None
+    """The per-phase limit of the house connection (``None`` = not configured)."""
 
 
 def plan_band(plan: Plan, now: datetime) -> tuple[BatteryBand | None, bool]:
@@ -233,21 +273,31 @@ def plan_band(plan: Plan, now: datetime) -> tuple[BatteryBand | None, bool]:
     return battery_band_now(plan, now)
 
 
-def quantise(action: BatteryAction, ranges: BatteryRanges) -> BatteryAction:
-    """Snap ``min_soc_pct`` **up** to the entity step (ADR-0013: Kostal step 5, rounded up).
+def quantise(
+    action: BatteryAction, ranges: BatteryRanges, baseline: BatteryAction | None = None
+) -> BatteryAction:
+    """Snap ``min_soc_pct`` and ``max_soc_pct`` **up** to the entity step.
 
-    Powers are not snapped here: the adapters write whole watts and the gate compares with
-    :data:`POWER_TOLERANCE_W`.
+    ADR-0013: a floor is never lowered by rounding (Kostal step 5). ADR-0024: a charge target
+    rounded up never stops the battery short of what SunCore itself ends the charge at; it is
+    then lowered to the user's own limit (``baseline``). Powers are not snapped here: the
+    adapters write whole watts and the gate compares with :data:`POWER_TOLERANCE_W`.
     """
-    if action.min_soc_pct is None:
-        return action
-    soc_range = ranges.min_soc_pct
-    if soc_range is None or soc_range.step is None:
-        return action
-    rounded = min(100.0, round_up_to_step(action.min_soc_pct, soc_range.step, soc_range.low))
-    if math.isclose(rounded, action.min_soc_pct, abs_tol=1e-9):
-        return action
-    return action.model_copy(update={"min_soc_pct": rounded})
+    changed: dict[str, float] = {}
+    for name in ("min_soc_pct", "max_soc_pct"):
+        value: float | None = getattr(action, name)
+        if value is None:
+            continue
+        allowed = ranges.of(name)
+        rounded = value
+        if allowed is not None and allowed.step is not None:
+            rounded = min(100.0, round_up_to_step(value, allowed.step, allowed.low))
+        own = None if baseline is None else baseline.max_soc_pct
+        if name == "max_soc_pct" and own is not None:
+            rounded = min(rounded, own)
+        if not math.isclose(rounded, value, abs_tol=1e-9):
+            changed[name] = rounded
+    return action.model_copy(update=changed) if changed else action
 
 
 # --- derived facts ---------------------------------------------------------------------------
@@ -298,27 +348,40 @@ def projected_import_w(ctx: BatteryContext) -> float | None:
     return None if deficit is None else deficit + grid_charge_w(ctx)
 
 
+def manual_grant(ctx: BatteryContext) -> ManualCharge | None:
+    """The manual charge while it permits charging now (before its end)."""
+    manual = ctx.manual
+    return manual if manual is not None and ctx.now < manual.until else None
+
+
+def granted_charge_w(ctx: BatteryContext) -> float | None:
+    """The power the permission allows: the user's manual charge, else the plan's band."""
+    manual = manual_grant(ctx)
+    if manual is not None:
+        return manual.power_w
+    return None if ctx.band is None else ctx.band.grid_charge_max_w
+
+
 def grid_charge_bound_w(ctx: BatteryContext) -> float | None:
-    """B2: ``min(model max charge, adapter limit, band.grid_charge_max_w, import headroom)``.
+    """B2: ``min(model max charge, adapter limit, granted power, import and phase headroom)``.
 
     ``None`` when any bound is unknown (then no grid charging at all). Import headroom =
     ``import_limit_w - max(0, house - pv) - reserve_w`` (the current import without the
     battery, so a battery already charging from the grid does not count twice).
     """
-    model, band, limit = ctx.model, ctx.band, ctx.import_limit_w
+    model, limit = ctx.model, ctx.import_limit_w
+    allowed = granted_charge_w(ctx)
     adapter = ctx.ranges.grid_charge_w
     deficit = ctx.live.deficit_w
-    if (
-        model is None
-        or band is None
-        or band.grid_charge_max_w is None
-        or adapter is None
-        or limit is None
-        or deficit is None
-    ):
+    if model is None or allowed is None or adapter is None or limit is None or deficit is None:
         return None
     headroom = limit - deficit - ctx.reserve_w
-    return max(0.0, min(model.max_charge_w, adapter.high, band.grid_charge_max_w, headroom))
+    if ctx.phases is not None:
+        phase_bound = ctx.phases.charge_bound_w(ctx.live.battery_w)
+        if phase_bound is None:
+            return None
+        headroom = min(headroom, phase_bound)
+    return max(0.0, min(model.max_charge_w, adapter.high, allowed, headroom))
 
 
 # --- invariants ------------------------------------------------------------------------------
@@ -376,7 +439,7 @@ def check_ranges(ctx: BatteryContext) -> Reason | None:
         allowed = ctx.ranges.of(name)
         if allowed is None:
             return Reason(key="safety.battery_range_unknown", args={"field": name})
-        tolerance = SOC_TOLERANCE_PCT if name == "min_soc_pct" else POWER_TOLERANCE_W
+        tolerance = SOC_TOLERANCE_PCT if name in SOC_FIELDS else POWER_TOLERANCE_W
         if not allowed.contains(value, tolerance):
             return Reason(
                 key="safety.battery_out_of_range",
@@ -387,7 +450,7 @@ def check_ranges(ctx: BatteryContext) -> Reason | None:
                     "high": round(allowed.high, 1),
                 },
             )
-        if model is not None and name != "min_soc_pct":
+        if model is not None and name not in SOC_FIELDS:
             cap = model.max_discharge_w if name == "max_discharge_w" else model.max_charge_w
             if value > cap + POWER_TOLERANCE_W:
                 return Reason(
@@ -407,11 +470,9 @@ def check_ranges(ctx: BatteryContext) -> Reason | None:
     return None
 
 
-def check_grid_charge(ctx: BatteryContext) -> Reason | None:  # noqa: PLR0911 - one return per rule
-    """B2 + B3: forced grid charging only from a fresh plan interval that allows it, inside the
-    grid-charge policy at the **live** price, below the maximum SoC and within every bound."""
-    power = grid_charge_w(ctx)
-    if power <= 0:
+def _charge_permission(ctx: BatteryContext) -> Reason | None:
+    """B3: the user's manual charge, or a fresh plan interval inside the price policy."""
+    if manual_grant(ctx) is not None:
         return None
     band = ctx.band
     if band is None or band.grid_charge_max_w is None or band.grid_charge_max_w <= 0:
@@ -424,19 +485,42 @@ def check_grid_charge(ctx: BatteryContext) -> Reason | None:  # noqa: PLR0911 - 
             key="safety.battery_grid_charge_policy",
             args={"price": "unknown" if price is None else f"{price:.4f}"},
         )
+    return None
+
+
+def _charge_ceiling_pct(ctx: BatteryContext, model: BatteryModel) -> float:
+    manual = manual_grant(ctx)
+    if manual is not None:
+        return min(manual.target_soc_pct, model.max_soc_pct)
+    band = ctx.band
+    planned = 100.0 if band is None or band.max_soc_pct is None else band.max_soc_pct
+    return min(planned, model.max_soc_pct)
+
+
+def check_grid_charge(ctx: BatteryContext) -> Reason | None:  # noqa: PLR0911 - one return per rule
+    """B2 + B3: forced grid charging only with a permission (:func:`_charge_permission`), below
+    the maximum SoC and within every bound."""
+    power = grid_charge_w(ctx)
+    if power <= 0:
+        return None
+    denied = _charge_permission(ctx)
+    if denied is not None:
+        return denied
     soc = ctx.live.soc_pct
     if soc is None:
         return Reason(key="safety.battery_soc_unknown")
     model = ctx.model
     if model is None:
         return REASON_BATTERY_MODEL_MISSING
-    ceiling = min(band.max_soc_pct if band.max_soc_pct is not None else 100.0, model.max_soc_pct)
+    ceiling = _charge_ceiling_pct(ctx, model)
     if soc >= ceiling - SOC_TOLERANCE_PCT:
         return Reason(
             key="safety.battery_full", args={"soc_pct": round(soc, 1), "max_soc_pct": ceiling}
         )
     if ctx.import_limit_w is None:
         return Reason(key="safety.battery_import_limit_unknown")
+    if ctx.phases is not None and ctx.phases.currents_a is None:
+        return Reason(key="safety.battery_phase_unknown")
     bound = grid_charge_bound_w(ctx)
     if bound is None:
         return Reason(key="safety.battery_grid_unknown")
@@ -528,7 +612,7 @@ def same_state(a: Action | None, b: Action | None, fields: Sequence[str]) -> boo
             continue
         if got is None:
             return False
-        tolerance = SOC_TOLERANCE_PCT if name == "min_soc_pct" else POWER_TOLERANCE_W
+        tolerance = SOC_TOLERANCE_PCT if name in SOC_FIELDS else POWER_TOLERANCE_W
         if abs(want - got) > tolerance:
             return False
     return True
@@ -537,7 +621,7 @@ def same_state(a: Action | None, b: Action | None, fields: Sequence[str]) -> boo
 def _field_equal(name: str, a: float | None, b: float | None) -> bool:
     if a is None or b is None:
         return False
-    tolerance = SOC_TOLERANCE_PCT if name == "min_soc_pct" else POWER_TOLERANCE_W
+    tolerance = SOC_TOLERANCE_PCT if name in SOC_FIELDS else POWER_TOLERANCE_W
     return abs(a - b) <= tolerance
 
 
@@ -637,8 +721,15 @@ class BatteryWatch:
         self._energy_wh = 0.0
         self._last = None
 
-    def check(self, now: datetime, live: BatteryLive, capacity_wh: float | None) -> Reason | None:
-        """Feed one tick; the fault reason (``None`` = fine)."""
+    def check(
+        self,
+        now: datetime,
+        live: BatteryLive,
+        capacity_wh: float | None,
+        commanded_w: float | None = None,
+    ) -> Reason | None:
+        """Feed one tick; the fault reason (``None`` = fine). ``commanded_w`` is the charge
+        power SunCore holds: a battery that keeps to it is steady, not frozen."""
         power, grid, soc = live.battery_w, live.grid_w, live.soc_pct
         if power is None or grid is None:
             self.reset()  # the site watchdog judges missing values
@@ -652,6 +743,8 @@ class BatteryWatch:
             abs(power) >= self.min_w
             and (now - self._power_since[1]).total_seconds() >= self.frozen_s
         )
+        if commanded_w and abs(power - commanded_w) <= max(self.min_w, 0.1 * commanded_w):
+            frozen_power = False
         values = [g for t, g in self._grid if t >= self._power_since[1]]
         if frozen_power and values and max(values) - min(values) > self.grid_move_w:
             return Reason(key="safety.battery_frozen", args={"battery_w": round(power)})
@@ -698,10 +791,12 @@ __all__ = [
     "check_model",
     "check_ranges",
     "evaluate_battery",
+    "granted_charge_w",
     "grid_charge_bound_w",
     "grid_charge_w",
     "is_discharge_lock",
     "lease_violations",
+    "manual_grant",
     "plan_band",
     "projected_import_w",
     "quantise",

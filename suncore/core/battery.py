@@ -18,7 +18,7 @@ from datetime import datetime, tzinfo
 from enum import StrEnum, unique
 from typing import Annotated, Final, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from suncore.core.decisions import BatteryAction
 from suncore.core.devices import RoleName, TemplateId
@@ -64,11 +64,19 @@ class BatteryCapability(StrEnum):
     """``min_soc_pct``: the inverter's discharge floor (reserve, discharge lock)."""
     GRID_CHARGE = "grid_charge"
     """``grid_charge_w``: forced charging from the grid."""
+    MAX_SOC = "max_soc"
+    """``max_soc_pct``: the inverter side stops charging at this SoC by itself (ADR-0024)."""
     HARDWARE_FALLBACK = "hardware_fallback"
     """The inverter falls back to its own limits when SunCore stops re-writing (Kostal §3.5)."""
 
 
-BATTERY_ACTION_FIELDS: Final = ("max_charge_w", "max_discharge_w", "min_soc_pct", "grid_charge_w")
+BATTERY_ACTION_FIELDS: Final = (
+    "max_charge_w",
+    "max_discharge_w",
+    "min_soc_pct",
+    "grid_charge_w",
+    "max_soc_pct",
+)
 """The limit fields of a :class:`BatteryAction`, in a fixed order."""
 
 FIELD_CAPABILITY: Final[dict[str, BatteryCapability]] = {
@@ -76,8 +84,12 @@ FIELD_CAPABILITY: Final[dict[str, BatteryCapability]] = {
     "max_discharge_w": BatteryCapability.DISCHARGE_LIMIT,
     "min_soc_pct": BatteryCapability.MIN_SOC,
     "grid_charge_w": BatteryCapability.GRID_CHARGE,
+    "max_soc_pct": BatteryCapability.MAX_SOC,
 }
 """The capability a non-``None`` field of a :class:`BatteryAction` needs."""
+
+SOC_FIELDS: Final = frozenset({"min_soc_pct", "max_soc_pct"})
+"""The fields in percent; all others are powers in W."""
 
 
 def action_fields(action: BatteryAction) -> dict[str, float | None]:
@@ -130,6 +142,7 @@ class BatteryRanges:
     max_discharge_w: FieldRange | None = None
     min_soc_pct: FieldRange | None = None
     grid_charge_w: FieldRange | None = None
+    max_soc_pct: FieldRange | None = None
 
     def of(self, name: str) -> FieldRange | None:
         value: FieldRange | None = getattr(self, name)
@@ -362,6 +375,9 @@ class ModbusLink(_Frozen):
     byte_order: ModbusByteOrder
     heartbeat_s: Annotated[float, Field(ge=5, le=3600)] = 20.0
     fallback_timeout_s: Annotated[int, Field(ge=30, le=10_800)] = 60
+    setpoint_timeout_s: Annotated[int, Field(ge=30, le=600)] = 60
+    """§3.4 (ADR-0024): the time after which the inverter leaves external control, as set in its
+    web server. SunCore cannot read it; the set-point is re-written at least twice as often."""
 
     @model_validator(mode="after")
     def _heartbeat(self) -> Self:
@@ -418,6 +434,12 @@ class BatterySettings(_Frozen):
     """The maintainer measured the adapter's hardware fallback (Kostal §3.5 timer) on the real
     inverter. Until then the gate caps an adapter with ``hardware_fallback`` at **assisted**
     (ADR-0013 decision 6, plan §6 question 3). Additive in v1 (WP10)."""
+    setpoint_measured: bool = False
+    """``kostal_modbus`` only: the user measured that a charge set-point (§3.4) ends by itself.
+    Until then *planned* grid charging is at most proposed (ADR-0024 decision 7)."""
+    phase_limit_a: Annotated[float, Field(gt=0, le=250, allow_inf_nan=False)] | None = None
+    """Grid charging keeps every phase at or below this current (roles ``phase_current_l1..3``);
+    ``None`` = only the site import limit applies (ADR-0024 decision 5)."""
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -450,6 +472,53 @@ class BatterySettings(_Frozen):
         return list(self.entities.values())
 
 
+MANUAL_CHARGE_MAX_H: Final = 12
+
+
+class ManualChargeRequest(_Frozen):
+    """What the user asks for: charge now with ``power_w`` up to ``target_soc_pct`` (ADR-0024)."""
+
+    power_w: Annotated[float, Field(ge=100, le=100_000, allow_inf_nan=False)]
+    target_soc_pct: Annotated[float, Field(gt=0, le=100, allow_inf_nan=False)]
+    until: AwareDatetime
+    """Latest end; at most :data:`MANUAL_CHARGE_MAX_H` hours ahead (checked by the service)."""
+
+
+class ManualCharge(ManualChargeRequest):
+    """An accepted request. Kept in memory only: a restart ends it."""
+
+    requested_at: AwareDatetime
+
+    def active(self, now: datetime, soc_pct: float | None) -> bool:
+        """Still wanted: before the end and below the target (an unknown SoC does not end it;
+        the gate refuses to charge on it)."""
+        return now < self.until and (soc_pct is None or soc_pct < self.target_soc_pct)
+
+
+PHASE_VOLTAGE_V: Final = 230.0
+
+
+@dataclass(frozen=True, slots=True)
+class PhaseGuard:
+    """The house connection per phase (ADR-0024 decision 5): the configured limit and the live
+    currents (``None`` = at least one is unknown). The battery loads three phases equally."""
+
+    limit_a: float
+    currents_a: tuple[float, float, float] | None
+
+    def charge_bound_w(self, battery_w: float | None) -> float | None:
+        """The highest charge power (W) that keeps every phase within the limit.
+
+        ``battery_w`` (+ = charging) is taken out of the measured currents first. The sign of a
+        current is ignored, because many meters report none (conservative while exporting).
+        """
+        if self.currents_a is None or battery_w is None:
+            return None
+        share = battery_w / (3 * PHASE_VOLTAGE_V)
+        base = max(max(0.0, abs(current) - share) for current in self.currents_a)
+        return max(0.0, (self.limit_a - base) * 3 * PHASE_VOLTAGE_V)
+
+
 def discharge_lock_held(held: BatteryAction | None, soc_pct: float | None) -> bool:
     """SunCore holds a battery state that stops discharging (E6): ``max_discharge_w`` 0, or a
     ``min_soc`` at most :data:`SOC_LOCK_TOLERANCE_PCT` below the live SoC. An unknown SoC never
@@ -477,6 +546,8 @@ __all__ = [
     "DEFAULT_RESERVE_PCT",
     "FIELD_CAPABILITY",
     "LOCK_POWER_TOLERANCE_W",
+    "MANUAL_CHARGE_MAX_H",
+    "SOC_FIELDS",
     "SOC_LOCK_TOLERANCE_PCT",
     "BatteryAction",
     "BatteryCapability",
@@ -487,8 +558,11 @@ __all__ = [
     "CalibrationCharge",
     "FieldRange",
     "GridChargePolicy",
+    "ManualCharge",
+    "ManualChargeRequest",
     "ModbusByteOrder",
     "ModbusLink",
+    "PhaseGuard",
     "RiskLevel",
     "action_fields",
     "discharge_lock_held",

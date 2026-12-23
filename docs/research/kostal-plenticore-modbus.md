@@ -218,3 +218,26 @@ FC 0x06, §3.3). The `kostal_modbus` inverter adapter (PR 6-G) sends the percent
 volatile) and restores 100 % on release. `UNVERIFIED` still: whether 533 can be read back
 (Kostal lists only FC 0x06; without a readable modbus sensor the adapter is not built),
 whether it includes battery discharge, and its reset behaviour on the maintainer's inverter.
+
+### Grid charging check 2026-12-23
+
+Read-only on the maintainer's system, plus the sources named below. SunCore wrote nothing.
+
+- KOSTAL's document, §3.4: 1034 "Battery charge power (DC) setpoint, absolute", Float, W, RW, negative =
+  charge; needs external battery management (1080 = 2).
+- `mbuhansen/kostal_plenticore_battery_control` 4.4.0 (domain `kostal_modbus_control`, source read;
+  the repository has no licence file, so behaviour was studied and no code taken): `switch.*_charge_start`
+  writes 1034 every timeout / 2; after a stop it stays silent for timeout + 15 s; `number.*_set_charge_rate`
+  0 to 17600 W in steps of 100; `number.*_battery_maximum_soc_limit` is written to register 1044
+  continuously (100 = unused); the control switches exclude each other, "Block Discharge" has no
+  settling; "EMS Grid Protection" lowers the power so that no phase exceeds 90 % of
+  `number.*_house_fuse_size`. No dead-man for the caller, no translation keys.
+- Recorder, 2026-12-22 23:18: a request of 1 kW through that integration ramped the battery to 518 W of
+  charging before it was switched off. The register path works on this inverter.
+- The Home Assistant app `ha-modbusproxy` (source read) forwards all function codes unchanged, one request
+  at a time, two tries, 10 s timeout: a write can arrive about 20 s late. It does not arbitrate writers.
+- openHAB and evcc users: a set-point stays in force while *any* external battery register is still
+  written; 60 s is a common timeout. Second-hand, hence the silence after a charge.
+
+`UNVERIFIED`: the timeout set in the maintainer's inverter; whether 1044 ends a charge forced through
+1034; whether 1034 can be read back at the modbus hub's polling rate while it is being written.

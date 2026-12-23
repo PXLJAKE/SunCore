@@ -14,7 +14,7 @@ from typing import Annotated, Final, Literal, Self
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
-from suncore.core.battery import BatteryAction
+from suncore.core.battery import MANUAL_CHARGE_MAX_H, BatteryAction, ManualCharge
 from suncore.core.control import DeviceState, PowerEstimate
 from suncore.core.decisions import Decision, InverterLimitAction, OperatingMode, Reason
 from suncore.core.devices import DeviceKind
@@ -156,6 +156,12 @@ class BatteryControlState(_Frozen):
     """The controller's reasons ("Why?")."""
     paused: Reason | None
     last_decision: Decision | None
+    manual_charge: ManualCharge | None = None
+    """The user's running manual charge (ADR-0024)."""
+    manual_charge_refusal: Reason | None = None
+    """Why a manual charge cannot be started now (``None`` = it can)."""
+    manual_charge_ended: Reason | None = None
+    """Why the last manual charge of this process ended (``None`` = none did)."""
 
 
 class InverterControlState(_Frozen):
@@ -320,6 +326,28 @@ def override_until_past() -> PydanticCustomError:
     return invalid("override_until_past", "override: `until` is in the past")
 
 
+class ManualChargeRefusedError(RuntimeError):
+    """A manual charge cannot start now (ADR-0024); ``reason`` says why."""
+
+    def __init__(self, reason: Reason) -> None:
+        super().__init__(reason.key)
+        self.reason = reason
+
+
+class ManualChargeWindowError(ValueError):
+    """``until`` of a manual charge is in the past or too far ahead (judged with the app's
+    clock)."""
+
+
+def manual_charge_window() -> PydanticCustomError:
+    """The validation error the API reports for :class:`ManualChargeWindowError`."""
+    return invalid(
+        "manual_charge_window",
+        "manual charge: `until` must lie within the next {hours} hours",
+        hours=MANUAL_CHARGE_MAX_H,
+    )
+
+
 class ModeRaiseRejectedError(RuntimeError):
     """A full-document ``operation`` put tried to raise a mode (only lowering is allowed)."""
 
@@ -338,6 +366,8 @@ __all__ = [
     "InverterControlState",
     "InverterModeRequest",
     "InverterNotControllableError",
+    "ManualChargeRefusedError",
+    "ManualChargeWindowError",
     "ModeRaiseRejectedError",
     "ModeRequest",
     "OverrideAction",
@@ -347,5 +377,6 @@ __all__ = [
     "ThermalModelQuality",
     "UnknownDeviceError",
     "UnknownProposalError",
+    "manual_charge_window",
     "override_until_past",
 ]

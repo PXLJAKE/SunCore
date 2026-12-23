@@ -272,8 +272,38 @@ Anschluss nie überschreiten kann. Geladen wird nur in Intervallen, die der Plan
 aktuelle Preis wird bei der Ausführung noch einmal geprüft.
 
 Ob dein Wechselrichter tatsächlich zum Laden aufgefordert werden kann, ist eine Frage des Adapters,
-siehe [Abschnitt 7](#7-adapter). **Kostal Plenticore lässt sich von SunCore nicht zum Laden aus dem
-Netz zwingen:** Der Plan zeigt es als „würde laden“, und es wird nichts geschrieben.
+siehe [Abschnitt 7](#7-adapter). Beim Kostal Plenticore geht es über die Integration „Kostal
+Plenticore Battery Control“ oder über Register 1034, nicht über die eingebaute
+Home-Assistant-Integration: Dort zeigt der Plan nur „würde laden“.
+
+### Jetzt laden
+
+Unabhängig von Plan und Preis kannst du selbst laden: Die Akku-Karte hat dafür **Aus dem Netz laden**
+mit **Ladeleistung**, **Laden bis** und **Spätestens bis** (höchstens 12 Stunden). Das geht mit jedem
+Adapter, der aus dem Netz laden kann, im assistierten und im automatischen Modus. Im Schattenmodus
+schreibt SunCore auch hier nichts. Die Karte zeigt, warum ein Laden nicht starten kann, warum es
+gerade mit weniger Leistung läuft und warum es beendet wurde.
+
+Diese Grenzen gelten immer: Akku und Wechselrichter, deine Anschlussgrenze abzüglich Hausverbrauch,
+der **höchste Strom je Phase**, falls eingetragen, und kein Laden während einer Begrenzung nach §14a.
+Das Laden endet am Ladeziel, zur Endzeit, mit **Laden beenden**, beim Not-Aus, beim Wechsel in den
+Schattenmodus, nach einem Neustart und sobald jemand den Akku anderswo verstellt.
+
+#### Erster Test (etwa 15 Minuten, du bist dabei)
+
+1. Schalte Automationen ab, die den Akku steuern, und prüfe die Voraussetzungen des Adapters
+   ([Abschnitt 7](#7-adapter)). Notiere Ladeleistung und Ladeziel, die jetzt in der Integration
+   stehen.
+2. Schalte die Akkusteuerung auf **assistiert**. Starte mit **2000 W**, einem Ladeziel 5 % über dem
+   aktuellen Ladestand und einer Endzeit in 30 Minuten.
+3. Nach etwa einer Minute muss der Akku mit ungefähr 2 kW laden und der Netzbezug entsprechend
+   steigen. Lädt er nicht oder deutlich stärker, drücke **Laden beenden**.
+4. Drücke **Laden beenden**. Das Laden muss innerhalb von etwa einer Minute aufhören, und in der
+   Integration müssen wieder deine Werte aus Schritt 1 stehen.
+5. Starte noch einmal und lass das Laden das Ziel erreichen. Notiere, bei welchem Ladestand es endet.
+6. Nur wenn du daneben stehst: Starte noch einmal mit einem Ladeziel 2 % über dem Ladestand und stoppe
+   die SunCore-App. Beobachte, ob der Wechselrichter am Ladeziel aufhört. Tut er es nicht, schalte
+   `Charge Start` in der Integration aus.
 
 ## 5. Steuerung: Schatten, assistiert, Automatik
 
@@ -389,13 +419,44 @@ was der Adapter **einstellen kann**.
 
 ### Generisch: Home-Assistant-Entitäten
 
-**Akku mit Zahlen-Entitäten (generisch).** Ordnet bis zu vier optionale `number`-Entitäten deiner
-Akku-Integration zu: Mindest-Ladestand (%), maximale Ladeleistung, maximale Entladeleistung (W oder
-kW) und eine Zwangsladeleistung aus dem Netz. SunCore setzt, was du zuordnest; leere Rollen
+**Akku mit Zahlen-Entitäten (generisch).** Ordnet optionale Entitäten deiner
+Akku-Integration zu: Mindest- und Höchst-Ladestand (%), maximale Lade- und Entladeleistung (W oder
+kW), eine Zwangsladeleistung aus dem Netz und je einen Schalter, der das Laden startet oder das
+Entladen sperrt. SunCore setzt, was du zuordnest; leere Rollen
 werden nicht genutzt. Es stellt auch wieder her, was die Zahlen vorher hatten. Der Adapter wurde
 noch nie an einem echten Akku betrieben (**Nicht an echter Hardware geprüft**); beginne im Schatten
 und vergleiche. Das ist der Adapter, wenn deine Integration über eine Zahl ein Laden aus dem Netz
 erzwingen kann.
+
+### Kostal Plenticore über „Kostal Plenticore Battery Control“ (Laden aus dem Netz)
+
+Adapter **KOSTAL PLENTICORE über „Kostal Plenticore Battery Control“**, für die Integration
+[kostal_plenticore_battery_control](https://github.com/mbuhansen/kostal_plenticore_battery_control)
+(HACS). SunCore schreibt hier keine Register. Es übergibt der Integration das **Ladeziel**
+(`Battery Maximum SOC Limit`) und die **Ladeleistung** (`Set Charge Rate`) und schaltet dann
+`Charge Start` ein. Am Ende schaltet es `Charge Start` aus und stellt deine eigenen Werte wieder
+her. Der Netzschutz der Integration (EMS Grid Protection) arbeitet dabei weiter. Auch eine
+**Entladesperre** ist möglich (`Block Discharge`).
+
+Ist die Integration installiert, steht der Adapter in Schritt 5 unter **Vorschlag für deine
+Anlage**, mit den passenden Entitäten. Prüfe sie und klicke auf **Übernehmen**; nichts wird
+ungefragt zugeordnet. Bei anderen Herstellern sucht SunCore auf dieselbe Weise nach passenden
+Entitäten für den generischen Adapter. Die Entitäten dürfen aus jeder Integration kommen, auch aus
+einer zweiten neben der, die deine Messwerte liefert.
+
+Vorher nötig:
+
+- Externes Batteriemanagement über Modbus ist im Wechselrichter aktiviert (durch den Installateur).
+- Der Timeout in der Integration ist **derselbe** wie im Webserver des Wechselrichters.
+- `House Fuse Size` stimmt, und `EMS Grid Protection` ist an.
+- Keine Automation und kein anderes System (zum Beispiel evcc) steuert den Akku, solange SunCore
+  über dem Schattenmodus steht. Ist bei der Integration schon ein Steuerschalter an, schreibt
+  SunCore nichts und sagt das.
+
+**Fällt SunCore während des Ladens aus, lädt die Integration weiter.** Sie hat keinen Rückfall auf
+das Ausbleiben von SunCore. Dann begrenzen nur noch das übergebene Ladeziel und der Netzschutz der
+Integration, die Endzeit nicht mehr. Ob das Ladeziel ein erzwungenes Laden am Wechselrichter
+wirklich beendet, ist `UNVERIFIED`. Startet SunCore neu, schaltet es sein eigenes Laden aus.
 
 ### Kostal Plenticore über die Home-Assistant-Integration
 
@@ -436,7 +497,7 @@ durchgeklickt; sie unterscheiden sich je nach Version.)
 Adapter **KOSTAL PLENTICORE G3 Akku-Grenzen über Modbus (§3.5)**. Er kann die **maximale Lade- und
 Entladeleistung** setzen und hat einen **Hardware-Rückfall**: SunCore schreibt die Grenzen alle 20
 Sekunden neu; hört es auf, kehrt der Wechselrichter nach einem Timer (standardmäßig 60 Sekunden) zu
-seinen Rückfallgrenzen zurück. Auch er kann kein Laden aus dem Netz erzwingen. Er braucht:
+seinen Rückfallgrenzen zurück. Er braucht:
 
 - **Vom Installateur aktiviertes externes Batteriemanagement über Modbus** (Register 1080 muss `2`
   melden; sonst weigert sich SunCore zu schreiben). Wie es aktiviert wird, ist hier nicht
@@ -451,6 +512,17 @@ seinen Rückfallgrenzen zurück. Auch er kann kein Laden aus dem Netz erzwingen.
 Dieser Adapter **läuft bisher nur im Simulator**, weil beim Wechselrichter des Maintainers das
 externe Batteriemanagement noch nicht aktiviert ist. Er ist **auf assistiert begrenzt**, bis
 `fallback_measured` gesetzt ist.
+
+#### Laden aus dem Netz über Register 1034
+
+Ordnest du zusätzlich die Rolle für den Lade-Sollwert zu (ein `modbus`-Sensor auf Register 1034),
+kann dieser Adapter auch mit fester Leistung aus dem Netz laden. SunCore schreibt den Sollwert
+laufend neu; bleibt SunCore stehen, beendet der Wechselrichter das Laden nach seinem eigenen Timeout
+selbst. Trage diesen Timeout unter **Im Webserver des Wechselrichters eingestellter Timeout** genau so
+ein, wie er dort steht. Nach jedem Laden wartet SunCore ihn ab, bevor es wieder schreibt. Geplantes
+Laden wird nur vorgeschlagen, bis `battery.setpoint_measured` gesetzt ist. Nur **ein** System darf
+diese Register schreiben: SunCore kann ein fremdes Beenden sonst überschreiben. Greifen mehrere
+Systeme lesend zu, nimm einen Modbus-Proxy und trage dessen Adresse im `modbus`-Hub ein.
 
 #### Den Rückfall-Timer messen
 
@@ -592,8 +664,9 @@ eröffne ein Issue mit deinen Messwerten.
 - **Die Akku-Karte sagt „Pausiert: …“.** Die Akkusteuerung ist aus einem Grund pausiert (eingefrorener
   Wert, veraltete Eingaben, eine unvollständige Rückgabe, drei fehlgeschlagene Schreibvorgänge). Der
   Grund nennt es; sie läuft weiter, sobald die Werte wieder plausibel sind.
-- **„Der Akku-Adapter kann kein Laden erzwingen: nur angezeigt“.** Bei Kostal Plenticore zu
-  erwarten: Netzladen wird geplant und angezeigt, ist aber nicht ausführbar.
+- **„Der Akku-Adapter kann kein Laden erzwingen: nur angezeigt“.** Mit der eingebauten
+  Kostal-Integration zu erwarten. Wähle einen Adapter, der aus dem Netz laden kann
+  ([Abschnitt 7](#7-adapter)).
 - **Keine Genauigkeitswerte.** Sie werden jede Nacht berechnet; warte auf die erste Nacht mit Daten.
 - **Mehr** im Abschnitt zur Fehlersuche der [App-Beschreibung](https://github.com/pxljake/suncore/blob/main/addon/suncore/DOCS.md)
   (englisch) und in der [Überschusssteuerung](surplus-control.md).
@@ -610,9 +683,9 @@ eröffne ein Issue mit deinen Messwerten.
 - **Kostal REST:** Das Vorzeichen von Akku- und Netzleistung, wie schnell der Mindest-Ladestand
   zurückgelesen wird (35 Sekunden angenommen) und ob Werte außerhalb des Bereichs begrenzt werden,
   sind unbestätigt.
-- **Netzladen ist bei Kostal Plenticore nicht ausführbar** (keiner der beiden Wege hat einen
-  Lade-Sollwert). Es wird nur geplant und angezeigt. Ein generischer Adapter mit einer
-  Zwangslade-Zahl kann es, wenn deine Integration eine anbietet.
+- **Netzladen** (Kostal Plenticore Battery Control, Register 1034, generisch) läuft bisher nur im
+  Simulator. Unbestätigt ist, ob das übergebene Ladeziel ein erzwungenes Laden am Wechselrichter
+  beendet und wie lange dessen Timeout wirklich dauert.
 - **Generischer Adapter:** nur im Simulator erprobt.
 - **Gewichte und Regeln des Planers** (Strafen für verfehlte Ziele, der Wert der am Horizontende
   übrigen Energie, das Gerätebudget) sind begründet, nicht angepasst. An einem Tag mit weit weniger

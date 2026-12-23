@@ -98,6 +98,8 @@ class BatteryIdentity:
     fallback_measured: bool = False
     """Review 4-G minor 5: marking the hardware fallback as measured lifts the gate's cap at
     assisted, so it is identity too - changing it drops the battery to shadow."""
+    setpoint_measured: bool = False
+    """The same for the charge set-point's timeout (ADR-0024 decision 7)."""
 
 
 def battery_identity(
@@ -115,6 +117,7 @@ def battery_identity(
         power_entity=None if site_battery is None else site_battery.power.entity_id,
         modbus=None if settings.modbus is None else (settings.modbus.hub, settings.modbus.slave),
         fallback_measured=settings.fallback_measured,
+        setpoint_measured=settings.setpoint_measured,
     )
 
 
@@ -136,6 +139,8 @@ def battery_identity_token(settings: BatterySettings | None, site: SiteConfig | 
             identity.power_entity,
             list(identity.modbus) if identity.modbus is not None else None,
             identity.fallback_measured,
+            # Only when set: the token of every battery configured before stays the same.
+            *(["setpoint_measured"] if identity.setpoint_measured else []),
         ],
         separators=(",", ":"),
     )

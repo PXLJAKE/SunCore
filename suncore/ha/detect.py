@@ -8,10 +8,10 @@ the user are exactly the ones that decided the ranking:
 
 ``detect.criterion.<name>`` with ``<name>`` one of ``domain``, ``device_class``, ``units``,
 ``unit_pattern``, ``platforms``, ``translation_key``, ``translation_key_pattern``,
-``state_class``, ``same_device`` (matcher criteria), ``name`` (a role keyword occurs in the
-entity name or id; a weak tie-breaker only) and ``name_affinity`` (template roles only: the
-candidate's device name or friendly name contains the name of the device the user already
-mapped, see :func:`detect_template_role`).
+``entity_id_pattern``, ``state_class``, ``same_device`` (matcher criteria), ``name`` (a role
+keyword occurs in the entity name or id; a weak tie-breaker only) and ``name_affinity``
+(template roles only: the candidate's device name or friendly name contains the name of the
+device the user already mapped, see :func:`detect_template_role`).
 
 Entities that are disabled, hidden or of entity category ``config``/``diagnostic`` never
 appear: a diagnostic "grid power" mirror or a hidden duplicate is not what a user wants to
@@ -36,6 +36,7 @@ from suncore.ha.candidates import entity_candidates
 from suncore.ha.registry import EntityCatalogue
 from suncore.templates import EntityMatcher, RoleSpec, matched_criteria, rank_entities
 from suncore.templates.matcher import WEIGHTS
+from suncore.templates.models import compile_pattern
 
 NAME_WEIGHT: Final = 15
 NAME_AFFINITY_WEIGHT: Final = 25
@@ -53,6 +54,7 @@ CRITERION_KEYS: Final[Mapping[str, str]] = {
     "platforms": "detect.criterion.platforms",
     "translation_key": "detect.criterion.translation_key",
     "translation_key_pattern": "detect.criterion.translation_key_pattern",
+    "entity_id_pattern": "detect.criterion.entity_id_pattern",
     "state_class": "detect.criterion.state_class",
     "same_device": "detect.criterion.same_device",
     "name": "detect.criterion.name",
@@ -291,10 +293,23 @@ def detect_template_role(
         if hint and _shares_name(meta, hint, device_name_of):
             bonus = NAME_AFFINITY_WEIGHT
             criteria = (*criteria, "name_affinity")
+        if role.prefer is not None and prefers(role.prefer, meta):
+            bonus += WEIGHTS["entity_id_pattern"]
+            criteria = (*criteria, "name")
         malus = HIDDEN_MALUS if is_hidden(meta) else 0
         matches.append(Match(meta, score + bonus - malus, criteria))
     matches.sort(key=lambda m: (-m.score, m.meta.entity_id))
     return matches
+
+
+def prefers(pattern: str, meta: EntityMeta) -> bool:
+    """Whether a role's ``prefer`` pattern occurs in the entity's name or object id."""
+    regex = compile_pattern(f"(?i:{pattern})")
+    object_id = meta.entity_id.partition(".")[2]
+    return any(
+        regex.search(re.sub(r"[\s_\-]+", " ", text)) is not None
+        for text in (meta.name or "", object_id)
+    )
 
 
 def _shares_name(

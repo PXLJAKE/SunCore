@@ -9,6 +9,7 @@ from suncore.sim.scenario import Scenario, list_scenarios, load_scenario, parse_
 pytestmark = pytest.mark.simulator
 
 BUNDLED = [
+    "battery_control_manual_charge",
     "battery_reserve_drift",
     "climate_counter_only",
     "climate_measured_slow",
@@ -40,6 +41,7 @@ BUNDLED = [
     "inverter_verify_modbus",
     "inverter_verify_rest",
     "kostal_rest_reserve",
+    "kostal_setpoint_manual_charge",
     "manual_override",
     "modbus_heartbeat_lost",
     "negative_price_curtail",

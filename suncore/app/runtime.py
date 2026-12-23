@@ -84,7 +84,12 @@ from suncore.app.thermal_live import heat_pump_live, outdoor_now
 from suncore.app.verification import InverterVerification
 from suncore.controller.programs import ProgramEvent
 from suncore.core.balance import FlowSnapshot, compute_flows
-from suncore.core.battery import BatterySettings, effective_reserve_pct
+from suncore.core.battery import (
+    MANUAL_CHARGE_MAX_H,
+    BatterySettings,
+    ManualChargeRequest,
+    effective_reserve_pct,
+)
 from suncore.core.config import (
     DevicesConfig,
     ForecastConfig,
@@ -100,11 +105,13 @@ from suncore.core.config import (
 from suncore.core.control import ControlSettings, Plan
 from suncore.core.controlstate import (
     STOP_SOURCE_API,
+    BatteryControlState,
     BatteryNotControllableError,
     ControlState,
     DeviceControlState,
     DeviceIdentityChangedError,
     InverterNotControllableError,
+    ManualChargeWindowError,
     ModeRaiseRejectedError,
     OverrideCommand,
     OverrideUntilPastError,
@@ -112,7 +119,11 @@ from suncore.core.controlstate import (
     UnknownProposalError,
 )
 from suncore.core.decisions import Decision, DecisionKind, OperatingMode, Origin, Reason
-from suncore.core.detection import DetectedEntity, EnergySuggestions
+from suncore.core.detection import (
+    BatteryAdapterSuggestion,
+    DetectedEntity,
+    EnergySuggestions,
+)
 from suncore.core.devices import ChargerControl, DeviceConfig, LoadpointControl
 from suncore.core.expert import ExpertConfig
 from suncore.core.flex import MAX_HORIZON, EvMode, EvState, EvTarget, ProgramJob
@@ -167,6 +178,7 @@ from suncore.ha import (
     legacy_entities,
     suggest_from_prefs,
 )
+from suncore.ha.battery_suggest import suggest_battery_adapters
 from suncore.ha.mqtt import HaEntityService, SiteEvent, supervisor_services_from_env
 from suncore.ha.mqtt.check import check_ha_entities
 from suncore.notify import (
@@ -2252,6 +2264,29 @@ class Runtime:
         state = stack.control_state()
         return next(d for d in state.devices if d.device_id == device_id)
 
+    def _battery_state(self) -> BatteryControlState:
+        state = None if self.stack is None else self.stack.control_state().battery
+        if state is None:
+            raise BatteryNotControllableError("battery")
+        return state
+
+    async def start_battery_charge(self, request: ManualChargeRequest) -> BatteryControlState:
+        self._battery_state()
+        now = self.clock()
+        if not now < request.until <= now + timedelta(hours=MANUAL_CHARGE_MAX_H):
+            raise ManualChargeWindowError
+        assert self.stack is not None
+        await self.stack.start_manual_charge(request)
+        self._notify_control()
+        return self._battery_state()
+
+    async def cancel_battery_charge(self) -> BatteryControlState:
+        self._battery_state()
+        assert self.stack is not None
+        await self.stack.cancel_manual_charge()
+        self._notify_control()
+        return self._battery_state()
+
     def proposals(self) -> list[Decision]:
         return [] if self.stack is None else list(self.stack.gate.proposals())
 
@@ -2327,6 +2362,13 @@ class Runtime:
             await self._reload_live_sections(resubscribe=name in ("site", "devices", "forecast"))
         self._notify()
         return restored
+
+    async def battery_adapters(self) -> Sequence[BatteryAdapterSuggestion]:
+        await self.catalogue.ensure_fresh()
+        if not self.catalogue.has_states:
+            raise HAUnavailableError("no entity data yet")
+        templates = self.template_catalog.batteries()
+        return suggest_battery_adapters(templates, self.catalogue.metas())
 
     async def energy_suggestions(self) -> EnergySuggestions:
         try:

@@ -260,8 +260,37 @@ needs your **import limit** (step 3) so it can never exceed the connection. Char
 planned for intervals the plan allows, with the live price checked again at execution.
 
 Whether your inverter can actually be told to charge is a question of the adapter, see
-[section 7](#7-adapters). **Kostal Plenticore cannot be forced to charge from the grid by
-SunCore:** the plan shows it as "would charge", and nothing is written.
+[section 7](#7-adapters). On a Kostal Plenticore it works through the integration "Kostal Plenticore
+Battery Control" or through register 1034, not through the built-in Home Assistant integration: there
+the plan only shows "would charge".
+
+### Charge now
+
+You can charge yourself, whatever plan and price say: the battery card has **Charge from the grid**
+with **Charging power**, **Charge up to** and **At the latest until** (at most 12 hours). It works with
+every adapter that can charge from the grid, in assisted and automatic mode. In shadow mode SunCore
+writes nothing here either. The card shows why a charge cannot start, why it runs with less power and
+why it ended.
+
+These limits always hold: battery and inverter, your import limit minus the house load, the
+**highest current per phase** if you entered one, and no charging during a §14a limitation. The charge
+ends at the target, at the end time, with **End charging**, on an emergency stop, on a change to
+shadow mode, after a restart, and as soon as someone changes the battery elsewhere.
+
+#### First test (about 15 minutes, with you present)
+
+1. Switch off automations that control the battery and check the adapter's prerequisites
+   ([section 7](#7-adapters)). Note the charge power and the maximum charge the integration holds now.
+2. Set battery control to **assisted**. Start with **2000 W**, a target 5 % above the current charge
+   and an end time in 30 minutes.
+3. After about a minute the battery must charge with roughly 2 kW and the grid import rise
+   accordingly. If it does not charge, or charges much harder, press **End charging**.
+4. Press **End charging**. The charge must stop within about a minute, and the integration must hold
+   your values from step 1 again.
+5. Start again and let the charge reach the target. Note the charge at which it ends.
+6. Only while you stand next to it: start again with a target 2 % above the current charge and stop
+   the SunCore app. Watch whether the inverter stops at the target. If it does not, turn `Charge
+   Start` off in the integration.
 
 ## 5. Control: shadow, assisted, automatic
 
@@ -367,12 +396,41 @@ lists what the adapter **can set**.
 
 ### Generic: Home Assistant entities
 
-**Battery with number entities (generic).** Maps up to four optional `number` entities of your
-battery integration: minimum charge (%), maximum charge power, maximum discharge power (W or kW)
-and a forced grid-charge power. SunCore sets whichever you map; roles you leave empty are not
+**Battery with number entities (generic).** Maps optional entities of your battery
+integration: minimum and maximum charge (%), maximum charge and discharge power (W or kW), a forced
+grid-charge power, and one switch each that starts the charge or blocks the discharge. SunCore sets whichever you map; roles you leave empty are not
 used. It also restores whatever the numbers held before. The adapter has never been driven on a
 real battery (**Not verified with real hardware**); start in shadow and compare. This is the
 adapter to use if your integration can force grid charging through a number.
+
+### Kostal Plenticore through "Kostal Plenticore Battery Control" (charging from the grid)
+
+Adapter **KOSTAL PLENTICORE through "Kostal Plenticore Battery Control"**, for the integration
+[kostal_plenticore_battery_control](https://github.com/mbuhansen/kostal_plenticore_battery_control)
+(HACS). SunCore writes no registers here. It hands the integration the **charge target** (`Battery
+Maximum SOC Limit`) and the **charging power** (`Set Charge Rate`) and then turns `Charge Start` on.
+At the end it turns `Charge Start` off and restores your own values. The integration's grid
+protection (EMS Grid Protection) keeps working. A **discharge lock** is possible as well (`Block
+Discharge`).
+
+If the integration is installed, step 5 lists the adapter under **Suggestion for your system** with
+the matching entities. Check them and click **Use this**; nothing is mapped without asking. For other
+manufacturers SunCore looks for matching entities for the generic adapter in the same way. The
+entities may come from any integration, also from a second one next to the one with your readings.
+
+Needed first:
+
+- External battery management via Modbus is enabled in the inverter (by the installer).
+- The timeout in the integration is **the same** as in the inverter's web server.
+- `House Fuse Size` is right and `EMS Grid Protection` is on.
+- No automation and no other system (for example evcc) controls the battery while SunCore is above
+  shadow mode. If a control switch of the integration is already on, SunCore writes nothing and says
+  so.
+
+**If SunCore stops while charging, the integration goes on charging.** It has no fallback for a
+missing SunCore. Only the charge target it was given and its grid protection still bound the charge
+then, the end time does not. Whether the target really ends a forced charge at the inverter is
+`UNVERIFIED`. When SunCore starts again, it switches its own charge off.
 
 ### Kostal Plenticore through the Home Assistant integration
 
@@ -410,7 +468,7 @@ between versions.)
 Adapter **KOSTAL PLENTICORE G3 battery limits over Modbus (§3.5)**. It can set the **maximum
 charge and discharge power** and has a **hardware fallback**: SunCore re-writes the limits every
 20 seconds; if it stops, the inverter returns to its fallback limits after a timer (60 seconds
-by default). It cannot force grid charging either. It needs:
+by default). It needs:
 
 - **External battery management via Modbus enabled by the installer** (register 1080 must read
   `2`; SunCore refuses to write otherwise). How it is enabled is not documented here.
@@ -424,6 +482,16 @@ by default). It cannot force grid charging either. It needs:
 This adapter **runs in the simulator only** so far, because the maintainer's inverter does not
 have external battery management enabled yet. It is **capped at assisted** until
 `fallback_measured` is set.
+
+#### Charging from the grid through register 1034
+
+If you also map the role for the charge set-point (a `modbus` sensor on register 1034), this adapter
+can charge from the grid at a fixed power. SunCore keeps re-writing the set-point; if SunCore stops,
+the inverter ends the charge by itself after its own timeout. Enter that timeout under **Timeout set
+in the inverter's web server** exactly as it is set there. After each charge SunCore waits for it
+before it writes again. Planned charging is only proposed until `battery.setpoint_measured` is set.
+Only **one** system may write these registers: SunCore could otherwise overwrite someone else's stop.
+If several systems read, use a Modbus proxy and enter its address in the `modbus` hub.
 
 #### Measuring the fallback timer
 
@@ -559,8 +627,8 @@ measurements.
 - **The battery card says "Paused: …".** Battery control is paused for a reason (frozen
   reading, stale inputs, a failed release, three failed writes). The reason names it; it
   resumes after the values are plausible again.
-- **"The battery adapter cannot force charging: shown only".** Expected for Kostal Plenticore:
-  grid charging is planned and shown, but not executable.
+- **"The battery adapter cannot force charging: shown only".** Expected with the built-in
+  Kostal integration. Choose an adapter that can charge from the grid ([section 7](#7-adapters)).
 - **No accuracy figures.** They are computed each night; wait for the first night with data.
 - **More** in the troubleshooting section of the
   [app description](https://github.com/pxljake/suncore/blob/main/addon/suncore/DOCS.md) and in
@@ -577,9 +645,9 @@ measurements.
   above is meant to measure it.
 - **Kostal REST:** the sign of the battery and grid power, how soon the minimum charge is read
   back (35 seconds assumed) and whether out-of-range values are clamped are unverified.
-- **Grid charging is not executable on Kostal Plenticore** (neither path has a charge
-  set-point). It is planned and shown only. A generic adapter with a forced-charge number can do
-  it if your integration offers one.
+- **Grid charging** (Kostal Plenticore Battery Control, register 1034, generic) has run in the
+  simulator only. Unverified: whether the target handed over ends a forced charge at the inverter,
+  and how long its timeout really is.
 - **Generic adapter:** exercised in the simulator only.
 - **The planner's weights and rules** (penalties for missed targets, the value of energy left at
   the end of the horizon, the device budget) are reasoned, not fitted. On a day with far less sun

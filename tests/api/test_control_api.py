@@ -10,6 +10,11 @@ from typing import Any
 from websockets.asyncio.client import ClientConnection, connect
 
 from suncore.api import create_app
+from suncore.core.controlstate import (
+    BatteryNotControllableError,
+    ManualChargeRefusedError,
+    ManualChargeWindowError,
+)
 from suncore.core.decisions import (
     Decision,
     DecisionKind,
@@ -292,3 +297,29 @@ async def test_live_feed_carries_the_control_state(services: FakeServices) -> No
         assert msg["control"]["emergency_stop"] is True
         assert msg["control"]["devices"][0]["device_id"] == "pool"
         assert not services.health_calls > 2  # a control event does not run the health check
+
+
+async def test_manual_battery_charge_endpoint(services: FakeServices) -> None:
+    until = "2026-06-21T16:00:00+00:00"
+    body = {"power_w": 3000, "target_soc_pct": 80, "until": until}
+    async with client_for(create_app(services)) as client:
+        started = await client.post("/api/v1/battery/charge", json=body)
+        stopped = await client.delete("/api/v1/battery/charge")
+        too_weak = await client.post("/api/v1/battery/charge", json={**body, "power_w": 10})
+        services.battery_charge_error = ManualChargeWindowError()
+        too_long = await client.post("/api/v1/battery/charge", json=body)
+        services.battery_charge_error = ManualChargeRefusedError(
+            Reason(key="safety.battery_foreign_control")
+        )
+        refused = await client.post("/api/v1/battery/charge", json=body)
+        services.battery_charge_error = BatteryNotControllableError("battery")
+        observe_only = await client.post("/api/v1/battery/charge", json=body)
+        observe_only_stop = await client.delete("/api/v1/battery/charge")
+    assert started.json()["manual_charge"]["power_w"] == 3000
+    assert stopped.json()["manual_charge"] is None
+    assert too_weak.status_code == 422
+    assert too_long.status_code == 422
+    assert too_long.json()["issues"][0]["key"] == "api.validation.manual_charge_window"
+    assert refused.status_code == 409
+    assert refused.json() == {"detail": "safety.battery_foreign_control"}
+    assert observe_only.status_code == observe_only_stop.status_code == 404

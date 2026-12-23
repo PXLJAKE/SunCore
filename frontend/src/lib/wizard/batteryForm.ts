@@ -4,6 +4,7 @@
 // without a form field yet (the periodic calibration charge, `fallback_measured`) are carried
 // through unchanged so that saving never drops them.
 import type {
+  BatteryAdapterSuggestion,
   BatterySettings,
   BatteryStrategy,
   ModbusLink,
@@ -19,6 +20,8 @@ export interface ModbusForm {
   byteOrder: ModbusLink['byte_order'];
   heartbeatS: number | null;
   fallbackTimeoutS: number | null;
+  /** The timeout set in the inverter's web server (charge set-point, ADR-0024). */
+  setpointTimeoutS: number | null;
 }
 
 export interface BatteryForm {
@@ -47,9 +50,12 @@ export interface BatteryForm {
   gridChargeMaxPrice: number | null;
   gridChargeSchedule: WindowRow[];
   autarkyWeightPerKwh: number | null;
+  /** Highest current per phase while charging from the grid; `null` = not limited. */
+  phaseLimitA: number | null;
   // Carried through unchanged.
   calibration: BatterySettings['calibration'] | null;
   fallbackMeasured: boolean;
+  setpointMeasured: boolean;
   /** What the measurement was taken on (adapter, modbus link, fallback timer) when loaded. */
   fallbackBasis: string;
   schemaVersion: number;
@@ -58,7 +64,14 @@ export interface BatteryForm {
 /** The setup a fallback measurement belongs to: another adapter, link or timer voids it. */
 export function fallbackKey(f: BatteryForm): string {
   const m = f.modbus;
-  return [f.adapterTemplateId, m.hub.trim(), m.slave, m.byteOrder, m.fallbackTimeoutS].join('|');
+  return [
+    f.adapterTemplateId,
+    m.hub.trim(),
+    m.slave,
+    m.byteOrder,
+    m.fallbackTimeoutS,
+    m.setpointTimeoutS,
+  ].join('|');
 }
 
 /** Whether the stored "fallback measured" still holds for the form as it is now. */
@@ -84,7 +97,10 @@ export const DEFAULT_MODBUS: ModbusForm = {
   byteOrder: 'little',
   heartbeatS: 20,
   fallbackTimeoutS: 60,
+  setpointTimeoutS: 60,
 };
+
+export const PHASE_ROLES = ['phase_current_l1', 'phase_current_l2', 'phase_current_l3'] as const;
 
 export function emptyBatteryForm(defaults: ModelDefaults = {}): BatteryForm {
   return {
@@ -110,7 +126,9 @@ export function emptyBatteryForm(defaults: ModelDefaults = {}): BatteryForm {
     gridChargeSchedule: [],
     autarkyWeightPerKwh: 0.01,
     calibration: null,
+    phaseLimitA: null,
     fallbackMeasured: false,
+    setpointMeasured: false,
     fallbackBasis: '',
     schemaVersion: 1,
   };
@@ -149,6 +167,8 @@ export function batteryFormFromConfig(
   form.autarkyWeightPerKwh = cfg.autarky_weight_per_kwh ?? 0.01;
   form.calibration = cfg.calibration ?? null;
   form.fallbackMeasured = cfg.fallback_measured ?? false;
+  form.setpointMeasured = cfg.setpoint_measured ?? false;
+  form.phaseLimitA = cfg.phase_limit_a ?? null;
   form.schemaVersion = cfg.schema_version ?? 1;
   if (cfg.modbus) {
     form.modbus = {
@@ -157,10 +177,19 @@ export function batteryFormFromConfig(
       byteOrder: cfg.modbus.byte_order,
       heartbeatS: cfg.modbus.heartbeat_s ?? 20,
       fallbackTimeoutS: cfg.modbus.fallback_timeout_s ?? 60,
+      setpointTimeoutS: cfg.modbus.setpoint_timeout_s ?? 60,
     };
   }
   form.fallbackBasis = fallbackKey(form);
   return form;
+}
+
+/** Fill the form with a suggested adapter and its entities; the user still saves it. */
+export function applySuggestion(form: BatteryForm, s: BatteryAdapterSuggestion): void {
+  form.adapterTemplateId = s.template_id;
+  form.entities = Object.fromEntries(
+    Object.entries(s.entities).map(([role, id]) => [role, { ...emptyRef(), entity_id: id }]),
+  );
 }
 
 /** Capacity and both power limits are what the planner needs; without them there is no model. */
@@ -175,6 +204,7 @@ export const hasModel = (f: BatteryForm): boolean =>
 export type BatteryFormError =
   | 'grid_charge_needs_rule'
   | 'adapter_entities_missing'
+  | 'phase_currents_missing'
   | 'modbus_incomplete'
   | 'heartbeat_too_slow';
 
@@ -184,13 +214,18 @@ export function validateBatteryForm(f: BatteryForm, usesModbus: boolean): Batter
   if (f.gridChargeEnabled && f.gridChargeMaxPrice == null && f.gridChargeSchedule.length === 0) {
     errors.push('grid_charge_needs_rule');
   }
+  const phases = PHASE_ROLES.map((r) => f.entities[r]?.entity_id.trim() ?? '');
+  if (f.adapterTemplateId !== '' && f.phaseLimitA != null && phases.includes('')) {
+    errors.push('phase_currents_missing');
+  }
   if (usesModbus) {
     const m = f.modbus;
     if (
       m.hub.trim() === '' ||
       m.slave == null ||
       m.heartbeatS == null ||
-      m.fallbackTimeoutS == null
+      m.fallbackTimeoutS == null ||
+      m.setpointTimeoutS == null
     ) {
       errors.push('modbus_incomplete');
     } else if (m.heartbeatS * 3 > m.fallbackTimeoutS) {
@@ -250,9 +285,12 @@ export function batteryFromForm(form: BatteryForm, usesModbus: boolean): Battery
             byte_order: form.modbus.byteOrder,
             heartbeat_s: form.modbus.heartbeatS ?? 20,
             fallback_timeout_s: form.modbus.fallbackTimeoutS ?? 60,
+            setpoint_timeout_s: form.modbus.setpointTimeoutS ?? 60,
           }
         : null,
     fallback_measured: fallbackStillMeasured(form),
+    setpoint_measured: form.setpointMeasured && fallbackKey(form) === form.fallbackBasis,
+    phase_limit_a: form.adapterTemplateId === '' ? null : form.phaseLimitA,
   };
 }
 

@@ -4,7 +4,13 @@
 // once so the page does not wait for the next tick, and a stale identity token is refreshed.
 import { controlApi } from '../api/client';
 import { describeError } from '../api/errors';
-import type { Decision, DeviceControlState, OperatingMode, OverrideCommand } from '../api/types';
+import type {
+  Decision,
+  DeviceControlState,
+  OperatingMode,
+  ManualChargeRequest,
+  OverrideCommand,
+} from '../api/types';
 import { live } from './live.svelte';
 
 /** Scope of an error message: `global`, `emergency`, or a device id / intent id. */
@@ -95,6 +101,14 @@ export class ControlActions {
     return this.run(BATTERY_SCOPE, () =>
       controlApi.setBatteryMode(mode, mode === 'shadow' ? null : identity),
     );
+  }
+
+  startBatteryCharge(request: ManualChargeRequest): Promise<boolean> {
+    return this.run(BATTERY_SCOPE, () => controlApi.startBatteryCharge(request));
+  }
+
+  cancelBatteryCharge(): Promise<boolean> {
+    return this.run(BATTERY_SCOPE, () => controlApi.cancelBatteryCharge());
   }
 
   override(

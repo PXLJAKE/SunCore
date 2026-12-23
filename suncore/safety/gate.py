@@ -67,7 +67,13 @@ from typing import Final, Protocol, runtime_checkable
 import structlog
 
 from suncore.core.balance import FlowSnapshot
-from suncore.core.battery import BATTERY_ASSET_ID, BatteryCapability, resolve_battery_action
+from suncore.core.battery import (
+    BATTERY_ASSET_ID,
+    BatteryCapability,
+    ManualCharge,
+    PhaseGuard,
+    resolve_battery_action,
+)
 from suncore.core.control import (
     ControlSettings,
     DeviceBand,
@@ -132,8 +138,10 @@ from suncore.safety.battery import (
     BatteryLive,
     BatteryWatch,
     evaluate_battery,
+    grid_charge_w,
     is_discharge_lock,
     lease_violations,
+    manual_grant,
     plan_band,
     quantise,
     readable_fields,
@@ -392,6 +400,9 @@ class SafetyGate:
         self._sink = sink
         self._actuators: Mapping[str, Actuator] = MappingProxyType(dict(actuators or {}))
         self._modes: ModeProvider = modes if modes is not None else AllShadow()
+        self.battery_revision = 0
+        """Counts emergency stops and changes to shadow: a manual charge granted before the last
+        one is void (ADR-0024)."""
         self._devices: DeviceLookup = devices if devices is not None else _no_device
         self._states: StateReader = states if states is not None else _no_state
         self._inputs: InputsProvider = inputs if inputs is not None else _no_inputs
@@ -593,6 +604,7 @@ class SafetyGate:
         control are released (baseline restored) within ``release_deadline_s``.
         """
         self._emergency_stop = True
+        self.battery_revision += 1
         self._end_window("emergency_stop")
         await self._store.save_emergency_stop(True)
         await self._release_all(
@@ -610,6 +622,8 @@ class SafetyGate:
     async def sync_modes(self) -> None:
         """Call after the operating modes changed: devices that fell to shadow are released
         (deferred until their minimum run/pause time has elapsed)."""
+        if self.modes_of(BATTERY_ASSET_ID).effective is OperatingMode.SHADOW:
+            self.battery_revision += 1
         for device_id in list(self._runtimes):
             runtime = self._runtimes[device_id]
             if runtime.under_control and self.modes_of(device_id).effective is OperatingMode.SHADOW:
@@ -844,7 +858,10 @@ class SafetyGate:
                 proposal.mode,
             )
         current = self.modes_of(proposal.intent.asset_id).effective
-        if current is not OperatingMode.ASSISTED:
+        automatic_ask = current is OperatingMode.AUTOMATIC and self._setpoint_unverified(
+            proposal.intent.action
+        )
+        if current is not OperatingMode.ASSISTED and not automatic_ask:
             # The proposal was made in assisted mode; a confirmation never acts under another one.
             return await self._decide(
                 proposal.intent,
@@ -1064,6 +1081,14 @@ class SafetyGate:
             return await self._decide(
                 intent, DecisionKind.REJECTED, now, (REASON_STATE_UNKNOWN,), mode
             )
+        if (
+            runtime.under_control
+            and (action.grid_charge_w or 0.0) > 0
+            and self._charge_stopped(actuator, runtime, observed, now)
+        ):
+            # Before any write, also while the start is still unconfirmed: a charge that someone
+            # stopped is let go, never started again.
+            return await self._battery_let_go(actuator, runtime, observed, now, charging=True)
         baseline = runtime.baseline if runtime.under_control else await actuator.takeover_baseline()
         ctx = self._battery_context(action, actuator, baseline, now)
         violations = evaluate_battery(ctx)
@@ -1087,7 +1112,9 @@ class SafetyGate:
             return await self._decide(
                 intent, DecisionKind.REJECTED, now, (REASON_BATTERY_NO_CHANGE,), mode
             )
-        if mode is OperatingMode.ASSISTED and intent.origin is not Origin.USER:
+        if (
+            mode is OperatingMode.ASSISTED or self._setpoint_unverified(action)
+        ) and intent.origin is not Origin.USER:
             expires = now + timedelta(seconds=self._settings.proposal_ttl_s)
             decision = await self._decide(
                 intent, DecisionKind.PROPOSED, now, (REASON_PROPOSED,), mode, expires_at=expires
@@ -1095,6 +1122,16 @@ class SafetyGate:
             self._proposals[intent.id] = decision
             return decision
         return await self._battery_write(intent, action, actuator, now, mode)
+
+    def _setpoint_unverified(self, action: Action) -> bool:
+        """ADR-0024 decision 7: a charge set-point whose timeout nobody measured is not written
+        on the plan's word alone, whatever the mode."""
+        return (
+            isinstance(action, BatteryAction)
+            and (action.grid_charge_w or 0.0) > 0
+            and self._battery is not None
+            and not self._battery.setpoint_verified
+        )
 
     def _battery_live(self) -> BatteryLive:
         inputs = self._inputs()
@@ -1130,7 +1167,7 @@ class SafetyGate:
         inputs = self._inputs() or GateInputs()
         return BatteryContext(
             requested=requested,
-            target=quantise(resolve_battery_action(requested, base), ranges),
+            target=quantise(resolve_battery_action(requested, base), ranges, base),
             capabilities=actuator.capabilities,
             ranges=ranges,
             model=config.model,
@@ -1147,7 +1184,25 @@ class SafetyGate:
             baseline=base,
             grid=self._grid_safety(inputs, now, None),
             ev_lock=self._ev_lock(now),
+            manual=self._manual_charge(config, now),
+            phases=self._phase_guard(config),
         )
+
+    @staticmethod
+    def _manual_charge(config: BatteryGateConfig, now: datetime) -> ManualCharge | None:
+        try:
+            return config.manual(now)
+        except Exception:
+            log.exception("safety.battery_manual_failed")
+            return None
+
+    @staticmethod
+    def _phase_guard(config: BatteryGateConfig) -> PhaseGuard | None:
+        try:
+            return config.phases()
+        except Exception:
+            log.exception("safety.battery_phases_failed")
+            return PhaseGuard(limit_a=0.0, currents_a=None)  # unknown: no grid charging
 
     async def _battery_write(  # noqa: PLR0911, PLR0912, PLR0915 - one return per verdict
         self,
@@ -1223,6 +1278,7 @@ class SafetyGate:
                             "baseline_ts": now,
                             "identity": config.identity,
                             "attempted": (),
+                            "adapter_memory": actuator.memory(),
                         }
                     )
                     took_over = True
@@ -1291,7 +1347,7 @@ class SafetyGate:
                     observed=observed,
                 )
             base = runtime.baseline if isinstance(runtime.baseline, BatteryAction) else None
-            target = quantise(resolve_battery_action(requested, base), actuator.ranges())
+            target = quantise(resolve_battery_action(requested, base), actuator.ranges(), base)
             if not same_state(target, observed, readable_fields(actuator.capabilities)):
                 mismatch = True
                 runtime = runtime.model_copy(
@@ -1368,8 +1424,11 @@ class SafetyGate:
             reason = actuator.refusal()
         if reason is None:
             ctx = self._battery_context(held, actuator, runtime.baseline, now)
-            if (ctx.band is None or not ctx.plan_fresh) and not (
-                ctx.ev_lock and is_discharge_lock(ctx)
+            granted = manual_grant(ctx) is not None and grid_charge_w(ctx) > 0
+            if (
+                (ctx.band is None or not ctx.plan_fresh)
+                and not (ctx.ev_lock and is_discharge_lock(ctx))
+                and not granted
             ):
                 # ADR-0013 5B: every held state - also one that cannot cause import - is held
                 # only while a fresh plan interval covers it (review 4-G, minor 8). PR 6-I: a
@@ -1412,18 +1471,60 @@ class SafetyGate:
         held = runtime.last_written
         assert isinstance(held, BatteryAction)
         base = runtime.baseline if isinstance(runtime.baseline, BatteryAction) else None
-        target = quantise(resolve_battery_action(held, base), actuator.ranges())
+        target = quantise(resolve_battery_action(held, base), actuator.ranges(), base)
         observed = await actuator.read_back()
         fields = readable_fields(actuator.capabilities)
         if observed is None or same_state(target, observed, fields):
             return None
-        if not user_changed_fields(observed, runtime.baseline, self._own_targets(runtime), fields):
+        # A confirmed charge that reads 0 was stopped by the user or the integration. 0 is also
+        # the baseline, but it is no late write of SunCore: never start the charge again.
+        charging = (held.grid_charge_w or 0.0) > 0
+        stopped = charging and isinstance(observed, BatteryAction) and observed.grid_charge_w == 0
+        own = self._own_targets(runtime)
+        if not stopped and not user_changed_fields(observed, runtime.baseline, own, fields):
             # Only SunCore's own earlier values (a late-landing write): no override. The battery
             # runs a state the lease does not judge, so the held state is written again through
             # the evaluated write path (B1-B9 on the current inputs, read-back); if that is not
             # accepted, the battery is released (review 4-G approval, minor 2).
             log.info("safety.battery_own_state_late", observed=observed.model_dump())
             return await self._restore_held(actuator, held, now)
+        return await self._battery_let_go(actuator, runtime, observed, now, charging=charging)
+
+    @staticmethod
+    def _charge_stopped(
+        actuator: BatteryActuator, runtime: DeviceRuntime, observed: Action, now: datetime
+    ) -> bool:
+        """A charge whose start went through completely reads 0 although its settle time is over
+        (adapters that hold state in Home Assistant; polled registers may simply lag)."""
+        last = runtime.last_write_ts
+        return (
+            BatteryCapability.HARDWARE_FALLBACK not in actuator.capabilities
+            and actuator.charging()
+            and isinstance(observed, BatteryAction)
+            and observed.grid_charge_w == 0
+            and last is not None
+            and (now - last).total_seconds() >= 2 * actuator.settle_s
+        )
+
+    async def _battery_let_go(
+        self,
+        actuator: BatteryActuator,
+        runtime: DeviceRuntime,
+        observed: Action,
+        now: datetime,
+        *,
+        charging: bool,
+    ) -> Decision:
+        """Someone else changed the battery: SunCore holds off and stops controlling it."""
+        if charging and BatteryCapability.HARDWARE_FALLBACK not in actuator.capabilities:
+            # ADR-0024: the integration holds SunCore's power and target SoC. They must not stay
+            # behind (a low target would keep PV out of the battery), so this override is a
+            # release; the fields the user changed are kept.
+            async with self._lock(BATTERY_ASSET_ID):
+                until = overrides.resume_at(_DEFAULT_POLICY, now, self._tz)
+                await self._save(overrides.hold_until(runtime, until))
+            log.info("safety.battery_override", until=until)
+            return await self.release_device(BATTERY_ASSET_ID, REASON_BATTERY_OVERRIDE)
         async with self._lock(BATTERY_ASSET_ID):
             until = overrides.resume_at(_DEFAULT_POLICY, now, self._tz)
             released = overrides.hold_until(runtime, until).model_copy(
@@ -1437,6 +1538,7 @@ class SafetyGate:
                 }
             )
             await self._save(released)
+            actuator.forget()
         self._battery_beat = None
         log.info("safety.battery_override", until=until)
         return await self._decide(
@@ -1464,7 +1566,10 @@ class SafetyGate:
             return None
         now = self._now()
         capacity = None if config.model is None else config.model.capacity_wh
-        reason = self._battery_watch.check(now, BatteryLive.of(flows), capacity)
+        held = self._runtimes.get(BATTERY_ASSET_ID)
+        action = None if held is None or not held.under_control else held.last_written
+        commanded = action.grid_charge_w if isinstance(action, BatteryAction) else None
+        reason = self._battery_watch.check(now, BatteryLive.of(flows), capacity, commanded)
         faults = self._watchdog.report(BATTERY_SCOPE, () if reason is None else (reason,), now)
         if faults:
             runtime = self._runtimes.get(BATTERY_ASSET_ID)
@@ -2543,7 +2648,16 @@ class SafetyGate:
         fallback = BatteryCapability.HARDWARE_FALLBACK in caps
         observed = await actuator.read_back()
         checking = runtime.release_due_reason == REASON_BATTERY_RELEASE_CHECK.key
-        if observed is not None and same_state(baseline, observed, fields):
+        # Polled registers may still show the baseline just after a write (ADR-0024): an adapter
+        # with a hardware fallback that sent anything always gets its release written. So does a
+        # charge from the grid on any adapter: a start that is not visible yet must be switched
+        # off, and the integration's own charge power goes back. The check afterwards is a read.
+        charged = any(
+            isinstance(a, BatteryAction) and (a.grid_charge_w or 0.0) > 0
+            for a in (runtime.last_written, runtime.pending_action, *runtime.attempted)
+        )
+        unsure = (fallback and bool(runtime.attempted)) or (charged and not checking)
+        if observed is not None and not unsure and same_state(baseline, observed, fields):
             return await self._battery_released(
                 intent,
                 runtime,
@@ -2565,12 +2679,17 @@ class SafetyGate:
                         update={"baseline": baseline}
                     )
                     log.info("safety.battery_override", until=until, fields=user)
-                if same_state(baseline, observed, fields):
+                if not unsure and same_state(baseline, observed, fields):
                     return await self._battery_released(
                         intent, runtime, now, mode, (REASON_RELEASED, REASON_BATTERY_OVERRIDE)
                     )
                 await self._save(runtime)
         attempt = self._release_attempts.get(BATTERY_ASSET_ID, 0)
+        if isinstance(actuator, BatteryActuator):
+            held = runtime.last_written or runtime.pending_action
+            actuator.recall(
+                runtime.adapter_memory, held if isinstance(held, BatteryAction) else None
+            )
         try:
             await actuator.release(baseline)
         except Exception as exc:
@@ -2634,6 +2753,9 @@ class SafetyGate:
         reasons: tuple[Reason, ...],
     ) -> Decision:
         self._release_attempts.pop(BATTERY_ASSET_ID, None)
+        actuator = self._battery_actuator()
+        if actuator is not None:
+            actuator.forget()  # what the entities show from now on is the user's
         released = runtime.model_copy(
             update={
                 "baseline": None,
@@ -2682,7 +2804,9 @@ class SafetyGate:
             if isinstance(held, BatteryAction):
                 own.append(resolve_battery_action(held, base))
                 if actuator is not None:
-                    own.append(quantise(resolve_battery_action(held, base), actuator.ranges()))
+                    own.append(
+                        quantise(resolve_battery_action(held, base), actuator.ranges(), base)
+                    )
         return tuple(own)
 
     def _identity_of(self, asset_id: str) -> str | None:

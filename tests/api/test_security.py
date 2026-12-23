@@ -133,6 +133,7 @@ def test_every_json_body_route_has_a_body_cap(services: FakeServices) -> None:
         ("PUT", "/api/v1/operation/devices/heater"),
         ("PUT", "/api/v1/operation/battery"),
         ("PUT", "/api/v1/operation/inverter"),
+        ("POST", "/api/v1/battery/charge"),
         ("POST", "/api/v1/backtests"),
     ],
 )

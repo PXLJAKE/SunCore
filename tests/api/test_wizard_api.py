@@ -9,7 +9,7 @@ import pytest
 
 from suncore.api import EntityQuery, create_app
 from suncore.core.decisions import Reason
-from suncore.core.detection import EnergySuggestions, Suggestion
+from suncore.core.detection import BatteryAdapterSuggestion, EnergySuggestions, Suggestion
 from suncore.core.signals import Quality
 from suncore.core.wizard import CheckItem, PreviewItem
 from tests.api.conftest import FakeServices, client_for, make_entity, make_site
@@ -258,3 +258,27 @@ async def test_section_body_cap_is_checked_against_content_length_too(
         ok = await client.put("/api/v1/config/tariff", json={"schema_version": 1})
     assert r.status_code == 413
     assert ok.status_code != 413
+
+
+async def test_battery_adapter_suggestions(services: FakeServices) -> None:
+    services.battery_suggestions = (
+        BatteryAdapterSuggestion(
+            template_id="generic.battery",
+            name="template.generic.battery.name",
+            entities={"max_soc_number": "number.max_soc"},
+            grid_charge=False,
+        ),
+    )
+    async with client_for(create_app(services)) as client:
+        found = await client.get("/api/v1/wizard/battery-adapters")
+        services.ha_down = True
+        down = await client.get("/api/v1/wizard/battery-adapters")
+    assert found.json() == [
+        {
+            "template_id": "generic.battery",
+            "name": "template.generic.battery.name",
+            "entities": {"max_soc_number": "number.max_soc"},
+            "grid_charge": False,
+        }
+    ]
+    assert down.status_code == 503

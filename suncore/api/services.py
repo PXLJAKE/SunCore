@@ -19,11 +19,20 @@ from pydantic import BaseModel
 from suncore.api.diagnostics_models import DiagnosticsOut
 from suncore.api.flex_types import GridEvents, GridStatus
 from suncore.core.balance import FlowSnapshot
-from suncore.core.battery import BatteryModel
+from suncore.core.battery import BatteryModel, ManualChargeRequest
 from suncore.core.config import OperationConfig
-from suncore.core.controlstate import ControlState, DeviceControlState, OverrideCommand
+from suncore.core.controlstate import (
+    BatteryControlState,
+    ControlState,
+    DeviceControlState,
+    OverrideCommand,
+)
 from suncore.core.decisions import Decision, DecisionKind, OperatingMode
-from suncore.core.detection import DetectedEntity, EnergySuggestions
+from suncore.core.detection import (
+    BatteryAdapterSuggestion,
+    DetectedEntity,
+    EnergySuggestions,
+)
 from suncore.core.flex import EvMode, EvState, EvTarget, ProgramJob
 from suncore.core.haentities import HaEntitiesStatus
 from suncore.core.site import SiteConfig
@@ -209,6 +218,11 @@ class Services(Protocol):
         """Energy dashboard suggestions; ``HAUnavailableError`` if Home Assistant is unreachable."""
         ...
 
+    async def battery_adapters(self) -> Sequence[BatteryAdapterSuggestion]:
+        """Battery adapters that fit the installed entities, best first (ADR-0024);
+        ``HAUnavailableError`` without entity data."""
+        ...
+
     async def system_check(self, site: SiteConfig | None) -> list[CheckItem]:
         """System check of ``site`` (``None`` = the stored site) against the current values."""
         ...
@@ -336,6 +350,16 @@ class Services(Protocol):
         """Set the battery's mode (ADR-0013). Raising it above shadow needs the battery's current
         identity token (``BatteryControlState.identity``): raises
         :class:`BatteryNotControllableError` (no adapter), :class:`DeviceIdentityChangedError`."""
+        ...
+
+    async def start_battery_charge(self, request: ManualChargeRequest) -> BatteryControlState:
+        """Start a manual charge from the grid (ADR-0024): raises
+        :class:`BatteryNotControllableError`, :class:`ManualChargeRefusedError`,
+        :class:`ManualChargeWindowError`."""
+        ...
+
+    async def cancel_battery_charge(self) -> BatteryControlState:
+        """End the manual charge (idempotent); raises :class:`BatteryNotControllableError`."""
         ...
 
     async def set_inverter_mode(self, mode: OperatingMode, identity: str | None) -> OperationConfig:
