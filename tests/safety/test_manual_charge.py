@@ -208,6 +208,35 @@ async def test_an_intent_from_just_before_the_wish_ended_is_only_proposed() -> N
     assert r.battery.applied == []
 
 
+async def test_a_confirmation_that_was_not_written_does_not_cover_the_manual_charge() -> None:
+    r, wish = with_manual(setpoint_verified=False)
+    r.plans["now"] = plan(grid_charge_max_w=3000)
+    manual, wish["now"] = wish["now"], None
+    proposal = await r.submit(BatteryAction(grid_charge_w=2000))
+    wish["now"] = manual
+    assert (await r.submit(CHARGE, origin=Origin.USER)).kind is DecisionKind.ACCEPTED
+    r.battery.silent_fail = True
+    confirmed = await r.gate.confirm(proposal.intent.id)
+    assert confirmed is not None
+    assert confirmed.kind is not DecisionKind.ACCEPTED
+    wish["now"] = None
+    await r.tick()
+    assert len(r.battery.released) == 1
+
+
+async def test_confirming_what_the_manual_charge_already_does_keeps_it() -> None:
+    r, wish = with_manual(setpoint_verified=False)
+    r.plans["now"] = plan(grid_charge_max_w=3000)
+    manual, wish["now"] = wish["now"], None
+    proposal = await r.submit(CHARGE)
+    wish["now"] = manual
+    assert (await r.submit(CHARGE, origin=Origin.USER)).kind is DecisionKind.ACCEPTED
+    await r.gate.confirm(proposal.intent.id)
+    wish["now"] = None
+    await r.tick()
+    assert r.battery.released == []
+
+
 async def test_a_confirmed_unmeasured_charge_goes_on_with_the_plan() -> None:
     r, wish = with_manual(setpoint_verified=False)
     wish["now"] = None

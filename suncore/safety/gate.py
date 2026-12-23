@@ -398,8 +398,9 @@ class SafetyGate:
             battery.watch if battery is not None and battery.watch is not None else BatteryWatch()
         )
         self._battery_beat: datetime | None = None
-        self._charge_on_grant = False
-        """The held charge rests on the user's manual charge, not on a confirmed proposal."""
+        self._confirmed_charge: BatteryAction | None = None
+        """The unverified charge the user confirmed as a proposal: the only one that may go on
+        without a manual charge."""
         self._release_attempts: dict[str, int] = {}
         self._sink = sink
         self._actuators: Mapping[str, Actuator] = MappingProxyType(dict(actuators or {}))
@@ -1218,6 +1219,11 @@ class SafetyGate:
         violations = evaluate_battery(ctx)
         if violations:
             return await self._decide(intent, DecisionKind.REJECTED, now, violations, mode)
+        unverified = self._setpoint_unverified(action)
+        confirmed = REASON_CONFIRMED in intent.reasons
+        if unverified and (confirmed or intent.origin is Origin.USER):
+            # Compared with what is really held, so it needs no knowledge of the write's outcome.
+            self._confirmed_charge = action if confirmed else None
         fields = readable_fields(actuator.capabilities)
         held = runtime.last_written if runtime.under_control else None
         # A §3.5-style limit is in force only while SunCore keeps writing it: registers that
@@ -1236,12 +1242,10 @@ class SafetyGate:
             return await self._decide(
                 intent, DecisionKind.REJECTED, now, (REASON_BATTERY_NO_CHANGE,), mode
             )
-        unverified = self._setpoint_unverified(action)
-        granted = manual_grant(ctx) is not None
         # The controller marks a manual charge as the user's; if the permission ended meanwhile,
         # an unverified charge needs the user's confirmation like any planned one.
         asked = intent.origin is Origin.USER and (
-            not unverified or granted or REASON_CONFIRMED in intent.reasons
+            not unverified or confirmed or manual_grant(ctx) is not None
         )
         if (mode is OperatingMode.ASSISTED or unverified) and not asked:
             expires = now + timedelta(seconds=self._settings.proposal_ttl_s)
@@ -1250,8 +1254,6 @@ class SafetyGate:
             )
             self._proposals[intent.id] = decision
             return decision
-        if unverified:
-            self._charge_on_grant = granted and REASON_CONFIRMED not in intent.reasons
         return await self._battery_write(intent, action, actuator, now, mode)
 
     def _setpoint_unverified(self, action: Action) -> bool:
@@ -1556,7 +1558,7 @@ class SafetyGate:
         if reason is None:
             ctx = self._battery_context(held, actuator, runtime.baseline, now)
             granted = manual_grant(ctx) is not None and grid_charge_w(ctx) > 0
-            if self._charge_on_grant and not granted and self._setpoint_unverified(held):
+            if self._setpoint_unverified(held) and not granted and held != self._confirmed_charge:
                 # The manual charge ended: a plan that wants to go on charging has to ask first.
                 reason = REASON_BATTERY_PLAN_ENDED
             elif (
