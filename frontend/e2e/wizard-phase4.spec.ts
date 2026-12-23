@@ -190,6 +190,9 @@ test('step 8: grid-charge policy with price level and schedule, autarky weight',
 test('step 8: grid charging without a rule is refused by the step', async ({ page }) => {
   await openStep(page, 'priorities');
   await page.getByTestId('gc-enable').check();
+  // The automatic mode (ADR-0023) is offered first and is a rule of its own.
+  await expect(page.getByTestId('gc-economic')).toBeChecked();
+  await page.getByTestId('gc-economic').uncheck();
   await next(page).click();
   await expect(page.getByRole('alert')).toContainText('price level or a schedule');
   await expect(page).toHaveURL(/#\/setup\/priorities$/);
