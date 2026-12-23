@@ -9,6 +9,8 @@ extra_entities:
   - { entity_id: sensor.smart_meter_ts_65a_3_real_energy_produced, platform: fronius, device_class: energy, unit: "Wh", translation_key: energy_real_produced, state: "2210000" }
   - { entity_id: sensor.solarnet_power_photovoltaics, platform: fronius, device_class: power, unit: "W", translation_key: power_photovoltaics, state: "5200" }
   - { entity_id: sensor.solarnet_power_battery, platform: fronius, device_class: power, unit: "W", translation_key: power_battery, state: "-3000" }
+  - { entity_id: sensor.solarnet_power_battery_charge, platform: fronius, device_class: power, unit: "W", translation_key: power_battery_charge, state: "3000" }
+  - { entity_id: sensor.solarnet_power_battery_discharge, platform: fronius, device_class: power, unit: "W", translation_key: power_battery_discharge, state: "0" }
   - { entity_id: sensor.byd_battery_box_premium_hv_state_of_charge, platform: fronius, device_class: battery, unit: "%", translation_key: state_of_charge, state: "61" }
   - { entity_id: sensor.solarnet_power_load_consumed, platform: fronius, device_class: power, unit: "W", translation_key: power_load_consumed, state: "1000" }
 roles: {}

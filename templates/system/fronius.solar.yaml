@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../schema/system.schema.json
 # Fronius inverters and Smart Meter through the core integration (Solar API, local). The signed
 # sensors `power_grid` and `power_battery` are DISABLED BY DEFAULT in Home Assistant; without
-# `power_grid` the import/export pair is used, without `power_battery` enable it on the device page.
+# them the import/export and charge/discharge pairs are used, which are enabled.
 id: fronius.solar
 kind: system
 schema_version: 1
@@ -69,6 +69,20 @@ roles:
       units: [W, kW]
       translation_key: power_battery
     invert_sign: true
+  battery_charge_power:
+    matcher:
+      domain: sensor
+      platforms: [fronius]
+      device_class: power
+      units: [W, kW]
+      translation_key: power_battery_charge
+  battery_discharge_power:
+    matcher:
+      domain: sensor
+      platforms: [fronius]
+      device_class: power
+      units: [W, kW]
+      translation_key: power_battery_discharge
   battery_soc:
     matcher:
       domain: sensor

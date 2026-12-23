@@ -154,9 +154,15 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
   - `suncore/ha/systems.py` adds to the Energy dashboard suggestions; the wizard's energy step
     also works without a dashboard; the picker ranks known sensors first and sets their sign.
   - Existing configurations are not touched and nothing is written to a device.
-  - Next: charge/discharge sensor pair for batteries (SMA, Fronius and E3/DC with default
-    entities), then battery control templates for other manufacturers on the shared charge
-    control of the KOSTAL grid charging work.
+  - Bundle budget of the standard path raised from 260 to 270 kB (maintainer, 2026-12-23).
+  - Part 2: `BatteryConfig` takes one signed sensor or the pair `charge_power`/`discharge_power`
+    (additive, no version bump; a downgrade cannot read a site stored with a pair). Live balance,
+    watchdog, history, identity token and wizard use it; SMA, Fronius and E3/DC templates suggest it.
+    Known gap (safety review M1): if one sensor of a pair hangs at run time while the other moves,
+    the frozen-battery check B8 sees a moving net value; only the wizard's system check reports an
+    overlap. A watchdog rule needs a hold time, because the two sensors update separately.
+  - Next: battery control templates for other manufacturers on the shared charge control of the
+    KOSTAL grid charging work.
 - **Helios Forecast template (outside the plan, maintainer's request 2026-12-14)** - the
   maintainer runs Helios Forecast because it learns from his plant and should fit better than
   Forecast.Solar and Solcast.

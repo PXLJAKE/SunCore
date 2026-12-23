@@ -125,13 +125,18 @@ class GridConfig(_Frozen):
 
 
 class BatteryConfig(_Frozen):
-    """Battery: power (+ = charging), state of charge in percent, limits.
+    """Battery: one signed power sensor (+ = charging) OR a charge/discharge pair, SoC, limits.
+
+    The pair (both optional with defaults, no version bump) is for integrations that report
+    charging and discharging as two sensors that are never negative (SMA, Fronius, E3/DC).
 
     ``control`` is ``observe`` only: SunCore reads the battery; adapters that write
     set-points come in a later phase.
     """
 
-    power: EntityRef
+    power: EntityRef | None = None
+    charge_power: EntityRef | None = None
+    discharge_power: EntityRef | None = None
     soc: EntityRef
     capacity_wh: Annotated[float, Field(gt=0, le=100_000_000)] | None = None
     min_soc_pct: Pct | None = None
@@ -142,6 +147,23 @@ class BatteryConfig(_Frozen):
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
+        pair = (self.charge_power, self.discharge_power)
+        has_pair = any(p is not None for p in pair)
+        if self.power is not None and has_pair:
+            raise invalid(
+                "battery_variant_both",
+                "battery: configure either `power` or `charge_power`+`discharge_power`, not both",
+            )
+        if self.power is None and not has_pair:
+            raise invalid(
+                "battery_variant_none",
+                "battery: configure `power` or `charge_power`+`discharge_power`",
+            )
+        if has_pair and None in pair:
+            raise invalid(
+                "battery_pair_incomplete",
+                "battery: `charge_power` and `discharge_power` must be given together",
+            )
         if self.soc.invert_sign:
             raise invalid(
                 "soc_invert", "battery.soc: invert_sign is meaningless for a state of charge"
@@ -155,6 +177,12 @@ class BatteryConfig(_Frozen):
                 max_soc_pct=hi,
             )
         return self
+
+    @property
+    def power_refs(self) -> tuple[EntityRef, ...]:
+        """The signed sensor, or charge and discharge (in this order)."""
+        refs = (self.power, self.charge_power, self.discharge_power)
+        return tuple(r for r in refs if r is not None)
 
 
 class SiteConfig(_Frozen):
@@ -223,7 +251,7 @@ class SiteConfig(_Frozen):
             refs.append(EntityRef(entity_id=g.backup.entity_id))
         refs.extend(self.pv_power_refs)
         if self.battery is not None:
-            refs.extend((self.battery.power, self.battery.soc))
+            refs.extend((*self.battery.power_refs, self.battery.soc))
         if self.house is not None:
             refs.append(self.house)
         return refs

@@ -3,5 +3,7 @@
 import type { Plugin } from 'vite';
 
 export const BACKEND_ONLY: RegExp;
+export const SYSTEM_TEMPLATES: string[];
+export function isBackendOnly(key: string): boolean;
 export function stripBackendOnly(text: string): string;
 export function backendOnlyKeys(): Plugin;

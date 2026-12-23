@@ -277,7 +277,7 @@ class Watchdog:
         ]
         power_refs.extend(site.pv_power_refs)
         if site.battery is not None:
-            power_refs.append(site.battery.power)
+            power_refs.extend(site.battery.power_refs)
         if site.house is not None:
             power_refs.append(site.house)
         pv_ids = {r.entity_id for r in site.pv_power_refs}

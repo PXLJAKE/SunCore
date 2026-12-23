@@ -3,8 +3,8 @@
   import { FormError } from '../../api/errors';
   import FieldIssues from '../../components/FieldIssues.svelte';
   import NumberField from '../../components/NumberField.svelte';
+  import PowerSensors from '../../components/PowerSensors.svelte';
   import RolePicker from '../../components/RolePicker.svelte';
-  import SignCheck from '../../components/SignCheck.svelte';
   import WizardShell from '../../components/WizardShell.svelte';
   import Disclosure from '../../ui/Disclosure.svelte';
   import { live } from '../../stores/live.svelte';
@@ -17,7 +17,6 @@
   import {
     validateSiteForm,
     type ExportLimitMode,
-    type GridMode,
     parseIslandStates,
     type SiteFormError,
   } from '../../wizard/siteForm';
@@ -85,46 +84,16 @@
   <fieldset class="card">
     <legend>{t('grid.sensors')}</legend>
     <p class="hint">{t('grid.live', { value: gridLive })}</p>
-    <div class="radios" role="radiogroup" aria-label={t('grid.mode')}>
-      {#each ['single', 'pair'] as const as mode (mode)}
-        <label class="radio">
-          <input
-            type="radio"
-            name="{uid}-mode"
-            value={mode}
-            checked={g.mode === mode}
-            onchange={() => (wizard.site.grid.mode = mode as GridMode)}
-          />
-          {t(mode === 'single' ? 'grid.mode.single' : 'grid.mode.pair')}
-        </label>
-      {/each}
-    </div>
-    {#if g.mode === 'single'}
-      <RolePicker
-        label={t('grid.power')}
-        role="grid_power"
-        bind:field={wizard.site.grid.power}
-        signed
-        hint={t('grid.power_hint')}
-        issues={at('power')}
-      />
-      <SignCheck kind="grid" path="grid.power" field={wizard.site.grid.power} />
-    {:else}
-      <RolePicker
-        label={t('grid.import_power')}
-        role="grid_import_power"
-        bind:field={wizard.site.grid.importPower}
-        issues={at('import_power')}
-      />
-      <RolePicker
-        label={t('grid.export_power')}
-        role="grid_export_power"
-        bind:field={wizard.site.grid.exportPower}
-        issues={at('export_power')}
-      />
-      {#if at().length > 0 && at('power').length === 0 && at('import_power').length === 0}
-        <p class="hint">{t('grid.pair_hint')}</p>
-      {/if}
+    <PowerSensors
+      kind="grid"
+      bind:mode={wizard.site.grid.mode}
+      bind:power={wizard.site.grid.power}
+      bind:plus={wizard.site.grid.importPower}
+      bind:minus={wizard.site.grid.exportPower}
+      {at}
+    />
+    {#if g.mode === 'pair' && at().length > 0 && at('power').length === 0 && at('import_power').length === 0}
+      <p class="hint">{t('grid.pair_hint')}</p>
     {/if}
   </fieldset>
 

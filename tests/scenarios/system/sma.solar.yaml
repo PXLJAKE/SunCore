@@ -6,7 +6,9 @@ extra_entities:
   - { entity_id: sensor.stp10_metering_power_supplied, platform: sma, device_class: power, unit: "W", state: "2500" }
   - { entity_id: sensor.stp10_metering_total_absorbed, platform: sma, device_class: energy, unit: "kWh", state: "4100" }
   - { entity_id: sensor.stp10_metering_total_yield, platform: sma, device_class: energy, unit: "kWh", state: "9300" }
-  - { entity_id: sensor.stp10_pv_power, platform: sma, device_class: power, unit: "W", state: "3400" }
+  - { entity_id: sensor.stp10_pv_power, platform: sma, device_class: power, unit: "W", state: "4000" }
+  - { entity_id: sensor.stp10_battery_power_charge_total, platform: sma, device_class: power, unit: "W", state: "600" }
+  - { entity_id: sensor.stp10_battery_power_discharge_total, platform: sma, device_class: power, unit: "W", state: "0" }
   - { entity_id: sensor.stp10_battery_soc_total, platform: sma, device_class: battery, unit: "%", state: "80" }
 roles: {}
 house_w: 900
@@ -16,3 +18,6 @@ suggestions:
   grid.energy_import: { entity: sensor.stp10_metering_total_absorbed, invert: false }
   grid.energy_export: { entity: sensor.stp10_metering_total_yield, invert: false }
   pv.0.power: { entity: sensor.stp10_pv_power, invert: false }
+  battery.charge_power: { entity: sensor.stp10_battery_power_charge_total, invert: false }
+  battery.discharge_power: { entity: sensor.stp10_battery_power_discharge_total, invert: false }
+  battery.soc: { entity: sensor.stp10_battery_soc_total, invert: false }

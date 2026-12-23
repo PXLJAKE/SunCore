@@ -233,7 +233,19 @@ def _battery(sources: list[Mapping[str, Any]], b: _Builder, known: Collection[st
     if len(sources) > 1:
         b.note("wizard.energy.note.multiple_battery", count=len(sources))
     entry = sources[0]
-    rate = _first(_candidates(entry, b, "battery"), known)
+    candidates = _candidates(entry, b, "battery")
+    config = _mapping(entry.get("power_config"))
+    # HA: `from` = out of the battery, `to` = into it; both are positive.
+    discharge = _entity(config.get("stat_rate_from"))
+    charge = _entity(config.get("stat_rate_to"))
+    pair_known = (
+        charge is not None
+        and discharge is not None
+        and (known is None or (charge in known and discharge in known))
+    )
+    rate = _pick(candidates, known)
+    if rate is None and not pair_known:
+        rate = candidates[0] if candidates else None
     if rate is not None:
         entity_id, opposite = rate
         # HA: + = discharging. SunCore: + = charging. The HA-convention sensor needs a flip,
@@ -245,6 +257,10 @@ def _battery(sources: list[Mapping[str, Any]], b: _Builder, known: Collection[st
             else "wizard.energy.reason.battery_rate_inverted"
         )
         b.add("battery.power", _ref(entity_id, invert=invert), Reason(key=key))
+    elif charge is not None and discharge is not None:
+        reason = Reason(key="wizard.energy.reason.battery_pair")
+        b.add("battery.charge_power", _ref(charge), reason)
+        b.add("battery.discharge_power", _ref(discharge), reason)
     else:
         b.note("wizard.energy.note.no_power_sensor", source="battery")
     soc = b.statistic(entry.get("stat_soc"), "battery")

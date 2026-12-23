@@ -43,5 +43,5 @@ Option C, additive to schema v1.
 - Existing configurations are untouched; nothing is migrated.
 - A renamed entity of an integration without translation keys is not recognised and is mapped
   by hand as before.
-- Batteries that report charging and discharging in two sensors need a sensor pair in
-  `BatteryConfig` first (follow-up).
+- Batteries that report charging and discharging in two sensors use the pair
+  `charge_power`/`discharge_power` of `BatteryConfig` (same rules as the grid pair).

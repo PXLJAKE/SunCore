@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../schema/system.schema.json
 # E3/DC home power stations through the HACS integration `e3dc_rscp`. The signed sensors
-# `grid-netchange` and `battery-netchange` are DISABLED BY DEFAULT in Home Assistant; the grid falls
-# back to the import/export pair, for the battery enable `battery-netchange` on the device page.
+# `grid-netchange` and `battery-netchange` are DISABLED BY DEFAULT in Home Assistant; without
+# them the import/export and charge/discharge pairs are used, which are enabled.
 id: e3dc.rscp
 kind: system
 schema_version: 1
@@ -54,6 +54,20 @@ roles:
       device_class: power
       units: [W, kW]
       translation_key: battery-netchange
+  battery_charge_power:
+    matcher:
+      domain: sensor
+      platforms: [e3dc_rscp]
+      device_class: power
+      units: [W, kW]
+      translation_key: battery-charge
+  battery_discharge_power:
+    matcher:
+      domain: sensor
+      platforms: [e3dc_rscp]
+      device_class: power
+      units: [W, kW]
+      translation_key: battery-discharge
   battery_soc:
     matcher:
       domain: sensor

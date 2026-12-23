@@ -112,7 +112,11 @@ def battery_identity(
         template_id=settings.adapter_template_id,
         entities=frozenset((role, ref.entity_id) for role, ref in settings.entities.items()),
         soc_entity=None if site_battery is None else site_battery.soc.entity_id,
-        power_entity=None if site_battery is None else site_battery.power.entity_id,
+        # One entity for a signed sensor (the stored tokens stay valid), "charge|discharge" for a
+        # pair: another sensor, or swapping the two, is another identity.
+        power_entity=None
+        if site_battery is None
+        else "|".join(r.entity_id for r in site_battery.power_refs),
         modbus=None if settings.modbus is None else (settings.modbus.hub, settings.modbus.slave),
         fallback_measured=settings.fallback_measured,
     )

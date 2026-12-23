@@ -21,7 +21,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Final, Literal
 
-from suncore.core.balance import FlowSnapshot, compute_flows
+from suncore.core.balance import FlowSnapshot, compute_flows, read_flow
 from suncore.core.config import DevicesConfig, TariffConfig
 from suncore.core.decisions import Reason
 from suncore.core.devices import DeviceConfig, DeviceKind, control_roles
@@ -39,6 +39,10 @@ SOC_FULL_PCT: Final = 99.0
 SOC_EMPTY_PCT: Final = 1.0
 SIGN_EVIDENCE_W: Final = 300.0
 PV_NEGATIVE_W: Final = -100.0
+PAIR_NEGATIVE_W: Final = -100.0
+"""A charge or discharge sensor below this is signed or inverted, so the pair is wrong."""
+PAIR_OVERLAP_W: Final = 300.0
+"""Charging and discharging above this at the same time: one of the two sensors hangs."""
 
 PREVIEW_MAX_REFS: Final = 64
 PREVIEW_MAX_DEPTH: Final = 8
@@ -86,6 +90,8 @@ def _typed_refs(site: SiteConfig) -> list[tuple[str, Dimension | None, EntityRef
     refs.extend((f"pv.{i}.power", Dimension.POWER, a.power) for i, a in enumerate(site.pv))
     if site.battery is not None:
         refs.append(("battery.power", Dimension.POWER, site.battery.power))
+        refs.append(("battery.charge_power", Dimension.POWER, site.battery.charge_power))
+        refs.append(("battery.discharge_power", Dimension.POWER, site.battery.discharge_power))
         refs.append(("battery.soc", Dimension.RATIO, site.battery.soc))
     refs.append(("house", Dimension.POWER, site.house))
     return [(path, dim, ref) for path, dim, ref in refs if ref is not None]
@@ -273,9 +279,36 @@ def _check_battery_and_pv_signs(site: SiteConfig, flows: FlowSnapshot) -> list[C
             _item(
                 "warn",
                 "wizard.check.battery_sign_soc",
-                site.battery.power.entity_id,
+                site.battery.power_refs[0].entity_id,
                 soc_pct=round(soc, 1),
                 battery_w=round(battery, 1),
+            )
+        )
+    return items
+
+
+def _check_battery_pair(site: SiteConfig, samples: Mapping[str, Sample]) -> list[CheckItem]:
+    """Charge and discharge sensors: never negative, never both active."""
+    refs = () if site.battery is None else site.battery.power_refs
+    if len(refs) != 2:
+        return []
+    items: list[CheckItem] = []
+    values = [read_flow(ref, samples, Dimension.POWER).value for ref in refs]
+    for ref, value in zip(refs, values, strict=True):
+        if value is not None and value < PAIR_NEGATIVE_W:
+            power = round(value, 1)
+            items.append(
+                _item("warn", "wizard.check.battery_pair_negative", ref.entity_id, power_w=power)
+            )
+    charge, discharge = values
+    if charge is not None and discharge is not None and min(charge, discharge) > PAIR_OVERLAP_W:
+        items.append(
+            _item(
+                "warn",
+                "wizard.check.battery_pair_overlap",
+                refs[0].entity_id,
+                charge_w=round(charge, 1),
+                discharge_w=round(discharge, 1),
             )
         )
     return items
@@ -384,7 +417,9 @@ def run_system_check(
     flows = compute_flows(site, samples)
     items.extend(_check_balance(site, flows))
     items.extend(_check_battery_and_pv_signs(site, flows))
-    battery_doubt = any(
+    pair_items = _check_battery_pair(site, samples)
+    items.extend(pair_items)
+    battery_doubt = bool(pair_items) or any(
         i.reason.key == "wizard.check.battery_sign_soc"
         or (i.reason.key == "wizard.check.sign_suspect" and i.subject == "battery")
         for i in items
