@@ -57,9 +57,10 @@ updates:
       # The types follow the Node major that CI and the image build use.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
-      # Prettier 3.10 reformats 64 files; take it in a pull request of its own.
-      - dependency-name: prettier
-        versions: [">=3.10"]
+      # prettier-plugin-svelte 4.2 (not Prettier 3.10) reformats 58 files; take it in a pull
+      # request of its own.
+      - dependency-name: prettier-plugin-svelte
+        versions: [">=4.2"]
       # ECharts 6 puts the core chunk above its 200 kB budget and needs a look in the browser.
       - dependency-name: echarts
         update-types: ["version-update:semver-major"]
