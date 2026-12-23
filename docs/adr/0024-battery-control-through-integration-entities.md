@@ -71,10 +71,10 @@ two routes never run together.
      off. Where no maximum-SoC entity is mapped, the panel says so.
    - *One writer.* While a control switch of the integration is on that SunCore did not turn on,
      SunCore refuses to write (`safety.battery_foreign_control`). If the user changes a held entity,
-     the existing override rule applies: SunCore lets go. During a charge, or while anything SunCore wrote
-     would stay behind, that is a release (the
-     power and target SunCore handed over go back, fields the user changed stay), because a low
-     target left behind would keep PV out of the battery. A stopped charge is never started again.
+     the existing override rule applies: SunCore lets go. During a charge, or while anything SunCore
+     wrote would stay behind, that is a release (the power and target SunCore handed over go back,
+     fields the user changed stay), because a low target left behind would keep PV out of the
+     battery. A stopped charge is never started again.
    - *The user's charge power* is stored with the takeover, so a restart restores it too.
 2. **Register route** (`kostal_modbus`). With the optional role `charge_setpoint` (a modbus sensor of
    1034) mapped, the adapter gains `grid_charge`. While charging it writes **only** 1034, every

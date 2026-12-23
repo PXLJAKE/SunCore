@@ -23,15 +23,15 @@ sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
   is a checkbox in the device editor, off by default.
 - `control-safety` review, round 1 rejected `95296cf`; fixed: a write or release skipped because the
   integration still reported the old target (now a release is always sent, in both set-point drivers;
-  tested with a 240 s late read-back), a lift clamped below the user's base, `allow_forced` missing in
-  the device identity (allowing or withdrawing state 4 puts the device back to shadow), and the
+  tested with a 240 s late read-back), a lift clamped below the user's base, `allow_forced` missing
+  in the device identity (allowing or withdrawing state 4 puts the device back to shadow), and the
   Luxtronik utility lock when only contact B opens (documented, not repairable by SunCore).
 - Round 2 rejected `4789a27`; fixed in `safety/`: a takeover inside the late-echo window
   (`pending_window_s`) needs to read the released value back (else SunCore's own lift became the user's
   base), taking a lift back no longer waits for the echo (`check_change`), the late echo of a replaced
   write is no manual change, and stored runtimes keep their device across the `allow_forced` marker.
-- Round 3 rejected `6aaff0a`; fixed: replaced writes are remembered each with its own send time, so a
-  user who later sets the same value is always recognised.
+- Round 3 rejected `6aaff0a`; fixed: replaced writes are remembered each with its own send time, so
+  a user who later sets the same value is always recognised.
 - Round 4 approved `cb12502` with notes; the follow-ups are done as separate commits: a set-point
   seen inside the echo window is judged again by `poll` (no new lift over it meanwhile);
   overlapping set-point writes keep the newer one pending; `ClimateDriver` and `SgReadyDriver`
