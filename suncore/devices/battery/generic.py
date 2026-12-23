@@ -451,6 +451,9 @@ class GenericBatteryDriver(BatteryDriver):
             return
         # The cached state may still show the position before SunCore's last write: a charge
         # that was just started is switched off even while the cache says "off".
+        # A switch-on that timed out may still land, a failed switch-off may not have: both
+        # keep the position at "on", so the next switch-off is sent.
+        self._sent[entity_id] = self._sent.get(entity_id, False) or on
         await self.service("switch", "turn_on" if on else "turn_off", entity_id=entity_id)
         self._sent[entity_id] = on
 

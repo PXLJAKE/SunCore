@@ -372,3 +372,42 @@ async def test_a_charge_of_suncore_ends_although_the_user_changed_its_power() ->
     ha.calls.clear()
     await driver.release(baseline.model_copy(update={"grid_charge_w": 2500}))
     assert calls(ha) == [(START, "turn_off"), (TARGET, 100)]
+
+
+async def test_a_start_that_timed_out_is_switched_off_by_the_next_lock() -> None:
+    ha = FakeHA()
+    driver = integration(ha)
+    follow_on, failing = ha.on_call, True
+    assert follow_on is not None
+
+    def on_call(call: Call) -> None:
+        if failing and call.target["entity_id"] == START:
+            raise RuntimeError("timeout")
+        follow_on(call)
+
+    ha.on_call = on_call
+    with pytest.raises(RuntimeError):
+        await driver.apply(act(grid_charge_w=3000, max_soc_pct=60))
+    failing = False
+    ha.calls.clear()
+    await driver.apply(act(max_discharge_w=0))  # the switch still shows "off"
+    assert calls(ha)[0] == (START, "turn_off")
+
+
+async def test_a_failed_switch_off_is_sent_again_although_the_cache_shows_off() -> None:
+    ha = FakeHA()
+    driver = integration(ha, live=False)  # the switch keeps showing "off"
+    await driver.apply(act(grid_charge_w=3000, max_soc_pct=60))
+    failing = True
+
+    def on_call(call: Call) -> None:
+        if failing and call.service == "turn_off":
+            raise RuntimeError("timeout")
+
+    ha.on_call = on_call
+    with pytest.raises(RuntimeError):
+        await driver.apply(act(max_discharge_w=0))
+    failing = False
+    ha.calls.clear()
+    await driver.apply(act(max_discharge_w=0))
+    assert calls(ha)[0] == (START, "turn_off")
