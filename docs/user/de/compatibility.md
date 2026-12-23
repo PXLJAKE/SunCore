@@ -22,8 +22,13 @@ Schattenmodus, und eine Vorlage, die nur im Simulator getestet wurde, lief nie a
 
 | Id | Art | Name | Integration / Plattformen | Fähigkeiten | Getestet mit | Ungeprüft |
 | --- | --- | --- | --- | --- | --- | --- |
+| `alpha_innotec.luxtronik_dhw` | device | Luxtronik-Wärmepumpe Warmwasser (alpha innotec, Novelan) | `luxtronik2` | `power_measured`, `temperature_setpoint` | nicht auf Hardware getestet | 3 |
+| `alpha_innotec.sg_ready` | device | alpha-innotec-Wärmepumpe, Luxtronik (SG-Ready-Kontakte) | beliebig | `power_measured`, `sg_ready` | nicht auf Hardware getestet | 4 |
+| `atlantic.overkiz_dhw` | device | Atlantic-/Thermor-Warmwasser-Wärmepumpe (Overkiz) | `overkiz` | `power_measured`, `temperature_setpoint` | nicht auf Hardware getestet | 4 |
+| `bosch.sg_ready` | device | Bosch-Compress-Wärmepumpe (SG-Ready-Kontakte) | beliebig | `power_measured`, `sg_ready` | nicht auf Hardware getestet | 4 |
 | `evcc.loadpoint` | device | evcc-Ladepunkt (MQTT) | beliebig | `ev_charging` | nicht auf Hardware getestet | 9 |
 | `generic.climate` | device | Allgemeines Klimagerät | beliebig | `energy_counter`, `hvac_modes`, `power_measured`, `temperature_setpoint` | nicht auf Hardware getestet | 3 |
+| `generic.heat_pump_dhw_number` | device | Warmwasser-Sollwert der Wärmepumpe (Zahlen-Entität) | beliebig | `power_measured`, `temperature_setpoint` | nicht auf Hardware getestet | 3 |
 | `generic.heat_pump_dhw_setpoint` | device | Warmwasser-Sollwert der Wärmepumpe (Water-Heater-Entität) | beliebig | `power_measured`, `temperature_setpoint` | nicht auf Hardware getestet | 4 |
 | `generic.heat_pump_sg_ready` | device | Wärmepumpe mit SG-Ready-Kontakten (zwei Schalter) | beliebig | `power_measured`, `sg_ready` | nicht auf Hardware getestet | 6 |
 | `generic.number_load` | device | Verbraucher mit Number-Entität | beliebig | `power_measured`, `power_setpoint` | nicht auf Hardware getestet | 3 |
@@ -35,6 +40,20 @@ Schattenmodus, und eine Vorlage, die nur im Simulator getestet wurde, lief nie a
 | `generic.water_heater_relays` | device | Warmwasserspeicher mit 1-3 Relais | beliebig | `power_measured`, `power_setpoint` | nicht auf Hardware getestet | 7 |
 | `generic.water_heater_steps` | device | Warmwasserspeicher mit Leistungsstufen (Select-Entität) | beliebig | `power_measured`, `power_setpoint` | nicht auf Hardware getestet | 7 |
 | `lg.thinq_climate` | device | LG-ThinQ-Klimagerät | `lg_thinq` | `energy_counter`, `fan_modes`, `hvac_modes`, `power_measured`, `preset_modes`, `temperature_setpoint` | nicht auf Hardware getestet | 7 |
+| `lg.thinq_heat_pump_dhw` | device | LG-Wärmepumpe Warmwasser (ThinQ) | `lg_thinq` | `power_measured`, `temperature_setpoint` | nicht auf Hardware getestet | 3 |
+| `midea.dhw` | device | Midea-Wärmepumpe Warmwasser | `midea` | `power_measured`, `temperature_setpoint` | nicht auf Hardware getestet | 4 |
+| `mitsubishi.melcloud_dhw` | device | Mitsubishi Ecodan Warmwasser (MELCloud) | `melcloud`, `melcloud_home` | `power_measured`, `temperature_setpoint` | nicht auf Hardware getestet | 3 |
+| `mitsubishi.sg_ready` | device | Mitsubishi-Ecodan-Wärmepumpe (SG-Ready-Kontakte) | beliebig | `power_measured`, `sg_ready` | nicht auf Hardware getestet | 3 |
+| `nibe.sg_ready` | device | NIBE-Wärmepumpe (SG-Ready-Kontakte) | beliebig | `power_measured`, `sg_ready` | nicht auf Hardware getestet | 3 |
+| `qube.dhw` | device | Qube-Wärmepumpe Warmwasser | `hr_energy_qube` | `power_measured`, `temperature_setpoint` | nicht auf Hardware getestet | 2 |
+| `samsung.ehs_dhw` | device | Samsung-EHS-Wärmepumpe Warmwasser (SmartThings) | `smartthings` | `power_measured`, `temperature_setpoint` | nicht auf Hardware getestet | 3 |
+| `stiebel_eltron.isg_dhw` | device | Stiebel-Eltron-Wärmepumpe Warmwasser (ISG) | `stiebel_eltron_isg` | `power_measured`, `temperature_setpoint` | nicht auf Hardware getestet | 4 |
+| `stiebel_eltron.sg_ready` | device | Stiebel-Eltron-Wärmepumpe (SG-Ready-Kontakte) | beliebig | `power_measured`, `sg_ready` | nicht auf Hardware getestet | 3 |
+| `vaillant.mypyllant_dhw` | device | Vaillant-Wärmepumpe Warmwasser (myVAILLANT) | `mypyllant` | `power_measured`, `temperature_setpoint` | nicht auf Hardware getestet | 4 |
+| `vaillant.sg_ready` | device | Vaillant-Wärmepumpe (SG-Ready-Kontakte) | beliebig | `power_measured`, `sg_ready` | nicht auf Hardware getestet | 3 |
+| `viessmann.vicare_dhw` | device | Viessmann-Wärmepumpe Warmwasser (ViCare) | `vicare` | `power_measured`, `temperature_setpoint` | nicht auf Hardware getestet | 3 |
+| `wolf.dhw_setpoint` | device | Wolf-Wärmepumpe Warmwasser (ism7mqtt oder HeatWrite) | `heatwrite`, `mqtt` | `power_measured`, `temperature_setpoint` | nicht auf Hardware getestet | 5 |
+| `wolf.sg_ready` | device | Wolf-Wärmepumpe (SG-Ready-Kontakte) | beliebig | `power_measured`, `sg_ready` | nicht auf Hardware getestet | 4 |
 
 ## Batterien
 

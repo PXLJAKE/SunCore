@@ -3055,6 +3055,8 @@ export interface components {
              * @constant
              */
             schema_version: 1;
+            /** Setup */
+            setup?: string | null;
             /** Source */
             source: components["schemas"]["SourceRef"][];
             /** Tested With */

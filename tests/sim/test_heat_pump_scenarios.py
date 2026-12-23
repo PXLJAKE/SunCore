@@ -131,8 +131,9 @@ def test_sg_ready_in_shadow_mode_writes_nothing() -> None:
 # --- set-point lift ----------------------------------------------------------------------------
 
 
-def test_dhw_lift_stays_between_the_user_target_and_the_comfort_maximum() -> None:
-    result, runner = run_named("heat_pump_dhw_lift")
+@pytest.mark.parametrize("scenario", ["heat_pump_dhw_lift", "heat_pump_dhw_number_lift"])
+def test_dhw_lift_stays_between_the_user_target_and_the_comfort_maximum(scenario: str) -> None:
+    result, runner = run_named(scenario)
     sim = runner.sim_devices["dhw"]
     assert isinstance(sim, SimHeatPump)
     assert result.of_kind(DecisionKind.REJECTED) == []
@@ -152,6 +153,8 @@ def test_dhw_lift_stays_between_the_user_target_and_the_comfort_maximum() -> Non
     ]
     assert during
     assert during[-1].setpoint_c == 50.0
+    if scenario == "heat_pump_dhw_number_lift":  # one step of 5 K: few writes
+        assert {a.setpoint_c for a in lifts if isinstance(a, SetpointAction)} == {50.0, 55.0}
 
 
 # --- the thermal pipeline: history -> fit -> plan ------------------------------------------------

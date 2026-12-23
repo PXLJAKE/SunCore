@@ -12,6 +12,21 @@ because no PV surplus, wallbox, heat pump, §14a box or backup switch was availa
 sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
 **Branch:** none open for Phase 8; the next plan PR is 8-D
 
+## Heat pumps by manufacturer (2026-12-23, maintainer request)
+
+- 19 new templates: seven `<vendor>.sg_ready` (Wolf, Vaillant, Stiebel Eltron, NIBE, Mitsubishi, Bosch,
+  alpha innotec) and twelve hot-water set-points (list in [`user/en/heat-pump.md`](user/en/heat-pump.md)).
+- New driver `devices/drivers/number_setpoint.py`: the heat-pump lift on a `number` entity (ADR-0017
+  decision 5), °C only, heat pumps only; same gate rules (comfort band, H4, H5) as the `water_heater`
+  lift. Scenario `heat_pump_dhw_number_lift`.
+- Template field `setup` (i18n key) for settings on the device itself; `allow_forced` (SG state 4) is a
+  checkbox in the device editor, off by default.
+- `UNVERIFIED`: everything on hardware. Read from READMEs or third-party guides only: `mypyllant`,
+  `luxtronik2`, `stiebel_eltron_isg`, HeatWrite, the Vaillant and Stiebel Eltron contact tables. Not
+  offered for lack of a readable source: Daikin (reports say the tank target is sometimes ignored),
+  Panasonic, Viessmann contacts (the documents disagree on which terminal is A); BSB-LAN on purpose
+  (it writes whichever set-point is active, so a release could restore the wrong one).
+
 ## Phase 8 (running)
 
 Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, test lab; 14 PRs).

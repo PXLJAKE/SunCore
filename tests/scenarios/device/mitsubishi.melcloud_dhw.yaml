@@ -1,0 +1,26 @@
+# Entities as the integration creates them (see the template's sources); not in the demo house.
+template: mitsubishi.melcloud_dhw
+sim_scenario: summer_day
+extra_entities:
+  - entity_id: water_heater.hp_hot_water
+    platform: melcloud
+    device_id: hp
+    state: "heat_pump"
+  - entity_id: sensor.hp_power
+    platform: melcloud
+    device_id: hp
+    unit: W
+    device_class: power
+user_input:
+  nominal_w: 1500
+  comfort: {min_c: 45, max_c: 55}
+roles:
+  water_heater:
+    entity: water_heater.hp_hot_water
+    criteria: [domain, platforms]
+  power:
+    tied: [sensor.sim_battery_power, sensor.sim_grid_power, sensor.sim_house_power,
+           sensor.sim_living_room_ac_energy_current, sensor.sim_pool_pump_power,
+           sensor.sim_pv_power, sensor.hp_power]
+    pick: sensor.hp_power
+    unit: W

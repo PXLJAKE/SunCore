@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0
+name: heat_pump_dhw_number_lift
+description: "The hot-water lift of heat_pump_dhw_lift behind a number entity in °C (Viessmann, Wolf, Luxtronik ...): never below the user's 50, never above the comfort maximum of 55, at most one step of 5 K at a time because the controller may store the set-point in an EEPROM; the cloud takes the lift back. Simulator only (UNVERIFIED)."
+start: "2026-07-15T09:00:00+02:00"
+duration_s: 18000
+step_s: 5
+house:
+  seed: 85
+  pv: {kwp: 8.0}
+  load: {noise_fraction: 0.03}
+  battery: {capacity_wh: 0}
+outdoor: {mean_c: 24.0, amplitude_c: 5.0}
+clouds:
+  - {at_s: 0, factor: 1.0}
+  - {at_s: 1500, factor: 0.2}
+  - {at_s: 3300, factor: 1.0}
+devices:
+  - id: dhw
+    template: generic.heat_pump_dhw_number
+    physics:
+      kind: heat_pump
+      variant: number
+      entity_id: number.sim_heat_pump_dhw
+      power_entity_id: sensor.sim_heat_pump_dhw_power
+      nominal_w: 1500
+      initial_temp_c: 47
+      initial_target_c: 50
+    control:
+      priority: 10
+      behaviour_confirmed: true
+      comfort: {min_c: 45, max_c: 55}
+      power_model: {kind: measured, power_role: power, nominal_w: 1500}

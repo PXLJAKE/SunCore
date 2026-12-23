@@ -476,9 +476,14 @@ class DeviceTemplate(TemplateHeader):
     device_kind: DeviceKind
     roles: dict[RoleName, RoleSpec]
     defaults: DeviceDefaults
+    setup: MessageKey | None = None
+    """What the user must set on the device itself first (i18n key ``template.<id>.setup``)."""
 
     @model_validator(mode="after")
     def _device(self) -> Self:
+        if self.setup is not None and self.setup != f"template.{self.id}.setup":
+            msg = f"setup: must be the i18n key `template.{self.id}.setup`, got `{self.setup}`"
+            raise ValueError(msg)
         # An evcc loadpoint writes no Home Assistant entity (MQTT only): no roles to map.
         _check_roles(self.roles, required=not isinstance(self.defaults.control, LoadpointControl))
         if "." not in self.id:
@@ -578,7 +583,8 @@ class DeviceTemplate(TemplateHeader):
                     raise ValueError(msg)
 
     def message_keys(self) -> list[str]:
-        return [self.name, *(r.description for r in self.roles.values())]
+        setup = [] if self.setup is None else [self.setup]
+        return [self.name, *setup, *(r.description for r in self.roles.values())]
 
 
 # --- tariff ------------------------------------------------------------------
