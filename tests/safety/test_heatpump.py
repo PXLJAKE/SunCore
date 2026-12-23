@@ -755,3 +755,80 @@ def test_nothing_stays_owed_after_the_echo_window() -> None:
     assert after is not None
     assert after.owed_action is None
     assert spy.released == [BASE_50]
+
+
+def test_a_failed_newer_write_replaces_nothing() -> None:
+    """Round 5, F1: the older write reached the device; it is no manual change later."""
+    h, spy = _lift_harness(BASE_50)
+    older = SetpointAction(setpoint_c=53.0, base_c=50.0)
+    inner = h.gate._sleep
+    nested = False
+
+    async def sleep(seconds: float) -> None:
+        nonlocal nested
+        if not nested:
+            nested = True
+            h.clock.advance(10)
+            spy.fail_apply = RuntimeError("cloud")
+            await h.gate.submit(
+                make_intent(LIFT_55, asset_id="dhw", ts=h.clock(), intent_id="newer")
+            )
+        await inner(seconds)
+
+    h.gate._sleep = sleep  # type: ignore[method-assign]
+
+    async def go() -> None:
+        first = await h.gate.submit(make_intent(older, asset_id="dhw"))
+        assert first.kind is DecisionKind.ACCEPTED
+        await h.gate.observe("dhw", older)
+        h.clock.advance(400)
+        await h.gate.poll()
+
+    asyncio.run(go())
+    runtime = h.gate.runtime_of("dhw")
+    assert runtime is not None
+    assert runtime.last_written == older
+    assert not runtime.override
+    assert runtime.baseline == BASE_50
+
+
+def test_nothing_is_owed_after_the_user_changed_a_confirmed_lift() -> None:
+    """Round 5, F2: the user's later choice of SunCore's old value is not written over."""
+    user = SetpointAction(setpoint_c=52.0, base_c=52.0)
+    h, spy = _lift_harness(user)
+
+    async def go() -> None:
+        await h.store.save_runtime(
+            DeviceRuntime(
+                device_id="dhw", baseline=BASE_50, base_setpoint_c=50.0, last_written=LIFT_55
+            )
+        )
+        await h.gate.recover()
+        assert spy.released == [user]
+        spy.observed = SetpointAction(setpoint_c=55.0, base_c=55.0)
+        h.clock.advance(30)
+        await h.gate.poll()
+        assert spy.released == [user]
+
+    asyncio.run(go())
+
+
+def test_a_give_back_is_logged_and_backs_off_when_it_fails() -> None:
+    h, spy = _lift_harness(SetpointAction(setpoint_c=55.0, base_c=55.0))
+
+    async def go() -> None:
+        await h.store.save_runtime(
+            DeviceRuntime(device_id="dhw", owed_action=BASE_50, owed_from=LIFT_55)
+        )
+        await h.gate.recover()
+        spy.fail_release = RuntimeError("offline")
+        await h.gate.poll()
+        await h.gate.poll()  # inside the back-off
+        assert h.kinds() == ["failed"]
+        spy.fail_release = None
+        h.clock.advance(3600)
+        await h.gate.poll()
+        assert h.kinds() == ["failed", "accepted"]
+        assert spy.released == [BASE_50]
+
+    asyncio.run(go())

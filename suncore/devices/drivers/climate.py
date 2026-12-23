@@ -116,7 +116,8 @@ class ClimateDriver(EntityDriver):
         """Remember the last on-mode (to restore it) and that the unit is on again."""
         is_on = view.state != HVAC_OFF
         if self._sent_on is not None:
-            if is_on != self._sent_on:
+            newer = is_on and view.state != self._last_on_mode  # someone chose another mode
+            if is_on != self._sent_on and not newer:
                 return  # older than our own switch: no evidence of anything
             self._sent_on = None
         if is_on:
@@ -214,7 +215,8 @@ class ClimateDriver(EntityDriver):
                 await self.call("climate", "turn_off", self._entity)
             else:
                 await self.call("climate", "set_hvac_mode", self._entity, {"hvac_mode": HVAC_OFF})
-            self._switched_off_by_us = True
+            if is_on:
+                self._switched_off_by_us = True
             self._sent_on = False
             return self.last_context_id()
         if not self._device.allow_switch_on:
@@ -252,8 +254,9 @@ class ClimateDriver(EntityDriver):
                 self._remember(view)
             if view is not None and (view.state == HVAC_OFF or self._sent_on is False):
                 await self._restore_on()
-            else:
-                await self._set_setpoint(baseline, releasing=True)
+                if view.state == HVAC_OFF:
+                    return  # a bare set-point is never sent to an off unit
+            await self._set_setpoint(baseline, releasing=True)
         elif isinstance(baseline, SwitchAction):
             if baseline.on:
                 await self._restore_on()

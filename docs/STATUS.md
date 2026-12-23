@@ -40,6 +40,9 @@ sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
   only afterwards (`lg_thinq` drops a set-point equal to the one it still reports); a heat pump
   released while switched off gets the user's set-point once it is on (both
   `DeviceRuntime.owed_action`).
+- Known limit: when the newest of several quick set-point writes is lost without an error, the echo
+  of the one before it counts as a manual change once the window is over (hold, and it becomes the
+  base); by value it cannot be told from a user who sets the same.
 - Known limit: a slow integration that needs longer than `pending_window_s` (6 x `settle_s`, at least
   120 s) to report a release can still make the lift the base; `settle_s` must match the integration.
 - `UNVERIFIED`: everything on hardware. Read from READMEs or third-party guides only: `mypyllant`,
