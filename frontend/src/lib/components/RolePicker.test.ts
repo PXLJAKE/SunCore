@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/sv
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../api/client';
 import type { EntityCandidate } from '../api/types';
-import { t } from '../i18n/index.svelte';
 import { clearCandidateCache } from '../stores/candidates';
 import RolePicker from './RolePicker.svelte';
 
@@ -30,23 +29,22 @@ describe('RolePicker', () => {
       { ...candidate('sensor.known'), suggested_invert: true },
       { ...candidate('sensor.other'), suggested_invert: null },
     ]);
+    const field = { entity_id: '', invert_sign: false };
     render(RolePicker, {
       props: {
         label: 'Grid power',
         role: 'grid_power',
         signed: true,
-        field: { entity_id: '', invert_sign: false },
+        field,
       },
     });
-    const invert = (): boolean =>
-      (screen.getByLabelText(t('picker.invert')) as HTMLInputElement).checked;
     const option = (id: string): Element => document.querySelector(`[data-entity="${id}"]`)!;
     await fireEvent.focus(screen.getByRole('combobox'));
     await waitFor(() => expect(option('sensor.other')).toBeTruthy());
     await fireEvent.click(option('sensor.other'));
-    expect(invert()).toBe(false);
+    expect(field).toEqual({ entity_id: 'sensor.other', invert_sign: false });
     await fireEvent.click(option('sensor.known'));
-    await waitFor(() => expect(invert()).toBe(true));
+    expect(field).toEqual({ entity_id: 'sensor.known', invert_sign: true });
   });
 
   it('asks again with hidden entities when the toggle is switched on', async () => {
