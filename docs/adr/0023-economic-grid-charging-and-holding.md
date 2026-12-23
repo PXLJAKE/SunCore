@@ -4,8 +4,8 @@
 - **Date:** 2026-12-23
 - **Deciders:** maintainer, lead engineer
 - **Research:** maintainer request of 2026-12-23; replay with the maintainer's published prices and
-  PV forecast of 2026-12-23/24. ADR-0013 (battery limits), ADR-0014 (backtests), ADR-0022 (how the
-  battery is told to charge).
+  PV forecast of 2026-12-23/24. ADR-0013 (battery limits), ADR-0014 (backtests), how the battery
+  is told to charge is a separate ADR (Kostal execution, in preparation).
 
 ## Context
 
@@ -64,7 +64,7 @@ Option C, with these rules:
   at most 5 ct per start it saves (`planner/blocks.py`).
 - **Hand-over.** `BatteryBand` carries `grid_charge_max_w`, the new `grid_charge_target_soc_pct`
   (the charge at the end of the block) and `discharge_lock`. Which entity or register they
-  become is ADR-0022.
+  become is decided in the separate ADR on the execution.
 
 **Not decided here:** the execution on an inverter, manual charging, discharging into the grid.
 

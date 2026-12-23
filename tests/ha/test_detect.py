@@ -40,7 +40,7 @@ def power(entity_id: str, **kw: object) -> EntityMeta:
 
 def test_every_criterion_the_matcher_can_report_has_a_catalogue_key() -> None:
     assert set(WEIGHTS) - {"domain", "same_device"} <= set(CRITERION_KEYS)
-    assert set(CRITERION_KEYS) == set(WEIGHTS) | {"name", "name_affinity"}
+    assert set(CRITERION_KEYS) == set(WEIGHTS) | {"name", "name_affinity", "system"}
     assert all(k == f"detect.criterion.{n}" for n, k in CRITERION_KEYS.items())
     assert criteria_keys(["domain", "bogus", "name"]) == (
         "detect.criterion.domain",

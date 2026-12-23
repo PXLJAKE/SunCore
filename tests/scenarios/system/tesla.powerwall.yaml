@@ -1,0 +1,16 @@
+template: tesla.powerwall
+sim_scenario: summer_day
+# States as the integration reports them; with the template's signs the flows add up to `house_w`.
+extra_entities:
+  - { entity_id: sensor.my_home_site_power, platform: powerwall, device_class: power, unit: "kW", translation_key: site_instant_power, state: "-0.5" }
+  - { entity_id: sensor.my_home_solar_power, platform: powerwall, device_class: power, unit: "kW", translation_key: solar_instant_power, state: "4.0" }
+  - { entity_id: sensor.my_home_battery_power, platform: powerwall, device_class: power, unit: "kW", translation_key: battery_instant_power, state: "-2.0" }
+  - { entity_id: sensor.my_home_charge, platform: powerwall, device_class: battery, unit: "%", translation_key: charge, state: "70" }
+  - { entity_id: sensor.my_home_load_power, platform: powerwall, device_class: power, unit: "kW", translation_key: load_instant_power, state: "1.5" }
+roles: {}
+house_w: 1500
+suggestions:
+  grid.power: { entity: sensor.my_home_site_power, invert: false }
+  pv.0.power: { entity: sensor.my_home_solar_power, invert: false }
+  battery.power: { entity: sensor.my_home_battery_power, invert: true }
+  battery.soc: { entity: sensor.my_home_charge, invert: false }

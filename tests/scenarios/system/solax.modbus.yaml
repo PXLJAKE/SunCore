@@ -1,0 +1,18 @@
+template: solax.modbus
+sim_scenario: summer_day
+# States as the integration reports them; with the template's signs the flows add up to `house_w`.
+extra_entities:
+  - { entity_id: sensor.solax_grid_import, platform: solax_modbus, device_class: power, unit: "W", state: "0" }
+  - { entity_id: sensor.solax_grid_export, platform: solax_modbus, device_class: power, unit: "W", state: "800" }
+  - { entity_id: sensor.solax_pv_power_total, platform: solax_modbus, device_class: power, unit: "W", state: "3600" }
+  - { entity_id: sensor.solax_battery_power_charge, platform: solax_modbus, device_class: power, unit: "W", state: "1800" }
+  - { entity_id: sensor.solax_battery_capacity, platform: solax_modbus, device_class: battery, unit: "%", state: "66" }
+  - { entity_id: sensor.solax_house_load, platform: solax_modbus, device_class: power, unit: "W", state: "1000" }
+roles: {}
+house_w: 1000
+suggestions:
+  grid.import_power: { entity: sensor.solax_grid_import, invert: false }
+  grid.export_power: { entity: sensor.solax_grid_export, invert: false }
+  pv.0.power: { entity: sensor.solax_pv_power_total, invert: false }
+  battery.power: { entity: sensor.solax_battery_power_charge, invert: false }
+  battery.soc: { entity: sensor.solax_battery_capacity, invert: false }

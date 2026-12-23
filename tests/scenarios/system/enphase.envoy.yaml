@@ -1,0 +1,16 @@
+template: enphase.envoy
+sim_scenario: summer_day
+# States as the integration reports them; with the template's signs the flows add up to `house_w`.
+extra_entities:
+  - { entity_id: sensor.envoy_1234_current_net_power_consumption, platform: enphase_envoy, device_class: power, unit: "kW", translation_key: net_consumption, state: "0.4" }
+  - { entity_id: sensor.envoy_1234_current_power_production, platform: enphase_envoy, device_class: power, unit: "kW", translation_key: current_power_production, state: "1.1" }
+  - { entity_id: sensor.envoy_1234_current_battery_discharge, platform: enphase_envoy, device_class: power, unit: "kW", translation_key: battery_discharge, state: "0.5" }
+  - { entity_id: sensor.envoy_1234_battery, platform: enphase_envoy, device_class: battery, unit: "%", state: "44" }
+  - { entity_id: sensor.envoy_1234_current_power_consumption, platform: enphase_envoy, device_class: power, unit: "kW", translation_key: current_power_consumption, state: "2.0" }
+roles: {}
+house_w: 2000
+suggestions:
+  grid.power: { entity: sensor.envoy_1234_current_net_power_consumption, invert: false }
+  pv.0.power: { entity: sensor.envoy_1234_current_power_production, invert: false }
+  battery.power: { entity: sensor.envoy_1234_current_battery_discharge, invert: true }
+  battery.soc: { entity: sensor.envoy_1234_battery, invert: false }

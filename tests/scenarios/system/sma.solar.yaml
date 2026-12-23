@@ -1,0 +1,18 @@
+template: sma.solar
+sim_scenario: summer_day
+# States as the integration reports them; with the template's signs the flows add up to `house_w`.
+extra_entities:
+  - { entity_id: sensor.stp10_metering_power_absorbed, platform: sma, device_class: power, unit: "W", state: "0" }
+  - { entity_id: sensor.stp10_metering_power_supplied, platform: sma, device_class: power, unit: "W", state: "2500" }
+  - { entity_id: sensor.stp10_metering_total_absorbed, platform: sma, device_class: energy, unit: "kWh", state: "4100" }
+  - { entity_id: sensor.stp10_metering_total_yield, platform: sma, device_class: energy, unit: "kWh", state: "9300" }
+  - { entity_id: sensor.stp10_pv_power, platform: sma, device_class: power, unit: "W", state: "3400" }
+  - { entity_id: sensor.stp10_battery_soc_total, platform: sma, device_class: battery, unit: "%", state: "80" }
+roles: {}
+house_w: 900
+suggestions:
+  grid.import_power: { entity: sensor.stp10_metering_power_absorbed, invert: false }
+  grid.export_power: { entity: sensor.stp10_metering_power_supplied, invert: false }
+  grid.energy_import: { entity: sensor.stp10_metering_total_absorbed, invert: false }
+  grid.energy_export: { entity: sensor.stp10_metering_total_yield, invert: false }
+  pv.0.power: { entity: sensor.stp10_pv_power, invert: false }

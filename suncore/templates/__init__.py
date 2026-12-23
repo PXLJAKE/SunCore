@@ -32,6 +32,8 @@ from suncore.templates.models import (
     RegionTemplate,
     RoleSpec,
     SeriesFields,
+    SystemRole,
+    SystemTemplate,
     TariffTemplate,
     Template,
 )
@@ -51,6 +53,8 @@ __all__ = [
     "RegionTemplate",
     "RoleSpec",
     "SeriesFields",
+    "SystemRole",
+    "SystemTemplate",
     "TariffTemplate",
     "Template",
     "TemplateCatalog",

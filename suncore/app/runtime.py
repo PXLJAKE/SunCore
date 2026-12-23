@@ -167,8 +167,10 @@ from suncore.ha import (
     legacy_entities,
     suggest_from_prefs,
 )
+from suncore.ha.cache import UNAVAILABLE_STATES
 from suncore.ha.mqtt import HaEntityService, SiteEvent, supervisor_services_from_env
 from suncore.ha.mqtt.check import check_ha_entities
+from suncore.ha.systems import add_system_suggestions
 from suncore.notify import (
     ActionsState,
     Category,
@@ -2317,7 +2319,12 @@ class Runtime:
             )
         if query.role not in SITE_ROLES:
             raise UnknownRoleError(query.role)
-        site_matches = detect_site_role(query.role, metas, include_hidden=query.include_hidden)
+        site_matches = detect_site_role(
+            query.role,
+            metas,
+            include_hidden=query.include_hidden,
+            systems=self.template_catalog.systems(),
+        )
         return describe(site_matches, live=self.cache, catalogue=self.catalogue)
 
     def _unit_of_entity(self, entity_id: str) -> tuple[str, str, str] | None:
@@ -2359,9 +2366,17 @@ class Runtime:
         await self.catalogue.ensure_fresh()
         known = self.catalogue.browse.ids() if self.catalogue.has_states else None
         result = suggest_from_prefs(prefs, known_entity_ids=known)
+        result = add_system_suggestions(
+            result, self.template_catalog.systems(), self.catalogue.metas(), self._has_value
+        )
         labels = self.catalogue.entry_labels()
         wanted = {e: labels[e] for e in result.solar_forecast_entries if e in labels}
         return replace(result, solar_forecast_labels=wanted) if wanted else result
+
+    def _has_value(self, entity_id: str) -> bool:
+        """Whether Home Assistant currently has a usable state for the entity."""
+        cached = self.cache.get(entity_id) or self.catalogue.browse.get(entity_id)
+        return cached is not None and cached.state.state not in UNAVAILABLE_STATES
 
     def _samples(self, entity_ids: Iterable[str]) -> dict[str, Sample]:
         """Live values where subscribed, otherwise the catalogue's browse copy."""

@@ -92,10 +92,15 @@
     <p class="hint" role="status">{t('energy.loading')}</p>
   {:else if loadError}
     <p class="notice error" role="alert">{tDynamic(loadError, undefined, 'api.error.unknown')}</p>
-  {:else if prefs && !prefs.configured}
+  {:else if prefs && !prefs.configured && suggestions.length === 0}
     <p class="notice info" data-testid="energy-none">{t('energy.not_configured')}</p>
   {:else if prefs}
     <div class="stack">
+      {#if !prefs.configured}
+        <p class="notice info" data-testid="energy-systems">
+          {t('energy.from_systems', { systems: (prefs.systems ?? []).join(', ') })}
+        </p>
+      {/if}
       <div class="bulk">
         <button type="button" class="btn secondary small" onclick={() => setAll(true)}
           >{t('energy.select_all')}</button
