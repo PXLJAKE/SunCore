@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=../schema/battery.schema.json
+# FoxESS inverters through the custom integration `foxess_modbus`: "Min SoC (On Grid)", the floor
+# that counts while the grid is present. "Min SoC" is the off-grid reserve and stays untouched.
+# Forced charging needs a mode select together with a power number, which the generic driver
+# cannot express yet.
+id: foxess.battery
+kind: battery
+schema_version: 1
+name: template.foxess.battery.name
+source:
+  - title: "nathanmarlor/foxess_modbus entity_descriptions.py (min_soc_on_grid, 10-100 %, registers 41011 and 46611)"
+    url: "https://github.com/nathanmarlor/foxess_modbus/blob/main/custom_components/foxess_modbus/entities/entity_descriptions.py"
+    date: 2026-12-23
+  - title: "evcc fox-ess-h3.yaml (41011 minimum SoC on grid; 41009 is the off-grid reserve)"
+    url: "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/fox-ess-h3.yaml"
+    date: 2026-12-23
+tested_with: []
+capabilities: [min_soc_limit]
+unverified:
+  - "Read from source only; SunCore has not written to this integration on hardware yet."
+  - "Some models and connections do not allow writing; the number is missing then."
+  - "A floor above the current state of charge may make the system charge from the grid; SunCore writes the current state of charge rounded up to the entity step."
+driver: generic
+settle_s: 30
+roles:
+  min_soc_number:
+    matcher:
+      domain: number
+      platforms: [foxess_modbus]
+      units: ["%"]
+      entity_id_pattern: 'number\.(.+_)?min_soc_on_grid(_\d+)?'
+    description: template.foxess.battery.role.min_soc_number
+controls:
+  min_soc_number: { kind: min_soc, unit: "%", min: 10, max: 100, step: 1 }

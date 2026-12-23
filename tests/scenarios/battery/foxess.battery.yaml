@@ -1,0 +1,11 @@
+template: foxess.battery
+sim_scenario: summer_day
+extra_entities:
+  - { entity_id: number.min_soc_on_grid, platform: foxess_modbus, device_class: battery, unit: "%", state: "10" }
+  - { entity_id: number.min_soc, platform: foxess_modbus, device_class: battery, unit: "%", state: "10" }
+  - { entity_id: number.max_soc, platform: foxess_modbus, device_class: battery, unit: "%", state: "100" }
+roles:
+  min_soc_number:
+    entity: number.min_soc_on_grid
+    criteria: [domain, platforms, entity_id_pattern, units]
+capabilities: [min_soc]

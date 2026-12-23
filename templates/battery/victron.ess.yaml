@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=../schema/battery.schema.json
+# Victron ESS on a GX device through the core integration `victron_gx` (local MQTT): the ESS
+# minimum SoC, as in the GX menu. The power limits use -1 for "no limit", which SunCore cannot
+# restore, so they are not mapped.
+id: victron.ess
+kind: battery
+schema_version: 1
+name: template.victron.ess.name
+source:
+  - title: "home-assistant/core victron_gx/number.py"
+    url: "https://github.com/home-assistant/core/blob/dev/homeassistant/components/victron_gx/number.py"
+    date: 2026-12-23
+  - title: "victron-mqtt 2026.12.10 _victron_topics.py (system_ess_min_soc_limit, CGwacs/BatteryLife/MinimumSocLimit)"
+    url: "https://pypi.org/project/victron-mqtt/2026.12.10/"
+    date: 2026-12-23
+  - title: "evcc victron-energy.yaml (limitsoc: register 2901)"
+    url: "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/victron-energy.yaml"
+    date: 2026-12-23
+tested_with: []
+capabilities: [min_soc_limit]
+unverified:
+  - "Read from source only; SunCore has not written to this integration on hardware yet."
+  - "With the ESS mode \"Optimized with BatteryLife\" the GX device may use a higher active limit."
+  - "The GX device recharges from the grid when the state of charge falls well below the minimum."
+driver: generic
+settle_s: 15
+roles:
+  min_soc_number:
+    matcher:
+      domain: number
+      platforms: [victron_gx]
+      units: ["%"]
+      translation_key: system_ess_min_soc_limit
+    description: template.victron.ess.role.min_soc_number
+controls:
+  min_soc_number: { kind: min_soc, unit: "%", min: 0, max: 100, step: 1 }

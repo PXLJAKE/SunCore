@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=../schema/battery.schema.json
+# Tesla Powerwall through a cloud integration (`teslemetry`, `tesla_fleet`, `tessie`): the backup
+# reserve. The local `powerwall` integration has no writable reserve.
+id: tesla.backup_reserve
+kind: battery
+schema_version: 1
+name: template.tesla.backup_reserve.name
+source:
+  - title: "home-assistant/core teslemetry/number.py (backup_reserve_percent)"
+    url: "https://github.com/home-assistant/core/blob/dev/homeassistant/components/teslemetry/number.py"
+    date: 2026-12-23
+  - title: "home-assistant/core tesla_fleet/number.py (backup_reserve_percent)"
+    url: "https://github.com/home-assistant/core/blob/dev/homeassistant/components/tesla_fleet/number.py"
+    date: 2026-12-23
+  - title: "home-assistant/core tessie/number.py (backup_reserve_percent)"
+    url: "https://github.com/home-assistant/core/blob/dev/homeassistant/components/tessie/number.py"
+    date: 2026-12-23
+tested_with: []
+capabilities: [min_soc_limit]
+unverified:
+  - "Read from source only; SunCore has not written to this integration on hardware yet."
+  - "The integration shows the new value before the Powerwall confirms it."
+  - "Commands go through the cloud: slow, and some services limit or charge for them."
+  - "A floor above the current state of charge may make the system charge from the grid; SunCore writes the current state of charge rounded up to the entity step."
+driver: generic
+settle_s: 30
+roles:
+  min_soc_number:
+    matcher:
+      domain: number
+      platforms: [teslemetry, tesla_fleet, tessie]
+      units: ["%"]
+      translation_key: backup_reserve_percent
+    description: template.tesla.backup_reserve.role.min_soc_number
+controls:
+  min_soc_number: { kind: min_soc, unit: "%", min: 0, max: 100, step: 1 }

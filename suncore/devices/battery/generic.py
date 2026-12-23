@@ -250,7 +250,11 @@ class GenericBatteryDriver(BatteryDriver):
         view = self.lookup(number.entity_id)
         factor = self._factor(number)
         raw = None if view is None else as_float(view.state)
-        return None if raw is None or factor is None else raw * factor
+        if raw is None or factor is None or raw < 0:
+            # Below zero is a meaning of the integration's own (Victron -1 = no limit, Fronius
+            # negative = the opposite direction): not a limit SunCore could give back.
+            return None
+        return raw * factor
 
     def _mode_meaning(self) -> BatteryModeMeaning | None:
         if self._mode is None:

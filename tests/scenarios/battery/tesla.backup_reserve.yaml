@@ -1,0 +1,10 @@
+template: tesla.backup_reserve
+sim_scenario: summer_day
+extra_entities:
+  - { entity_id: number.energy_site_backup_reserve, platform: teslemetry, translation_key: backup_reserve_percent, device_class: battery, unit: "%", state: "20" }
+  - { entity_id: number.energy_site_off_grid_reserve, platform: teslemetry, translation_key: off_grid_vehicle_charging_reserve_percent, device_class: battery, unit: "%", state: "20" }
+roles:
+  min_soc_number:
+    entity: number.energy_site_backup_reserve
+    criteria: [domain, platforms, translation_key, units]
+capabilities: [min_soc]

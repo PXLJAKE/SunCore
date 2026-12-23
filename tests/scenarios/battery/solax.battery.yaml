@@ -1,0 +1,11 @@
+template: solax.battery
+sim_scenario: summer_day
+extra_entities:
+  - { entity_id: number.solax_selfuse_discharge_min_soc, platform: solax_modbus, unit: "%", state: "10" }
+  - { entity_id: number.solax_selfuse_nightcharge_upper_soc, platform: solax_modbus, unit: "%", state: "100" }
+  - { entity_id: number.solax_battery_charge_upper_soc, platform: solax_modbus, unit: "%", state: "100" }
+roles:
+  min_soc_number:
+    entity: number.solax_selfuse_discharge_min_soc
+    criteria: [domain, platforms, entity_id_pattern, units]
+capabilities: [min_soc]

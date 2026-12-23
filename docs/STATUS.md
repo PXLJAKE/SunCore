@@ -243,6 +243,19 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
     forecast (Volcast, Solar Forecast ML, ...), without integration-specific assumptions.
   - Wizard: the entries are check boxes; one ticked is stored as `config_entry_id`.
 
+## Battery control for other manufacturers (2026-12-23, maintainer request)
+
+- Ten battery templates on the `generic` driver: nine hold energy back (minimum SoC or reserve; Huawei:
+  maximum discharge power), `goodwe.fast_charging` starts a grid charge. Only what the controller uses
+  is mapped (no charge cap, no maximum SoC without a grid charge).
+- Suggestions now accept controls of entity category `config`, where integrations put nearly all of
+  them; before, only integrations without a category were ever suggested.
+- The `generic` driver reads a negative limit (Victron `-1` = none) as unknown, so nothing is written.
+- `UNVERIFIED`: every one of them on hardware, and whether a floor above the SoC makes a system charge.
+- Not expressible yet: a mode select together with a power number (FoxESS, SolaX, sonnen, Sungrow),
+  percent of the inverter's rating (GoodWe power), a discharge cap that ends at 10 W (Sungrow).
+  Details: `docs/research/integrations.md`, "Battery control entities".
+
 ## Charging from the grid (ADR-0024, one draft PR)
 
 Asked for by the maintainer on 2026-12-22/23. Simulator only; nothing was written on hardware.

@@ -47,6 +47,42 @@ Battery.
 **Cloud integrations** that update every few minutes are too slow for surplus
 control. Use a local integration if there is one.
 
+## Controlling the battery
+
+SunCore can also control the battery if the integration offers a suitable
+number or switch. The wizard suggests the adapter in the battery step. It is
+only used once you accept it, and then runs in shadow mode: SunCore only shows
+what it would do.
+
+| System | Holding energy back through | Charging from the grid |
+| --- | --- | --- |
+| KOSTAL (Plenticore) | switch "Block Discharge" or minimum state of charge | yes, with adjustable power and target |
+| GoodWe | no | yes, "Fast charging" (from Home Assistant 2027.1); you set power and target in Home Assistant |
+| Huawei | maximum discharge power (needs elevated permissions in the integration) | no |
+| Fronius (GEN24) | minimum reserve | no |
+| Sigenergy | discharge cut-off (enable the number first, read-only mode off) | no |
+| Victron | minimum state of charge of ESS | no |
+| Enphase | reserve | no |
+| Tesla Powerwall | reserve (`teslemetry`, `tesla_fleet`, `tessie`) | no |
+| sonnen | reserve (needs write access of the JSON API) | no |
+| FoxESS | minimum state of charge on grid | no |
+| SolaX | minimum state of charge in self-use | no |
+
+Apart from KOSTAL, none of these adapters has run on a real system. Leave them
+in shadow mode for a few days and use assisted mode after that.
+
+- **Charging by the system itself:** if the reserve is above the state of
+  charge, some systems charge from the grid. When holding energy back, SunCore
+  sets the current state of charge, rounded up to the step of the number.
+- **GoodWe:** do not set "Fast charging power" higher than the maximum charge
+  power in SunCore. SunCore checks your grid connection with that value.
+- **Not controllable yet:** Sungrow, SolarEdge, E3/DC, SENEC, SMA and Solarman.
+  There is no suitable number, control needs several settings that belong
+  together, or frequent writing can wear out the inverter's memory (SolarEdge).
+  The readings work all the same.
+- **Other systems:** with "Battery with number entities (generic)" you map
+  numbers and switches yourself, also from a second integration.
+
 ## Modbus: only one connection
 
 Many inverters cope badly with more than one Modbus connection. Typical signs

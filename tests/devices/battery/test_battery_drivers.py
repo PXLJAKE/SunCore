@@ -626,3 +626,58 @@ def test_a_fresh_modbus_adapter_is_never_prepared_by_foreign_registers() -> None
     ha = FakeHA()
     driver = modbus(ha, prepared=True)  # the registers happen to show the own limits
     assert not driver.prepared()  # nothing written by this adapter yet
+
+
+def one_control(ha: FakeHA, template_id: str, role: str, entity: str) -> GenericBatteryDriver:
+    driver = create_battery_driver(
+        template(template_id),
+        settings(template_id, {role: entity}),
+        write=ha.write,
+        states=ha.lookup,
+    )
+    assert isinstance(driver, GenericBatteryDriver)
+    return driver
+
+
+async def test_huawei_holds_the_battery_and_gives_the_users_limit_back() -> None:
+    ha, entity = FakeHA(), "number.battery_maximum_discharging_power"
+    ha.set(entity, "4500", min=0, max=5000, step=1, unit_of_measurement="W")
+    driver = one_control(ha, "huawei.solar_battery", "max_discharge_number", entity)
+    assert driver.capabilities == {BatteryCapability.DISCHARGE_LIMIT}
+    baseline = await driver.read_back()
+    assert baseline == BatteryAction(max_discharge_w=4500)
+    await driver.apply(battery_intent(max_discharge_w=0))
+    ha.set(entity, "0", min=0, max=5000, step=1, unit_of_measurement="W")
+    await driver.release(baseline)
+    assert [c.service_data for c in ha.calls] == [{"value": 0.0}, {"value": 4500.0}]
+
+
+@pytest.mark.parametrize(
+    ("template_id", "low"),
+    [("victron.ess", 0), ("sonnen.reserve", 5), ("foxess.battery", 10), ("solax.battery", 10)],
+)
+async def test_reserve_numbers_are_a_minimum_soc_and_nothing_else(
+    template_id: str, low: float
+) -> None:
+    ha, entity = FakeHA(), "number.reserve"
+    ha.set(entity, "20", min=0, max=100, step=1, unit_of_measurement="%")
+    driver = one_control(ha, template_id, "min_soc_number", entity)
+    assert driver.capabilities == {BatteryCapability.MIN_SOC}
+    assert driver.ranges().min_soc_pct == FieldRange(low, 100, 1)
+    await driver.apply(battery_intent(min_soc_pct=55))
+    assert [c.service_data for c in ha.calls] == [{"value": 55.0}]
+
+
+async def test_goodwe_fast_charging_is_all_or_nothing() -> None:
+    ha, entity = FakeHA(), "switch.goodwe_fast_charging"
+    ha.set(entity, "off")
+    driver = one_control(ha, "goodwe.fast_charging", "force_charge_switch", entity)
+    assert driver.capabilities == {BatteryCapability.GRID_CHARGE}
+    assert driver.ranges().grid_charge_w == FieldRange(MODEL.max_charge_w, MODEL.max_charge_w)
+
+
+async def test_a_negative_limit_is_not_read_as_a_limit() -> None:
+    ha, entity = FakeHA(), "number.max_discharge"
+    ha.set(entity, "-1", min=-1, max=1_000_000, unit_of_measurement="W")
+    driver = one_control(ha, "generic.battery", "max_discharge_number", entity)
+    assert await driver.read_back() is None  # the gate then writes nothing

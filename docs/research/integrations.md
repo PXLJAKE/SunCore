@@ -629,3 +629,25 @@ reports unsigned power.
 | Open-Meteo terms | partly | `open-meteo/open-meteo@01ceed5b` `README.md` | Free for open-source/non-commercial, fair use, 10 000 requests/day, CC BY 4.0 attribution link in the UI; separate terms page unreachable |
 | Energy-Charts `/price` | **no** (unreachable) | field names only via `mampfes/ha_epex_spot@4.1.0` `EPEXSpot/EnergyCharts/__init__.py` | Not shipped in Phase 4 (plan question 5); terms/licence/limits UNVERIFIED |
 | aWATTar `/v1/marketdata` | **no** (unreachable) | field names only via `mampfes/ha_epex_spot@4.1.0` `EPEXSpot/Awattar/__init__.py` | Not shipped in Phase 4; terms UNVERIFIED |
+
+## Battery control entities (2026-12-23)
+
+Read from source for the battery templates (ADR-0024). "Fits" means: the `generic` driver can
+express it and a release restores the user's value.
+
+| Integration | Writable entities | Result |
+| --- | --- | --- |
+| `huawei_solar` | max. charging/discharging power (W), end-of-charge SoC 90-100 %, end-of-discharge SoC 0-20 % | discharge power fits; forced charging is an action (`forcible_charge`) only |
+| `fronius` (Modbus) | charge/discharge limit -100..100 %, minimum reserve | reserve fits; the limits need a separate enable switch, are signed and revert after a timeout |
+| `sigen` | ESS charge/discharge limits (kW), cut-off and backup SoC, remote EMS mode | discharge cut-off fits; the limits act in the remote EMS mode only |
+| `victron_gx` | ESS min SoC, max charge power, Hub4 overrides (`Overrides/ForceCharge`) | min SoC fits; powers use -1 for "no limit"; the effect of the overrides is `UNVERIFIED` |
+| `enphase_envoy` | reserve, "charge from grid" switch | reserve fits; the switch only permits charging |
+| `teslemetry`, `tesla_fleet`, `tessie` | backup reserve | fits (cloud) |
+| `sonnenbatterie` | operating mode, charge/discharge power, reserve | reserve fits; the powers act in the mode "manual" only |
+| `foxess_modbus` | remote control select, charge power, min SoC (on grid) | min SoC on grid fits; charging needs select and power together |
+| `solax_modbus` | self-use min SoC, manual mode, remote control group | min SoC fits; charging needs several settings; currents are in ampere |
+| `goodwe` (from 2027.1) | fast charging switch, power (% of the inverter's rating), target SoC, depth of discharge | switch fits; the power's reference is unknown to SunCore; a target at or below the SoC is rejected |
+| `sungrow_modbus` | EMS mode, forced command, forced power, max. charge/discharge power (from 10 W), min SoC (up to 50 %) | nothing holds the battery fully; forced charging needs two selects and a power |
+| `solaredge_modbus_multi` | storage control mode, command, limits, backup reserve | not used: the integration warns that periodic writes wear the flash memory; the limits act in remote control only |
+| `e3dc_rscp` | none for the battery; actions `set_power_limits`, `manual_charge` | not an entity |
+| `senec` | spare capacity (0-50 %, app interface) | not used: a backup setting, cloud, half range |

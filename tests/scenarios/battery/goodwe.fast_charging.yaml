@@ -1,0 +1,11 @@
+template: goodwe.fast_charging
+sim_scenario: summer_day
+extra_entities:
+  - { entity_id: switch.goodwe_fast_charging, platform: goodwe, translation_key: fast_charging, state: "off" }
+  - { entity_id: number.goodwe_fast_charging_power, platform: goodwe, translation_key: fast_charging_power, unit: "%", state: "50" }
+  - { entity_id: number.goodwe_fast_charging_target_soc, platform: goodwe, translation_key: fast_charging_soc, unit: "%", state: "90" }
+roles:
+  force_charge_switch:
+    entity: switch.goodwe_fast_charging
+    criteria: [domain, platforms, translation_key]
+capabilities: [grid_charge]

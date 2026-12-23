@@ -1,0 +1,10 @@
+template: sonnen.reserve
+sim_scenario: summer_day
+extra_entities:
+  - { entity_id: number.sonnenbatterie_1_battery_reserve, platform: sonnenbatterie, translation_key: battery_reserve, device_class: battery, unit: "%", state: "5" }
+  - { entity_id: number.sonnenbatterie_1_number_charge, platform: sonnenbatterie, translation_key: number_charge, device_class: power, unit: W, state: "0" }
+roles:
+  min_soc_number:
+    entity: number.sonnenbatterie_1_battery_reserve
+    criteria: [domain, platforms, translation_key, units]
+capabilities: [min_soc]

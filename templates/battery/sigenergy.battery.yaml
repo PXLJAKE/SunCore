@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=../schema/battery.schema.json
+# Sigenergy SigenStor through the custom integration `sigen`. The number "ESS Discharge Cut-Off
+# State of Charge" is DISABLED BY DEFAULT: enable it first. The power limits are not used because
+# they act only in the remote EMS mode. With a Sigenergy gateway the backup SoC may be the one that
+# counts; map "ESS Backup State of Charge" by hand then.
+id: sigenergy.battery
+kind: battery
+schema_version: 1
+name: template.sigenergy.battery.name
+source:
+  - title: "TypQxQ/Sigenergy-Local-Modbus 2.1.1: number.py (plant_discharge_cut_off_soc, register 40048)"
+    url: "https://github.com/TypQxQ/Sigenergy-Local-Modbus/blob/main/custom_components/sigen/number.py"
+    date: 2026-12-23
+  - title: "evcc sigenergy.yaml (limitsoc: 40048, with a gateway 40046)"
+    url: "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/sigenergy.yaml"
+    date: 2026-12-23
+tested_with: []
+capabilities: [min_soc_limit]
+unverified:
+  - "Read from source only; SunCore has not written to this integration on hardware yet."
+  - "Writing needs the read-only mode of the integration to be switched off."
+  - "A floor above the current state of charge may make the system charge from the grid; SunCore writes the current state of charge rounded up to the entity step."
+driver: generic
+settle_s: 30
+roles:
+  min_soc_number:
+    matcher:
+      domain: number
+      platforms: [sigen]
+      units: ["%"]
+      entity_id_pattern: 'number\.sigen(_.+)?_plant_ess_discharge_cut_off_state_of_charge(_\d+)?'
+    description: template.sigenergy.battery.role.min_soc_number
+controls:
+  min_soc_number: { kind: min_soc, unit: "%", min: 0, max: 100, step: 1 }

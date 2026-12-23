@@ -1,0 +1,11 @@
+template: sigenergy.battery
+sim_scenario: summer_day
+extra_entities:
+  - { entity_id: number.sigen_plant_ess_discharge_cut_off_state_of_charge, platform: sigen, unit: "%", state: "5" }
+  - { entity_id: number.sigen_plant_ess_charge_cut_off_state_of_charge, platform: sigen, unit: "%", state: "100" }
+  - { entity_id: number.sigen_plant_ess_backup_state_of_charge, platform: sigen, unit: "%", state: "0" }
+roles:
+  min_soc_number:
+    entity: number.sigen_plant_ess_discharge_cut_off_state_of_charge
+    criteria: [domain, platforms, entity_id_pattern, units]
+capabilities: [min_soc]

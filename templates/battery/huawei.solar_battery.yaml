@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=../schema/battery.schema.json
+# Huawei SUN2000 with LUNA2000 through the custom integration `huawei_solar`. SunCore holds the
+# battery back by setting "Maximum discharging power" to 0 W and gives the previous value back.
+# The end-of-discharge SoC only reaches 20 % and is therefore not used. Forced charging exists only
+# as an action (`forcible_charge`), not as an entity, so this adapter cannot charge from the grid.
+id: huawei.solar_battery
+kind: battery
+schema_version: 1
+name: template.huawei.solar_battery.name
+source:
+  - title: "wlcrs/huawei_solar 2.3.4: number.py (storage_maximum_discharging_power, W, 0 to the rated power)"
+    url: "https://github.com/wlcrs/huawei_solar/blob/main/number.py"
+    date: 2026-12-23
+  - title: "evcc huawei-sun2000-hybrid.yaml (batterymode, registers 47075 and 47077)"
+    url: "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/huawei-sun2000-hybrid.yaml"
+    date: 2026-12-23
+tested_with: []
+capabilities: [discharge_limit]
+unverified:
+  - "Read from source only; SunCore has not written to this integration on hardware yet."
+  - "The number exists only if parameter configuration (elevated permissions) is enabled in the integration."
+  - "Plants with SmartGuard (EMMA) are not covered."
+driver: generic
+settle_s: 35
+roles:
+  max_discharge_number:
+    matcher:
+      domain: number
+      platforms: [huawei_solar]
+      units: [W]
+      translation_key: storage_maximum_discharging_power
+    description: template.huawei.solar_battery.role.max_discharge_number
+controls:
+  max_discharge_number: { kind: max_discharge, unit: W, min: 0, max: 50000, step: 1 }
