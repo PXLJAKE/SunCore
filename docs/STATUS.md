@@ -159,6 +159,15 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
   - Tests: `tests/forecast/test_pv_adapter.py` with points copied from the running
     installation, `tests/templates/test_matcher.py`, conformance scenario
     `tests/scenarios/forecast/helios_forecast.pv.yaml`.
+- **Energy dashboard forecasts, several roof planes (same PR, maintainer's request 2026-12-23)** -
+  the maintainer links two Forecast.Solar entries ("Dach WNW", "Dach OSO"), one per roof plane;
+  SunCore could read only one of them, so half of the plant was missing from the forecast.
+  - `ForecastSourceConfig.config_entry_ids`: several entries whose forecasts are added per
+    instant over the span all of them cover (`sum_energy_entries`); a gap inside it is 0 for
+    Forecast.Solar (`missing_is_zero`), unknown otherwise.
+  - New template `energy_dashboard.pv`: any integration the Energy dashboard knows as a
+    forecast (Volcast, Solar Forecast ML, ...), without integration-specific assumptions.
+  - Wizard: the entries are check boxes; one ticked is stored as `config_entry_id`.
 
 ## 1.0 candidate (7-P, branch `phase-7/p-release`)
 

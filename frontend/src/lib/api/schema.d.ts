@@ -3829,6 +3829,8 @@ export interface components {
         ForecastSourceConfig: {
             /** Config Entry Id */
             config_entry_id?: string | null;
+            /** Config Entry Ids */
+            config_entry_ids?: string[];
             /** Entities */
             entities?: {
                 [key: string]: components["schemas"]["EntityRef"];
