@@ -326,9 +326,12 @@ shadow mode, after a restart, and as soon as someone changes the battery elsewhe
 4. Press **End charging**. The charge must stop within about a minute, and the integration must hold
    your values from step 1 again.
 5. Start again and let the charge reach the target. Note the charge at which it ends.
-6. Only while you stand next to it: start again with a target 2 % above the current charge and stop
-   the SunCore app. Watch whether the inverter stops at the target. If it does not, turn `Charge
-   Start` off in the integration.
+6. Only while you stand next to it, and **without SunCore**: in the integration itself set the
+   maximum charge 2 % above the current charge, the charge power to 2000 W and turn `Charge Start`
+   on. Watch whether the charge stops at that limit by itself. If it does not, turn `Charge Start`
+   off. Then restore your values from step 1. SunCore reports a foreign control meanwhile and writes
+   nothing. Stopping the SunCore app proves nothing: on a stop SunCore releases the battery and
+   switches the charge off itself.
 7. If the inverter stopped by itself in step 6, tick **I have checked that a charge from the grid ends
    without SunCore** under **Settings > Battery**. Without it SunCore only proposes planned charging
    from the grid, also in automatic mode. "Charge now" always works. The change puts the battery back
