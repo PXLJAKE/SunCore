@@ -15,7 +15,8 @@ Static tables plus builders for the payloads of the verified WebSocket commands
 
 The WebSocket side is WP5; ``FakeHAConnection`` exposes these as accessor methods.
 Platforms and translation keys of the third-party entities are the ones the template
-research derived from the integration sources (``lg_thinq``, ``tibber``, ``solcast_solar``);
+research derived from the integration sources (``lg_thinq``, ``tibber``, ``solcast_solar``)
+or seen on a running installation (``helios_forecast``: no translation keys);
 entity ids are simulator-only.
 """
 
@@ -43,6 +44,7 @@ DEV_TIBBER: Final = "sim_dev_tibber"
 DEV_SOLCAST: Final = "sim_dev_solcast"
 DEV_OPEN_METEO: Final = "sim_dev_open_meteo"
 DEV_FORECAST_SOLAR: Final = "sim_dev_forecast_solar"
+DEV_HELIOS: Final = "sim_dev_helios_forecast"
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,6 +147,10 @@ ENTITIES: Final[tuple[RegEntity, ...]] = (
     ),
     # A user's Home Assistant template sensor that exposes the generic forecast attribute.
     RegEntity(d.TEMPLATE_FORECAST_ID, "template", "PV forecast", DEV_HOUSE),
+    # Helios Forecast: its entities carry no translation key (seen live, 2026.9.6).
+    RegEntity(d.HELIOS_POWER_NOW_ID, "helios_forecast", "Power now", DEV_HELIOS),
+    RegEntity(d.HELIOS_POWER_NOW_HIGH_ID, "helios_forecast", "Power now (high)", DEV_HELIOS),
+    RegEntity(d.HELIOS_PEAK_DAY_1_ID, "helios_forecast", "Peak power day 1", DEV_HELIOS),
     RegEntity(d.WORKDAY_ID, "workday", "Workday sensor", DEV_HOUSE),
     RegEntity(d.WEATHER_ID, "met", "Home", DEV_HOUSE),
 )
@@ -185,6 +191,7 @@ _DEVICES: Final[tuple[tuple[str, str, str, str, str | None, str | None], ...]] =
         "service",
     ),
     (DEV_FORECAST_SOLAR, "Home forecast", "Forecast.Solar", "Estimate", None, "service"),
+    (DEV_HELIOS, "Helios Forecast", "Helios", "Helios Forecast", None, "service"),
 )
 _DEVICE_DOMAIN: Final[dict[str, str]] = {
     DEV_AC: "lg_thinq",
@@ -193,6 +200,7 @@ _DEVICE_DOMAIN: Final[dict[str, str]] = {
     DEV_SOLCAST: "solcast_solar",
     DEV_OPEN_METEO: "open_meteo_solar_forecast",
     DEV_FORECAST_SOLAR: "forecast_solar",
+    DEV_HELIOS: "helios_forecast",
 }
 
 

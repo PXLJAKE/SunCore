@@ -28,6 +28,7 @@ WEIGHTS: Final[dict[str, int]] = {
     "platforms": 40,
     "translation_key": 50,
     "translation_key_pattern": 50,
+    "entity_id_pattern": 50,
     "same_device": 60,
 }
 
@@ -57,6 +58,8 @@ def _checks(matcher: EntityMatcher, meta: EntityMeta) -> list[tuple[str, bool]]:
                 _fullmatch(matcher.translation_key_pattern, meta.translation_key),
             )
         )
+    if matcher.entity_id_pattern is not None:
+        checks.append(("entity_id_pattern", _fullmatch(matcher.entity_id_pattern, meta.entity_id)))
     if matcher.units is not None:
         checks.append(("units", unit is not None and unit in matcher.units))
     if matcher.unit_pattern is not None:

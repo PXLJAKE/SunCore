@@ -593,17 +593,22 @@ async def _check_forecast(
             stamps = [datetime.fromisoformat(p[fields.timestamp_field]) for p in attribute]
             values = [p[fields.value_field] for p in attribute]
             if fields.p10_field is not None and fields.p90_field is not None:
+                # A band may be null (Helios before it has learned); a given one brackets P50.
+                banded = [p for p in attribute if p[fields.p10_field] is not None]
+                assert banded, role
                 assert all(
                     p[fields.p10_field] <= p[fields.value_field] <= p[fields.p90_field]
-                    for p in attribute
+                    for p in banded
                 )
         assert all(s.utcoffset() is not None for s in stamps)  # offsets, never naive times
         assert stamps == sorted(stamps)
         deltas = {(b - a).total_seconds() / 60 for a, b in itertools.pairwise(stamps)}
         assert deltas == {template.resolution_min}
-        # The day sensor's state is the sum of its series (kWh).
         state_unit = parse_unit(entity.attributes["unit_of_measurement"])
         assert state_unit is not None
+        if state_unit.dimension is not Dimension.ENERGY:
+            continue  # a power sensor (Helios "Power now") states the current value, not a sum
+        # The day sensor's state is the sum of its series (kWh).
         expected = _energy_kwh(values, fields.value_unit, template.resolution_min)
         assert float(entity.state) * state_unit.factor / 1000 == pytest.approx(expected, abs=0.05)
 
