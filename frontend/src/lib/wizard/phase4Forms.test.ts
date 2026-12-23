@@ -7,6 +7,7 @@ import {
   setSetpointMeasured,
   batteryFromForm,
   emptyBatteryForm,
+  emptyRef,
   hasModel,
   validateBatteryForm,
 } from './batteryForm';
@@ -87,6 +88,8 @@ describe('battery form', () => {
     setSetpointMeasured(form, true);
     expect(batteryFromForm(form, true).setpoint_measured).toBe(true);
     expect(batteryFromForm(form, true).fallback_measured).toBe(false);
+    form.entities['max_soc_number'] = { ...emptyRef(), entity_id: 'number.other_target' };
+    expect(batteryFromForm(form, true).setpoint_measured).toBe(false);
   });
   it('round-trips an observe-only section and drops stale entities and modbus', () => {
     const observe: BatterySettings = {

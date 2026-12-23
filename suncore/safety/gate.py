@@ -2839,12 +2839,22 @@ class SafetyGate:
                 mode,
                 (REASON_RELEASED, REASON_BATTERY_RELEASE_CONFIRMED if checking else reason),
             )
+        ends_charge = False
+        if isinstance(actuator, BatteryActuator):
+            held = (runtime.last_written, runtime.pending_action, *reversed(runtime.attempted))
+            sent = [a for a in held if isinstance(a, BatteryAction)]
+            charge = next((a for a in sent if (a.grid_charge_w or 0.0) > 0), None)
+            actuator.recall(runtime.adapter_memory, charge or (sent[0] if sent else None))
+            ends_charge = actuator.ends_own_charge()
         if observed is not None and not fallback:
             # A field is the user's only if it differs from the baseline *and* from every value
             # SunCore wrote or attempted for it; everything else goes back to the baseline and
             # is proven by read-back (review 4-G re-check: a late-landing or partly applied
             # write of SunCore's never passes for a user value).
-            user = user_changed_fields(observed, baseline, self._own_targets(runtime), fields)
+            # The power of a charge this release switches off is no state to restore: it would
+            # never read back. The adapter leaves the user's power number alone.
+            theirs = tuple(f for f in fields if not (ends_charge and f == "grid_charge_w"))
+            user = user_changed_fields(observed, baseline, self._own_targets(runtime), theirs)
             if user:
                 baseline = restore_target(baseline, observed, user)
                 if baseline != runtime.baseline:
@@ -2859,11 +2869,6 @@ class SafetyGate:
                     )
                 await self._save(runtime)
         attempt = self._release_attempts.get(BATTERY_ASSET_ID, 0)
-        if isinstance(actuator, BatteryActuator):
-            held = (runtime.last_written, runtime.pending_action, *reversed(runtime.attempted))
-            sent = [a for a in held if isinstance(a, BatteryAction)]
-            charge = next((a for a in sent if (a.grid_charge_w or 0.0) > 0), None)
-            actuator.recall(runtime.adapter_memory, charge or (sent[0] if sent else None))
         try:
             await actuator.release(baseline)
         except Exception as exc:

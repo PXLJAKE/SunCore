@@ -463,8 +463,7 @@ class GenericBatteryDriver(BatteryDriver):
             sent = self._sent_values[rate.entity_id] * (self._factor(rate) or 1.0)
         # The gate puts a field the user changed into the baseline: a charge they started
         # themselves goes on. A charge of SunCore whose power they changed still ends.
-        ours = self._applied is not None and (self._applied.grid_charge_w or 0.0) > 0
-        theirs = _charges(baseline) and not ours
+        theirs = _charges(baseline) and not self.charging()
         self._applied = None
         for entity in self._own_switches():
             if not (theirs and entity == self._switch):
@@ -513,6 +512,9 @@ class GenericBatteryDriver(BatteryDriver):
         shown, factor = self._number_value(rate), self._factor(rate) or 1.0
         margin = (rate.control.step or 1.0) * factor
         return shown is not None and any(abs(shown - v) < margin for v in values)
+
+    def ends_own_charge(self) -> bool:
+        return self._started_rate is not None and self.charging()
 
     def memory(self) -> dict[str, float]:
         rate = None if self._started_rate is None else self._number_value(self._started_rate)

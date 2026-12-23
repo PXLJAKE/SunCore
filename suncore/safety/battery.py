@@ -91,6 +91,10 @@ class BatteryActuator(Actuator, Protocol):
         """SunCore started a grid charge and every write of it went through."""
         ...
 
+    def ends_own_charge(self) -> bool:
+        """The next release switches off a charge SunCore started, whatever its power reads."""
+        ...
+
     def memory(self) -> dict[str, float]:
         """User settings at takeover that a ``BatteryAction`` cannot express (persisted)."""
         ...

@@ -99,6 +99,9 @@ two routes never run together.
    `battery.setpoint_measured`: they saw a charge end without SunCore, at the inverter's timeout
    (register route) or at the handed-over target (integration route). Without that proof a stopped
    SunCore could leave a charge running that nobody asked for. The manual charge is not affected.
+   SunCore cannot check the statement; it is void once the wizard maps another adapter or entity.
+   An adapter without a target entity or timeout has nothing that ends the charge by itself, so it
+   should only be confirmed there if the integration really stops on its own.
    Setting it changes the battery's identity, so the battery returns to shadow. The existing
    `fallback_measured` covers register 1288 only, a different timer. (Amended 2026-12-23: before, only
    the register route was held back.)

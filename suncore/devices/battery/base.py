@@ -98,6 +98,10 @@ class BatteryDriver:
     def charging(self) -> bool:
         return self._applied is not None and (self._applied.grid_charge_w or 0.0) > 0
 
+    def ends_own_charge(self) -> bool:
+        """A release switches SunCore's own charge off (adapters with a start switch)."""
+        return False
+
     def memory(self) -> dict[str, float]:
         """User settings at takeover beyond the baseline action (none by default)."""
         return {}

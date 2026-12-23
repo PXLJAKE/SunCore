@@ -94,6 +94,9 @@ class FakeBattery:
     def charging(self) -> bool:
         return self.held is not None and (self.held.grid_charge_w or 0.0) > 0
 
+    def ends_own_charge(self) -> bool:
+        return False
+
     def memory(self) -> dict[str, float]:
         return {}
 

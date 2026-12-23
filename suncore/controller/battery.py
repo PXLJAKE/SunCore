@@ -76,6 +76,8 @@ from suncore.core.decisions import (
 )
 from suncore.core.grid import GridState, Para14aStatus
 
+_BLOCK_GAP: Final = timedelta(minutes=15)
+"""Without a fresh plan for longer than this, a reached charge target is forgotten."""
 _TARGET_TOLERANCE_PCT: Final = 0.05
 """A little more than the gate's, so the controller ends a charge before the gate refuses it."""
 
@@ -140,6 +142,7 @@ class BatteryIntents:
         self._last_kind: DecisionKind | None = None
         self._pending: str | None = None
         self._seq = 0
+        self._band_seen: datetime | None = None
         self._charged_to: float | None = None
         """The planned charge target reached in the running block of grid charging."""
         self.view: BatteryView | None = None
@@ -175,7 +178,7 @@ class BatteryIntents:
         stop = min(
             inputs.model.max_soc_pct, band.max_soc_pct or 100.0, 100.0 if target is None else target
         )
-        self._note_target(grid_max, stop, soc_pct)
+        self._note_target(now, grid_max, stop, soc_pct)
         if grid_max > 0 and self._charged_to is None:
             return self._planned_charge(grid_max, stop, inputs)
         if band.discharge_lock or ev_lock:
@@ -184,10 +187,17 @@ class BatteryIntents:
             return None, (Reason(key=BATTERY_TARGET_REACHED, args={"target_soc_pct": round(stop)}),)
         return None, ()
 
-    def _note_target(self, grid_max: float, stop: float, soc_pct: float | None) -> None:
+    def _note_target(
+        self, now: datetime, grid_max: float, stop: float, soc_pct: float | None
+    ) -> None:
         """Remember that the running block reached its target: the house may use the battery
         again without a new start for every percent."""
-        if grid_max <= 0 or (self._charged_to is not None and stop > self._charged_to + 1.0):
+        seen, self._band_seen = self._band_seen, now
+        if (
+            grid_max <= 0
+            or (seen is not None and now - seen > _BLOCK_GAP)  # no plan or blocked meanwhile
+            or (self._charged_to is not None and stop > self._charged_to + 1.0)
+        ):
             self._charged_to = None  # the block is over, or a new plan wants clearly more
         if grid_max > 0 and soc_pct is not None and soc_pct >= stop - _TARGET_TOLERANCE_PCT:
             self._charged_to = stop
