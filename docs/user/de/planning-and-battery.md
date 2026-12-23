@@ -342,9 +342,12 @@ Schattenmodus, nach einem Neustart und sobald jemand den Akku anderswo verstellt
 4. Drücke **Laden beenden**. Das Laden muss innerhalb von etwa einer Minute aufhören, und in der
    Integration müssen wieder deine Werte aus Schritt 1 stehen.
 5. Starte noch einmal und lass das Laden das Ziel erreichen. Notiere, bei welchem Ladestand es endet.
-6. Nur wenn du daneben stehst: Starte noch einmal mit einem Ladeziel 2 % über dem Ladestand und stoppe
-   die SunCore-App. Beobachte, ob der Wechselrichter am Ladeziel aufhört. Tut er es nicht, schalte
-   `Charge Start` in der Integration aus.
+6. Nur wenn du daneben stehst, und **ohne SunCore**: Stelle in der Integration selbst das Ladeziel
+   (maximaler Ladestand) 2 % über den Ladestand, die Ladeleistung auf 2000 W und schalte
+   `Charge Start` ein. Beobachte, ob das Laden am Ladeziel von allein aufhört. Tut es das nicht,
+   schalte `Charge Start` aus. Stelle danach deine Werte aus Schritt 1 wieder ein. SunCore meldet
+   währenddessen eine fremde Steuerung und schreibt nichts. Die SunCore-App zu stoppen beweist
+   nichts: Beim Stoppen gibt SunCore den Akku zurück und schaltet das Laden selbst aus.
 7. Hat der Wechselrichter in Schritt 6 selbst aufgehört, setze unter **Einstellungen > Batterie** das
    Häkchen **Ich habe geprüft, dass ein Netzladen auch ohne SunCore endet**. Ohne das Häkchen schlägt
    SunCore geplantes Netzladen nur vor, auch im Automatikmodus. „Jetzt laden“ geht immer. Nach dem

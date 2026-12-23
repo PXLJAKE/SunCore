@@ -278,6 +278,10 @@ Asked for by the maintainer on 2026-12-22/23. Simulator only; nothing was writte
 - After the review of PR 114: planned charging ends at the plan's target on every adapter, is only
   proposed until `battery.setpoint_measured` is confirmed (check box in the battery step), and letting
   go of the battery never leaves a value SunCore wrote behind.
+- Maintainer's hardware, 2026-12-23 (seen in Home Assistant's history, integration route): a manual
+  charge starts, the inverter ramps at about 16 W/s in both directions, "End charging" and an orderly
+  stop of the app restore power and target. Still `UNVERIFIED`: the handed-over maximum SoC ending a
+  charge without SunCore.
 - Follow-ups: MQTT entities or a Home Assistant action for the manual charge.
 
 ## 1.0 candidate (7-P, branch `phase-7/p-release`)
