@@ -154,6 +154,18 @@ describe('forecast form (phase 4 fields)', () => {
   it('keeps the config entry, weights and the load inputs', () => {
     expect(forecastFromForm(ffc(cfg))).toEqual(cfg);
   });
+  it('keeps several Energy dashboard entries (one per roof plane) and folds one into the id', () => {
+    const roofs: ForecastConfig = {
+      ...cfg,
+      sources: [{ ...cfg.sources![0]!, config_entry_id: null, config_entry_ids: ['wnw', 'oso'] }],
+    };
+    expect(forecastFromForm(ffc(roofs))).toEqual(roofs);
+    const form = ffc(roofs);
+    form.configEntries['forecast_solar.pv'] = ['oso', ' oso ', ''];
+    const src = forecastFromForm(form).sources![0]!;
+    expect(src.config_entry_id).toBe('oso');
+    expect(src.config_entry_ids).toBeUndefined();
+  });
   it('sets the mode of the machine-learning load model and keeps the history days', () => {
     const form = forecastFormFromConfig({
       ...cfg,

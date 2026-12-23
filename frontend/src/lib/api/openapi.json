@@ -6529,6 +6529,15 @@
             ],
             "title": "Config Entry Id"
           },
+          "config_entry_ids": {
+            "items": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Config Entry Ids",
+            "type": "array"
+          },
           "entities": {
             "patternProperties": {
               "^[a-z][a-z0-9_]{0,31}$": {

@@ -285,6 +285,47 @@ async def test_forecast_solar_with_several_entries_needs_a_choice(catalog: Templ
     assert missing.last_report.status is FetchStatus.ENTRY_NOT_FOUND
 
 
+async def test_two_roof_planes_are_added_like_the_energy_dashboard(
+    catalog: TemplateCatalog,
+) -> None:
+    # Two Forecast.Solar entries, one per roof plane (the maintainer's "Dach WNW" and "Dach OSO").
+    two_days = {**forecast_solar_hours(DAY), **forecast_solar_hours(DAY + timedelta(days=1))}
+    reader = FakeReader()
+    reader.entries = {
+        "roof_wnw": two_days,
+        "roof_oso": {k: v / 2 for k, v in two_days.items()},
+        "other": dict.fromkeys(two_days, 9999.0),
+    }
+    template = forecast_template(catalog, "forecast_solar.pv")
+    source = TemplateForecastSource(template, {}, reader, config_entry_ids=("roof_wnw", "roof_oso"))
+    series = await source.fetch(WINDOW)
+    assert source.last_report.status is FetchStatus.OK
+    assert series.p50.values[9] == 1500.0  # 10:00: 1000 Wh + 500 Wh
+    assert series.p50.values[23] == 0.0  # the midnight both dropped stays a zero hour
+    assert series.p50.total() == pytest.approx(2 * 10 * 1500.0)
+    missing = TemplateForecastSource(template, {}, reader, config_entry_ids=("roof_wnw", "gone"))
+    assert len(await missing.fetch(WINDOW)) == 0
+    assert missing.last_report.status is FetchStatus.ENTRY_NOT_FOUND
+
+
+async def test_added_entries_cover_only_the_common_span(catalog: TemplateCatalog) -> None:
+    reader = FakeReader()
+    day1 = forecast_solar_hours(DAY)
+    reader.entries = {
+        "long": {**day1, **forecast_solar_hours(DAY + timedelta(days=1))},
+        "short": dict(day1),
+    }
+    source = TemplateForecastSource(
+        forecast_template(catalog, "energy_dashboard.pv"),
+        {},
+        reader,
+        config_entry_ids=("long", "short"),
+    )
+    series = await source.fetch(WINDOW)
+    assert len(series) == 23  # day 1 only: the short entry ends there, the sum never drops
+    assert series.p50.values[9] == 2000.0
+
+
 async def test_forecast_solar_not_linked_in_the_energy_dashboard(catalog: TemplateCatalog) -> None:
     reader = FakeReader()  # energy/solar_forecast answers {}
     source = TemplateForecastSource(forecast_template(catalog, "forecast_solar.pv"), {}, reader)
