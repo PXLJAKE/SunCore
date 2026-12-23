@@ -98,6 +98,7 @@ from suncore.core.decisions import (
 from suncore.core.devices import (
     ChargerControl,
     DeviceConfig,
+    DeviceKind,
     LoadpointControl,
     OverridePolicy,
     SetpointControl,
@@ -180,7 +181,7 @@ from suncore.safety.programs import (
     program_running,
 )
 from suncore.safety.ratelimit import WriteRateLimiter, is_stale_intent
-from suncore.safety.runtime import DeviceRuntime, MemoryRuntimeStore, RuntimeStore
+from suncore.safety.runtime import DeviceRuntime, MemoryRuntimeStore, RuntimeStore, SentAction
 from suncore.safety.watchdog import (
     REASON_CONNECTION_LOST,
     SITE_SCOPE,
@@ -410,6 +411,9 @@ class SafetyGate:
         self._locks: dict[str, asyncio.Lock] = {}
         # Actions sent and not yet read back (the settle wait): the §14a sum counts them.
         self._writing: dict[str, Action] = {}
+        # Set-point devices whose reported value differs from what SunCore sent, seen while an
+        # echo could still explain it: judged again by `poll` once it no longer can.
+        self._undecided: set[str] = set()
         # Load increases let through against one GateInputs snapshot (key: its ts).
         self._claims_ts: datetime | None = None
         self._claims: dict[str, float] = {}
@@ -638,6 +642,8 @@ class SafetyGate:
             decisions.append(
                 await self.release_device(device_id, reason, origin=Origin.SAFETY, backoff=True)
             )
+        await self._judge_undecided(now)
+        await self._give_back_owed(now)
         window_end = await self._window_expiry(now)
         if window_end is not None:
             decisions.append(window_end)
@@ -768,6 +774,7 @@ class SafetyGate:
             verdict = overrides.judge(
                 observed, runtime, now, settle_s=settle, context_id=context_id
             )
+            self._note_undecided(device, runtime, observed, verdict, context_id)
             if verdict.late_confirm:
                 await self._late_confirm(device, runtime, observed, now)
             elif verdict.override:
@@ -783,6 +790,94 @@ class SafetyGate:
                     reason=verdict.reason.key if verdict.reason else None,
                 )
             return verdict
+
+    def _note_undecided(
+        self,
+        device: DeviceConfig,
+        runtime: DeviceRuntime,
+        observed: Action,
+        verdict: overrides.OverrideVerdict,
+        context_id: str | None,
+    ) -> None:
+        """The app reports a value once. One that is no override only because an echo may explain
+        it is remembered, so that a user's change is not lost (review round 4, N1)."""
+        undecided = (
+            isinstance(device.control, SetpointControl)
+            and runtime.under_control
+            and not verdict.override
+            and not verdict.late_confirm
+            and not overrides.is_ours(context_id, runtime)
+            and runtime.last_written is not None
+            and not action_matches(runtime.last_written, observed)
+        )
+        if undecided:
+            self._undecided.add(device.id)
+        else:
+            self._undecided.discard(device.id)
+
+    async def _judge_undecided(self, now: datetime) -> None:
+        """Judge the current value again once no write of SunCore's can explain it any more."""
+        for device_id in tuple(self._undecided):
+            device, actuator = self._devices(device_id), self._actuators.get(device_id)
+            runtime = self._runtimes.get(device_id)
+            if device is None or actuator is None or runtime is None or not runtime.under_control:
+                self._undecided.discard(device_id)
+                continue
+            settle = self._settle_s(device)
+            open_write = runtime.pending_action is not None and not overrides.pending_expired(
+                runtime, now, settle
+            )
+            if device_id in self._writing or open_write or overrides.echoing(runtime, now, settle):
+                continue
+            observed = await actuator.read_back()
+            if observed is not None:
+                await self.observe(device_id, observed)
+
+    async def _give_back_owed(self, now: datetime) -> None:
+        """Write a set-point a release owed because the device was off, once it is on again."""
+        for device_id in [d for d, rt in self._runtimes.items() if rt.owed_action is not None]:
+            actuator = self._actuators.get(device_id)
+            async with self._lock(device_id):
+                runtime = self._runtimes[device_id]
+                owed, left = runtime.owed_action, runtime.owed_from
+                settled: dict[str, object] = {"owed_action": None, "owed_from": None}
+                if owed is None:
+                    continue
+                if actuator is None or self._is_orphan(device_id, runtime):
+                    await self._save(runtime.model_copy(update=settled))
+                    continue
+                if runtime.owed_retry_ts is not None and now < runtime.owed_retry_ts:
+                    continue
+                observed = await actuator.read_back()
+                device = self._devices(device_id)
+                late = runtime.released_ts is None or now - runtime.released_ts > timedelta(
+                    seconds=overrides.pending_window_s(self._settle_s(device))
+                )
+                if not isinstance(observed, SetpointAction):  # off, or not readable
+                    if late and (device is None or device.kind is not DeviceKind.HEAT_PUMP):
+                        await self._save(runtime.model_copy(update=settled))
+                    continue
+                if action_matches(owed, observed) and not late:
+                    continue  # the value from before the lift, or it is back: the window decides
+                if left is None or not action_matches(left, observed):
+                    # The user has set something else meanwhile, or the value is back already.
+                    await self._save(runtime.model_copy(update=settled))
+                    continue
+                try:
+                    await actuator.release(owed)
+                except Exception as exc:
+                    log.warning("safety.owed_release_failed", device_id=device_id, error=str(exc))
+                    retry = now + timedelta(seconds=BATTERY_RELEASE_BACKOFF_S)
+                    await self._save(runtime.model_copy(update={"owed_retry_ts": retry}))
+                    continue
+                settled |= {
+                    "owed_retry_ts": None,
+                    "last_write_ts": now,
+                    "released_action": owed,
+                    "released_ts": now,
+                }
+                await self._save(runtime.model_copy(update=settled))
+                log.info("safety.owed_setpoint_restored", device_id=device_id)
 
     async def _late_confirm(
         self, device: DeviceConfig, runtime: DeviceRuntime, observed: Action, now: datetime
@@ -2302,6 +2397,24 @@ class SafetyGate:
                     mode,
                     observed=observed,
                 )
+            if isinstance(intent.action, SetpointAction) and (
+                runtime.last_write_ts is not None and runtime.last_write_ts > now
+            ):
+                # A newer write went out during the settle wait: this one is a replaced write,
+                # its echo may still come, and the pending state belongs to the newer one.
+                if not any(s.ts == now for s in runtime.superseded):
+                    sent = SentAction(action=intent.action, ts=now)
+                    await self._save(
+                        runtime.model_copy(update={"superseded": (*runtime.superseded, sent)})
+                    )
+                return await self._decide(
+                    intent,
+                    DecisionKind.FAILED,
+                    after,
+                    (REASON_SUPERSEDED,),
+                    mode,
+                    observed=observed,
+                )
             if not action_matches(intent.action, observed):
                 mismatch = True
                 runtime = runtime.model_copy(
@@ -2520,8 +2633,17 @@ class SafetyGate:
                 }
             )
             if device is not None and isinstance(device.control, SetpointControl):
+                owed, left = _owed_setpoint(
+                    device, runtime, observed, restored, self._writing.get(device_id)
+                )
                 released = released.model_copy(
-                    update={"released_action": restored, "released_ts": now}
+                    update={
+                        "released_action": restored,
+                        "released_ts": now,
+                        "owed_action": owed,
+                        "owed_from": left,
+                        "owed_retry_ts": None,
+                    }
                 )
             current = observed if observed is not None else runtime.last_written
             if device is not None and current is not None and runtime.baseline is not None:
@@ -2738,8 +2860,21 @@ class SafetyGate:
         """Writing waits for a release: of another device's runtime, or a deferred one."""
         if runtime.under_control and self._is_orphan(intent.asset_id, runtime):
             return REASON_ORPHANED
-        if runtime.release_pending and not isinstance(intent.action, ReleaseAction):
+        if isinstance(intent.action, ReleaseAction):
+            return None
+        if runtime.release_pending or runtime.owed_action is not None:
             return REASON_RELEASE_PENDING
+        if (
+            intent.asset_id in self._undecided
+            and runtime.under_control
+            and intent.origin is Origin.CONTROLLER
+            and isinstance(intent.action, SetpointAction)
+            and isinstance(runtime.baseline, SetpointAction)
+            and not action_matches(runtime.baseline, intent.action)
+        ):
+            # Perhaps the user's change: no new lift over it until that is decided. Going back
+            # to the user's own value stays possible.
+            return REASON_STATE_UNKNOWN
         return None
 
     async def _own_runtime(self, device_id: str, runtime: DeviceRuntime) -> DeviceRuntime:
@@ -3430,6 +3565,43 @@ def _protection_due(
         return None
     due = since + timedelta(seconds=limit)
     return due if due > now else None
+
+
+def _owed_setpoint(
+    device: DeviceConfig,
+    runtime: DeviceRuntime,
+    observed: Action | None,
+    restored: Action | None,
+    writing: Action | None,
+) -> tuple[SetpointAction | None, SetpointAction | None]:
+    """``(the user's set-point, SunCore's)`` when a release may not have reached the device.
+
+    * A set-point SunCore sent is not reported yet: an integration may drop the release because
+      it still believes the old value (``lg_thinq`` does), and the lift appears afterwards.
+    * A heat pump is switched off: the driver sends nothing, so the lift would be what the user
+      finds after switching it on again. Heat pumps only: an air conditioner is often off, its
+      set-point belongs to a mode, and waiting for it would block a permitted switch-on.
+    """
+    left = writing or runtime.pending_action or runtime.last_written
+    if not isinstance(left, SetpointAction):
+        return None, None
+    if isinstance(observed, SetpointAction):
+        if (
+            isinstance(restored, SetpointAction)
+            and not action_matches(left, observed)
+            and not action_matches(left, restored)
+        ):
+            return restored, left
+        return None, None
+    if device.kind is not DeviceKind.HEAT_PUMP or observed != SwitchAction(on=False):
+        return None, None
+    if isinstance(restored, SetpointAction):
+        user = restored
+    elif runtime.base_setpoint_c is not None:  # switching off made "off" the baseline
+        user = SetpointAction(setpoint_c=runtime.base_setpoint_c, base_c=runtime.base_setpoint_c)
+    else:
+        return None, None
+    return (None, None) if action_matches(left, user) else (user, left)
 
 
 def _was_transition(action: Action, device: DeviceConfig, runtime: DeviceRuntime) -> bool:

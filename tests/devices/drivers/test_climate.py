@@ -220,6 +220,34 @@ async def test_release_restores_the_users_setpoint() -> None:
     assert len(ha.calls) == 1
 
 
+async def test_a_stale_reported_value_never_suppresses_the_way_back() -> None:
+    driver, ha = make()
+    on(ha)
+    back = SetpointAction(setpoint_c=24, base_c=24)
+    await driver.apply(intent(SetpointAction(setpoint_c=22, base_c=24)))
+    await driver.apply(intent(back))  # Home Assistant still reports 24
+    await driver.apply(intent(back))  # now both agree: nothing to do
+    await driver.release(back)
+    assert [c[3] for c in ha.sent] == [{"temperature": 22.0}, {"temperature": 24.0}]
+    await driver.apply(intent(SetpointAction(setpoint_c=22, base_c=24)))
+    await driver.release(back)
+    assert ha.sent[-1][3] == {"temperature": 24.0}
+    fresh = ClimateDriver(climate_device(), write=ha.write, states=ha.lookup)
+    await fresh.release(back)  # after a crash nothing is known: sent although 24 is reported
+    assert len(ha.sent) == 5
+
+
+async def test_a_switch_off_not_reported_yet_is_still_undone() -> None:
+    driver, ha = make()
+    on(ha, "heat", temperature=21)
+    await driver.read_back()
+    await driver.apply(intent(SwitchAction(on=False)))
+    await driver.read_back()  # still "heat": older than our own switch
+    await driver.release(SetpointAction(setpoint_c=21, base_c=21))
+    assert ha.calls[-1].service == "set_hvac_mode"
+    assert ha.calls[-1].service_data == {"hvac_mode": "heat"}
+
+
 async def test_release_never_sends_a_setpoint_to_an_off_unit() -> None:
     driver, ha = make(allow_switch_on=False)
     on(ha, "off", temperature=None)

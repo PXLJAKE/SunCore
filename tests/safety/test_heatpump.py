@@ -50,8 +50,8 @@ from suncore.safety.grid import GridSafety
 from suncore.safety.invariants import InvariantContext, check_change, evaluate, expected_power_w
 from suncore.safety.overrides import echoing, judge, release_unconfirmed, supersede
 from suncore.safety.runtime import DeviceRuntime, SentAction
-from tests.safety.helpers import SETTINGS, T0, flows, make_intent, surplus
-from tests.safety.test_gate import make_harness
+from tests.safety.helpers import SETTINGS, T0, SpyActuator, flows, make_intent, surplus
+from tests.safety.test_gate import Harness, make_harness
 
 NORMAL = SgContacts(a=False, b=False)
 INTENSIFIED = SgContacts(a=False, b=True)
@@ -595,3 +595,163 @@ def test_a_device_controlled_across_the_update_is_still_given_back() -> None:
     assert after is not None
     assert not after.under_control
     assert h.actuators[device.id].released == [StepAction(step=0)]
+
+
+def _lift_harness(observed: Action) -> tuple[Harness, SpyActuator]:
+    device = lift_device().model_copy(update={"behaviour_confirmed": True, "settle_s": 60})
+    h = make_harness(
+        devices=(device,),
+        observed={"dhw": observed},
+        inputs=GateInputs(flows=flows(), surplus=surplus(5000.0), ts=T0),
+    )
+    h.states["dhw"] = DeviceState(on=True, mode="heat", setpoint_c=50.0)
+    return h, h.actuators["dhw"]
+
+
+def test_a_change_inside_the_echo_window_is_judged_again() -> None:
+    """Round 4, N1: the app reports a value once; ``poll`` judges it when no echo explains it."""
+    user = SetpointAction(setpoint_c=52.0, base_c=52.0)
+    h, spy = _lift_harness(user)
+
+    async def go() -> None:
+        await h.store.save_runtime(
+            DeviceRuntime(
+                device_id="dhw",
+                baseline=BASE_50,
+                base_setpoint_c=50.0,
+                last_written=BASE_50,
+                last_write_ts=T0,
+                superseded=(SentAction(action=user, ts=T0),),
+            )
+        )
+        await h.gate._runtime("dhw")
+        h.clock.advance(100)
+        assert not (await h.gate.observe("dhw", user)).override
+        await h.gate.poll()
+        lift = make_intent(LIFT_55, asset_id="dhw", ts=h.clock())
+        assert (await h.gate.submit(lift)).kind is DecisionKind.REJECTED  # not over the user's 52
+        runtime = h.gate.runtime_of("dhw")
+        assert runtime is not None
+        assert not runtime.override
+        h.clock.advance(300)
+        await h.gate.poll()
+
+    asyncio.run(go())
+    runtime = h.gate.runtime_of("dhw")
+    assert runtime is not None
+    assert runtime.override
+    assert runtime.baseline == user
+    assert spy.applied == []
+
+
+@pytest.mark.parametrize("baseline", [BASE_50, SwitchAction(on=False)])
+def test_a_heat_pump_released_while_off_gets_the_users_value_when_it_is_on(
+    baseline: Action,
+) -> None:
+    """N3: the driver never sends a set-point to an off heater, so the gate owes it."""
+    h, spy = _lift_harness(SwitchAction(on=False))
+    stored = DeviceRuntime(
+        device_id="dhw", baseline=baseline, base_setpoint_c=50.0, last_written=LIFT_55
+    )
+
+    async def go() -> None:
+        await h.store.save_runtime(stored)
+        await h.gate.recover()
+        released = len(spy.released)
+        spy.observed = SwitchAction(on=False)
+        await h.gate.poll()
+        assert len(spy.released) == released  # still off: nothing is sent
+        spy.observed = SetpointAction(setpoint_c=55.0, base_c=55.0)
+        up = make_intent(LIFT_55, asset_id="dhw", ts=h.clock())
+        assert (await h.gate.submit(up)).kind is DecisionKind.REJECTED
+        await h.gate.poll()
+        assert spy.released[released:] == [BASE_50]
+        await h.gate.poll()
+        assert len(spy.released) == released + 1  # once
+
+    asyncio.run(go())
+
+
+def test_an_owed_value_is_dropped_when_the_user_has_set_another() -> None:
+    h, spy = _lift_harness(SetpointAction(setpoint_c=47.0, base_c=47.0))
+
+    async def go() -> DeviceRuntime | None:
+        await h.store.save_runtime(
+            DeviceRuntime(device_id="dhw", owed_action=BASE_50, owed_from=LIFT_55)
+        )
+        await h.gate.recover()
+        await h.gate.poll()
+        return h.gate.runtime_of("dhw")
+
+    after = asyncio.run(go())
+    assert after is not None
+    assert after.owed_action is None
+    assert spy.released == []
+
+
+def test_overlapping_writes_keep_the_newer_one_pending() -> None:
+    """Round 4, N2: the older write's confirmation comes while the newer one is unread."""
+    h, spy = _lift_harness(BASE_50)
+    spy.follow = False
+    older = SetpointAction(setpoint_c=53.0, base_c=50.0)
+    inner = h.gate._sleep
+    nested = False
+
+    async def sleep(seconds: float) -> None:
+        nonlocal nested
+        if not nested:
+            nested = True
+            h.clock.advance(10)
+            await h.gate.submit(
+                make_intent(LIFT_55, asset_id="dhw", ts=h.clock(), intent_id="newer")
+            )
+        await inner(seconds)
+
+    h.gate._sleep = sleep  # type: ignore[method-assign]
+    asyncio.run(h.gate.submit(make_intent(older, asset_id="dhw")))
+    runtime = h.gate.runtime_of("dhw")
+    assert runtime is not None
+    assert [i.action for i in spy.applied] == [older, LIFT_55]
+    assert runtime.pending_action == LIFT_55
+    assert [s.action for s in runtime.superseded] == [older]
+
+
+def test_a_release_the_integration_dropped_is_sent_again_when_the_lift_shows_up() -> None:
+    """``lg_thinq`` ignores a set-point equal to the one it still reports."""
+    h, spy = _lift_harness(BASE_50)
+    stored = DeviceRuntime(
+        device_id="dhw", baseline=BASE_50, base_setpoint_c=50.0, pending_action=LIFT_55
+    )
+
+    async def go() -> None:
+        await h.store.save_runtime(stored)
+        await h.gate.recover()
+        assert spy.released == [BASE_50]
+        await h.gate.poll()
+        assert spy.released == [BASE_50]  # still the value from before the lift: wait
+        spy.observed = SetpointAction(setpoint_c=55.0, base_c=55.0)
+        h.clock.advance(120)
+        await h.gate.poll()
+        await h.gate.poll()
+        assert spy.released == [BASE_50, BASE_50]
+
+    asyncio.run(go())
+
+
+def test_nothing_stays_owed_after_the_echo_window() -> None:
+    h, spy = _lift_harness(BASE_50)
+    stored = DeviceRuntime(
+        device_id="dhw", baseline=BASE_50, base_setpoint_c=50.0, pending_action=LIFT_55
+    )
+
+    async def go() -> DeviceRuntime | None:
+        await h.store.save_runtime(stored)
+        await h.gate.recover()
+        h.clock.advance(361)
+        await h.gate.poll()
+        return h.gate.runtime_of("dhw")
+
+    after = asyncio.run(go())
+    assert after is not None
+    assert after.owed_action is None
+    assert spy.released == [BASE_50]

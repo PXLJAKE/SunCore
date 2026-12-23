@@ -32,16 +32,16 @@ sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
   write is no manual change, and stored runtimes keep their device across the `allow_forced` marker.
 - Round 3 rejected `6aaff0a`; fixed: replaced writes are remembered each with its own send time, so a
   user who later sets the same value is always recognised.
-- Round 4 approved `cb12502` with notes. Follow-ups: judge an observation again once the echo window
-  is over (a user who sets, inside the window, exactly a value SunCore just replaced is missed, because
-  `app/control.py` reports a value only once); keep overlapping writes to one device from swapping the
-  pending state in `_confirm` (the controller's in-flight hold prevents them today).
+- Round 4 approved `cb12502` with notes; the follow-ups are done as separate commits: a set-point
+  seen inside the echo window is judged again by `poll` (no new lift over it meanwhile);
+  overlapping set-point writes keep the newer one pending; `ClimateDriver` and `SgReadyDriver`
+  send a take-back or release although the old state is still reported (SG contacts in an order
+  that never passes state 1); a release is sent again when SunCore's own set-point is reported
+  only afterwards (`lg_thinq` drops a set-point equal to the one it still reports); a heat pump
+  released while switched off gets the user's set-point once it is on (both
+  `DeviceRuntime.owed_action`).
 - Known limit: a slow integration that needs longer than `pending_window_s` (6 x `settle_s`, at least
   120 s) to report a release can still make the lift the base; `settle_s` must match the integration.
-- Open (older than this work, same root cause, owner `control-safety`): `ClimateDriver` and
-  `SgReadyDriver` skip a release write when the reported state already equals the baseline;
-  `WaterHeaterDriver` gives nothing back while the heater is off, so the lifted target is still there
-  when the user switches it on again. To be fixed before heat pumps are recommended beyond shadow mode.
 - `UNVERIFIED`: everything on hardware. Read from READMEs or third-party guides only: `mypyllant`,
   `luxtronik2`, `stiebel_eltron_isg`, HeatWrite, the Vaillant and Stiebel Eltron contact tables. Not
   offered for lack of a readable source: Daikin (reports say the tank target is sometimes ignored),

@@ -101,6 +101,37 @@ async def test_unknown_patterns_are_reported_as_a_mode() -> None:
         await driver.apply(intent(StepAction(step=1), "hp"))
 
 
+@pytest.mark.parametrize("start", [0, 1, 2])
+@pytest.mark.parametrize("target", [0, 1, 2])
+async def test_unreported_contacts_are_sent_in_an_order_that_never_blocks(
+    start: int, target: int
+) -> None:
+    """The cache still shows the normal state although SunCore has sent ``start``."""
+    driver, ha = make()
+    steps = driver._control.steps
+    ha.on_call = None  # nothing is reported back
+    await driver.apply(intent(StepAction(step=start), "hp"))
+    real, seen = steps[start], []
+    sent = len(ha.calls)
+    await driver.release(StepAction(step=target))
+    for call in ha.calls[sent:]:
+        value = call.service == "turn_on"
+        update = {"a": value} if call.target["entity_id"] == A else {"b": value}
+        real = real.model_copy(update=update)
+        seen.append(real)
+    assert real == steps[target]
+    assert all(p in steps for p in seen)
+
+
+async def test_a_restarted_driver_sends_the_release_although_it_looks_done() -> None:
+    driver, ha = make()
+    await driver.release(StepAction(step=0))
+    assert [(c.service, c.target["entity_id"]) for c in ha.calls] == [
+        ("turn_off", A),
+        ("turn_off", B),
+    ]
+
+
 async def test_release_restores_the_baseline_but_never_lifts_a_foreign_lock() -> None:
     driver, ha = make(contacts=FORCED)
     await driver.release(StepAction(step=1))

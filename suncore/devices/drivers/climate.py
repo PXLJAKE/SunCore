@@ -68,6 +68,10 @@ HVAC_OFF: Final = "off"
 SAME_SETPOINT_C: Final = 1e-6
 
 
+def _same(a: float, b: float) -> bool:
+    return math.isclose(a, b, abs_tol=SAME_SETPOINT_C)
+
+
 class ClimateDriver(EntityDriver):
     """Drive one ``climate`` entity."""
 
@@ -84,6 +88,10 @@ class ClimateDriver(EntityDriver):
         self._report_switch = False
         self._last_on_mode: str | None = None
         self._switched_off_by_us = False
+        self._sent_c: float | None = None
+        """Last set-point sent; NaN while (or after) a call whose outcome is unknown."""
+        self._sent_on: bool | None = None
+        """A switch sent that the cache has not shown yet."""
 
     # --- reading ------------------------------------------------------------------------
 
@@ -106,7 +114,12 @@ class ClimateDriver(EntityDriver):
 
     def _remember(self, view: EntityStateView) -> None:
         """Remember the last on-mode (to restore it) and that the unit is on again."""
-        if view.state != HVAC_OFF:
+        is_on = view.state != HVAC_OFF
+        if self._sent_on is not None:
+            if is_on != self._sent_on:
+                return  # older than our own switch: no evidence of anything
+            self._sent_on = None
+        if is_on:
             self._last_on_mode = view.state
             self._switched_off_by_us = False
 
@@ -135,6 +148,10 @@ class ClimateDriver(EntityDriver):
 
     # --- writing ------------------------------------------------------------------------
 
+    @property
+    def _fresh(self) -> bool:
+        return self._sent_c is None and self._sent_on is None and not self._switched_off_by_us
+
     async def apply(self, intent: Intent) -> str | None:
         action = intent.action
         self.begin_apply()
@@ -148,7 +165,9 @@ class ClimateDriver(EntityDriver):
             return context
         raise self.unsupported(intent)
 
-    async def _set_setpoint(self, action: SetpointAction) -> str | None:
+    async def _set_setpoint(self, action: SetpointAction, *, releasing: bool = False) -> str | None:
+        """``releasing``: a driver that has not written yet gives back what an earlier process left
+        (crash), so the reported value alone is no reason to skip the write."""
         view = self._view()
         if view is None:
             raise WriteRefusedError(f"{self._entity} is unavailable")
@@ -167,17 +186,27 @@ class ClimateDriver(EntityDriver):
             maximum=as_float(view.attributes.get("max_temp")),
         )
         current = as_float(view.attributes.get("temperature"))
-        if current is not None and math.isclose(current, target, abs_tol=SAME_SETPOINT_C):
-            return None  # write only on change
+        unsent = self._sent_c is None and not releasing
+        if (
+            current is not None
+            and _same(current, target)
+            and (unsent or (self._sent_c is not None and _same(self._sent_c, target)))
+        ):
+            return None  # write only on change; the reported value alone may be stale
+        self._sent_c = math.nan
         await self.call("climate", "set_temperature", self._entity, {"temperature": target})
+        self._sent_c = target
         return self.last_context_id()
 
-    async def _set_on(self, *, on: bool, mode: str | None = None) -> str | None:
+    async def _set_on(
+        self, *, on: bool, mode: str | None = None, releasing: bool = False
+    ) -> str | None:
         view = self._view()
         if view is None:
             raise WriteRefusedError(f"{self._entity} is unavailable")
+        self._remember(view)
         is_on = view.state != HVAC_OFF
-        if is_on == on:
+        if is_on == on and self._sent_on is None and not (releasing and self._fresh):
             return None  # write only on change
         features = self._features(view)
         if not on:
@@ -186,6 +215,7 @@ class ClimateDriver(EntityDriver):
             else:
                 await self.call("climate", "set_hvac_mode", self._entity, {"hvac_mode": HVAC_OFF})
             self._switched_off_by_us = True
+            self._sent_on = False
             return self.last_context_id()
         if not self._device.allow_switch_on:
             raise WriteRefusedError(f"{self._entity}: switching on is not allowed for this device")
@@ -197,6 +227,7 @@ class ClimateDriver(EntityDriver):
             await self.call("climate", "turn_on", self._entity)
         else:
             raise WriteRefusedError(f"{self._entity} cannot be switched on with {wanted!r}")
+        self._sent_on = True
         return self.last_context_id()
 
     # --- release ------------------------------------------------------------------------
@@ -217,22 +248,25 @@ class ClimateDriver(EntityDriver):
             return
         if isinstance(baseline, SetpointAction):
             view = self._view()
-            if view is not None and view.state == HVAC_OFF:
+            if view is not None:
+                self._remember(view)
+            if view is not None and (view.state == HVAC_OFF or self._sent_on is False):
                 await self._restore_on()
             else:
-                await self._set_setpoint(baseline)
+                await self._set_setpoint(baseline, releasing=True)
         elif isinstance(baseline, SwitchAction):
             if baseline.on:
                 await self._restore_on()
             else:
-                await self._set_on(on=False)
+                await self._set_on(on=False, releasing=True)
 
     async def _restore_on(self) -> None:
         """Switch back on in the mode the unit had at takeover, if that is ours to undo."""
         view = self._view()
         if view is None:
             raise WriteRefusedError(f"{self._entity} is unavailable")
-        if view.state != HVAC_OFF:
+        self._remember(view)
+        if view.state != HVAC_OFF and self._sent_on is not False:
             return
         if not (self._device.allow_switch_on or self._switched_off_by_us):
             return  # the user switched it off: respect that
@@ -246,6 +280,7 @@ class ClimateDriver(EntityDriver):
         else:
             raise WriteRefusedError(f"{self._entity} cannot be switched back on")
         self._switched_off_by_us = False
+        self._sent_on = True
 
 
 __all__ = ["ClimateDriver"]
