@@ -44,6 +44,10 @@ export interface BatteryForm {
   morningBufferPct: number | null;
   bridgeNextDay: boolean;
   gridChargeEnabled: boolean;
+  /** The prices decide (ADR-0023): charge only when it pays after losses, wear and margin. */
+  gridChargeEconomic: boolean;
+  /** Most grid charging power (W); `null` = the battery's own limit. */
+  gridChargeMaxPowerW: number | null;
   gridChargeMaxPrice: number | null;
   gridChargeSchedule: WindowRow[];
   autarkyWeightPerKwh: number | null;
@@ -106,6 +110,8 @@ export function emptyBatteryForm(defaults: ModelDefaults = {}): BatteryForm {
     morningBufferPct: null,
     bridgeNextDay: true,
     gridChargeEnabled: false,
+    gridChargeEconomic: true,
+    gridChargeMaxPowerW: null,
     gridChargeMaxPrice: null,
     gridChargeSchedule: [],
     autarkyWeightPerKwh: 0.01,
@@ -144,6 +150,9 @@ export function batteryFormFromConfig(
   form.morningBufferPct = cfg.morning_buffer_pct ?? null;
   form.bridgeNextDay = cfg.bridge_next_day ?? true;
   form.gridChargeEnabled = cfg.grid_charge?.enabled ?? false;
+  // A policy that is switched on keeps its rules; otherwise the automatic mode is the offer.
+  form.gridChargeEconomic = form.gridChargeEnabled ? (cfg.grid_charge?.economic ?? false) : true;
+  form.gridChargeMaxPowerW = cfg.grid_charge?.max_power_w ?? null;
   form.gridChargeMaxPrice = cfg.grid_charge?.max_price ?? null;
   form.gridChargeSchedule = scheduleFromApi(cfg.grid_charge?.schedule);
   form.autarkyWeightPerKwh = cfg.autarky_weight_per_kwh ?? 0.01;
@@ -181,7 +190,9 @@ export type BatteryFormError =
 /** Problems the step reports itself (the server validates the rest). */
 export function validateBatteryForm(f: BatteryForm, usesModbus: boolean): BatteryFormError[] {
   const errors: BatteryFormError[] = [];
-  if (f.gridChargeEnabled && f.gridChargeMaxPrice == null && f.gridChargeSchedule.length === 0) {
+  const limited =
+    f.gridChargeEconomic || f.gridChargeMaxPrice != null || f.gridChargeSchedule.length > 0;
+  if (f.gridChargeEnabled && !limited) {
     errors.push('grid_charge_needs_rule');
   }
   if (usesModbus) {
@@ -236,6 +247,8 @@ export function batteryFromForm(form: BatteryForm, usesModbus: boolean): Battery
       enabled: form.gridChargeEnabled,
       max_price: form.gridChargeMaxPrice,
       schedule,
+      economic: form.gridChargeEconomic,
+      max_power_w: form.gridChargeMaxPowerW,
     },
     calibration: form.calibration ?? { enabled: false, interval_days: 30, target_soc_pct: 100 },
     risk: form.risk,

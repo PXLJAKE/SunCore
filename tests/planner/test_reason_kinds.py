@@ -70,6 +70,8 @@ def test_actions_are_what_the_plan_of_phase_8_names() -> None:
     assert sorted(ACTION_KEYS) == [
         "planner.battery.grid_charge",
         "planner.battery.hold_for_evening",
+        "planner.battery.hold_for_expected_price",
+        "planner.battery.hold_for_next_days",
         "planner.battery.hold_for_price",
         "planner.battery.user_target",
         "planner.device.surplus",

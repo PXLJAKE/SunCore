@@ -89,6 +89,8 @@ def situations(draw: st.DrawFn) -> Situation:
                     max_price=0.25,
                     schedule=WeeklySchedule.daily("22:00", "05:00"),
                 ),
+                GridChargePolicy(enabled=True, economic=True),
+                GridChargePolicy(enabled=True, economic=True, max_power_w=1_500),
             ]
         )
     )

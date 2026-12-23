@@ -47,6 +47,8 @@ CHARGE_SURPLUS: Final = "planner.battery.charge_surplus"
 DISCHARGE_HOUSE: Final = "planner.battery.discharge_house"
 HOLD_FOR_EVENING: Final = "planner.battery.hold_for_evening"
 HOLD_FOR_PRICE: Final = "planner.battery.hold_for_price"
+HOLD_FOR_EXPECTED_PRICE: Final = "planner.battery.hold_for_expected_price"
+HOLD_FOR_NEXT_DAYS: Final = "planner.battery.hold_for_next_days"
 AT_RESERVE: Final = "planner.battery.at_reserve"
 BATTERY_FULL: Final = "planner.battery.full"
 PREFER_FULL: Final = "planner.battery.prefer_full"
@@ -98,6 +100,8 @@ ACTION_KEYS: Final = frozenset(
         GRID_CHARGE,
         HOLD_FOR_EVENING,
         HOLD_FOR_PRICE,
+        HOLD_FOR_EXPECTED_PRICE,
+        HOLD_FOR_NEXT_DAYS,
         USER_TARGET,
         DEVICE_SURPLUS,
         DEVICE_THROTTLED,

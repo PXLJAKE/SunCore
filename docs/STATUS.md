@@ -12,6 +12,18 @@ because no PV surplus, wallbox, heat pump, §14a box or backup switch was availa
 sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
 **Branch:** none open for Phase 8; the next plan PR is 8-D
 
+## Economic grid charging (ADR-0023, 2026-12-23)
+
+Maintainer request, outside the Phase 8 package list. Planner only; the execution on the Kostal is
+ADR-0022.
+
+- `GridChargePolicy.economic` and `max_power_w`, step 8 of the wizard; `BatteryBand.
+  grid_charge_target_soc_pct` for the adapters.
+- `planner/outlook.py` (price estimate from 7 days of history, value of the energy left after 48 h),
+  `planner/blocks.py` (contiguous charging), derived evening target capped while prices vary.
+- Open: the rule-based fallback still charges only for a target; the constants are reasoned, a replay
+  over a month of recorded prices is the follow-up. `UNVERIFIED` on hardware.
+
 ## Phase 8 (running)
 
 Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, test lab; 14 PRs).

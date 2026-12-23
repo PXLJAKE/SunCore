@@ -495,6 +495,8 @@
   "planner.battery.full": "The battery is full ({soc_pct, number, ::.0} %).",
   "planner.battery.grid_charge": "Charge from the grid from {from, number, ::.0} % to {to, number, ::.0} % at {price, number, ::.000}/kWh: later the price reaches {later_price, number, ::.000}/kWh ({later_time}).",
   "planner.battery.hold_for_evening": "Hold the battery: it should be at {soc_pct, number, ::.0} % at {time}; the house draws from the grid meanwhile.",
+  "planner.battery.hold_for_expected_price": "Hold the battery at {price, number, ::.000}/kWh: around {later_time} its energy will probably be worth more (estimated {later_price, number, ::.000}/kWh, not published yet).",
+  "planner.battery.hold_for_next_days": "Hold the battery at {price, number, ::.000}/kWh: its energy will probably save more in the following days.",
   "planner.battery.hold_for_price": "Hold the battery at {price, number, ::.000}/kWh: its energy is worth more at {later_time} ({later_price, number, ::.000}/kWh).",
   "planner.battery.morning_buffer": "Battery first until {soc_pct, number, ::.0} %: {cause, select, prefer_full {you want the battery as full as possible} forecast_poor {at the {risk, select, cautious {cautious} balanced {balanced} other {bold}} risk level the solar forecast does not cover today and the night with a margin} forecast_uncertain {the solar forecast is uncertain} manual_floor {your minimum morning buffer} other {the solar forecast leaves plenty of surplus}} (left after today and the night at that risk level: {surplus_kwh, number, ::.0} kWh).",
   "planner.battery.prefer_full": "Battery first until {soc_pct, number, ::.0} %: you want the battery as full as possible.",
