@@ -252,7 +252,8 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
   them; before, only integrations without a category were ever suggested.
 - The `generic` driver reads a negative limit (Victron `-1` = none) as unknown, so nothing is written.
 - A forced charge whose power SunCore only assumes (a start switch or mode without a power number) is
-  at most proposed when planned, unless `setpoint_measured` is set (ADR-0024 decision 7).
+  at most proposed when planned, unless `setpoint_measured` is set (ADR-0024 decision 7). A manual
+  charge at such a power ends with its permission, it never goes on as a planned one.
 - `control-safety` review: approved with notes; its major finding (GoodWe's real power is unknown)
   led to the rule above. Open: a user who sets a negative "no limit" while SunCore holds a
   hand-mapped number is not recognised as an override, the baseline comes back at the release.

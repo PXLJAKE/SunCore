@@ -189,6 +189,38 @@ async def test_planned_charging_over_an_unmeasured_setpoint_is_only_proposed() -
     assert r.battery.applied == []
 
 
+async def test_a_manual_charge_never_turns_into_an_unmeasured_planned_one() -> None:
+    r, wish = with_manual(setpoint_verified=False)
+    r.plans["now"] = plan(grid_charge_max_w=3000)
+    assert (await r.submit(CHARGE, origin=Origin.USER)).kind is DecisionKind.ACCEPTED
+    await r.tick()
+    assert r.battery.released == []
+    wish["now"] = None
+    await r.tick()
+    assert len(r.battery.released) == 1
+
+
+async def test_an_intent_from_just_before_the_wish_ended_is_only_proposed() -> None:
+    r, wish = with_manual(setpoint_verified=False)
+    r.plans["now"] = plan(grid_charge_max_w=3000)
+    wish["now"] = None
+    assert (await r.submit(CHARGE, origin=Origin.USER)).kind is DecisionKind.PROPOSED
+    assert r.battery.applied == []
+
+
+async def test_a_confirmed_unmeasured_charge_goes_on_with_the_plan() -> None:
+    r, wish = with_manual(setpoint_verified=False)
+    wish["now"] = None
+    r.plans["now"] = plan(grid_charge_max_w=3000)
+    proposal = await r.submit(CHARGE)
+    confirmed = await r.gate.confirm(proposal.intent.id)
+    assert confirmed is not None
+    assert confirmed.kind is DecisionKind.ACCEPTED, keys(confirmed)
+    for _ in range(3):
+        await r.tick()
+    assert r.battery.released == []
+
+
 def test_the_band_does_not_widen_the_users_power() -> None:
     band = BatteryBand(grid_charge_max_w=9000)
     more = BatteryAction(grid_charge_w=6000)

@@ -398,6 +398,8 @@ class SafetyGate:
             battery.watch if battery is not None and battery.watch is not None else BatteryWatch()
         )
         self._battery_beat: datetime | None = None
+        self._charge_on_grant = False
+        """The held charge rests on the user's manual charge, not on a confirmed proposal."""
         self._release_attempts: dict[str, int] = {}
         self._sink = sink
         self._actuators: Mapping[str, Actuator] = MappingProxyType(dict(actuators or {}))
@@ -1234,15 +1236,22 @@ class SafetyGate:
             return await self._decide(
                 intent, DecisionKind.REJECTED, now, (REASON_BATTERY_NO_CHANGE,), mode
             )
-        if (
-            mode is OperatingMode.ASSISTED or self._setpoint_unverified(action)
-        ) and intent.origin is not Origin.USER:
+        unverified = self._setpoint_unverified(action)
+        granted = manual_grant(ctx) is not None
+        # The controller marks a manual charge as the user's; if the permission ended meanwhile,
+        # an unverified charge needs the user's confirmation like any planned one.
+        asked = intent.origin is Origin.USER and (
+            not unverified or granted or REASON_CONFIRMED in intent.reasons
+        )
+        if (mode is OperatingMode.ASSISTED or unverified) and not asked:
             expires = now + timedelta(seconds=self._settings.proposal_ttl_s)
             decision = await self._decide(
                 intent, DecisionKind.PROPOSED, now, (REASON_PROPOSED,), mode, expires_at=expires
             )
             self._proposals[intent.id] = decision
             return decision
+        if unverified:
+            self._charge_on_grant = granted and REASON_CONFIRMED not in intent.reasons
         return await self._battery_write(intent, action, actuator, now, mode)
 
     def _setpoint_unverified(self, action: Action) -> bool:
@@ -1547,7 +1556,10 @@ class SafetyGate:
         if reason is None:
             ctx = self._battery_context(held, actuator, runtime.baseline, now)
             granted = manual_grant(ctx) is not None and grid_charge_w(ctx) > 0
-            if (
+            if self._charge_on_grant and not granted and self._setpoint_unverified(held):
+                # The manual charge ended: a plan that wants to go on charging has to ask first.
+                reason = REASON_BATTERY_PLAN_ENDED
+            elif (
                 (ctx.band is None or not ctx.plan_fresh)
                 and not (ctx.ev_lock and is_discharge_lock(ctx))
                 and not granted
