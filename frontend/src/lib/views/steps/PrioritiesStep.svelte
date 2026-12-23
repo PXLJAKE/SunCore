@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import { FormError } from '../../api/errors';
   import NumberField from '../../components/NumberField.svelte';
+  import ProfilePicker from '../../components/ProfilePicker.svelte';
   import WindowFields from '../../components/WindowFields.svelte';
   import WizardShell from '../../components/WizardShell.svelte';
   import { t } from '../../i18n/index.svelte';
@@ -139,6 +140,7 @@
 </script>
 
 <WizardShell step="priorities" intro={t('prio.intro')} {save} {onsave} skippable>
+  {#if hasBattery}<ProfilePicker />{/if}
   <section class="card stack" aria-labelledby="{uid}-prio">
     <h3 id="{uid}-prio">{t('prio.title')}</h3>
     <p class="hint">{t('prio.hint')}</p>

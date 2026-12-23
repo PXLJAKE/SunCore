@@ -200,6 +200,30 @@ Verlauf: der Median der bekannten Preise) und als geschätzt gekennzeichnet, und
 Das alles stellst du in Schritt 5 (**Batterie**: Abschnitte **Akkumodell für den Planer** und
 **Strategie**) und Schritt 8 (**Prioritäten und Ziele**) ein.
 
+### Schnelleinstellung
+
+Oben in Schritt 8 stellt eine Auswahl die einzelnen Regler auf einmal ein. Sie gilt, sobald du
+speicherst, und nichts ändert sich, solange du nichts auswählst.
+
+| Profil | Strategie | Netzladen | Autarkie-Gewicht | Reserve |
+| --- | --- | --- | --- | --- |
+| **Wirtschaftlich** (empfohlen) | Eigenverbrauch | automatisch, wenn es sich lohnt | 0,01 | unverändert |
+| **Eigenverbrauch** | Eigenverbrauch | aus | 0,5 | unverändert |
+| **Reserve** | Akku möglichst voll halten | automatisch, wenn es sich lohnt | 0,01 | mindestens 30 % |
+
+**Wirtschaftlich** und **Eigenverbrauch** schalten das eigene Akkuziel zu einer Uhrzeit aus.
+Preisgrenze und Wochenplan des Netzladens werden bei **Wirtschaftlich** und **Reserve** geleert, damit
+allein die Preise entscheiden. Verlässt du **Reserve**, geht eine Reserve von 30 % auf den vorherigen
+Wert zurück, nach dem Speichern auf den Standard (den Mindest-Ladestand des Akkus oder 10 %).
+Reihenfolge der Geräte, Ladeleistung und Risikostufe bleiben. Änderst du danach einen dieser Regler,
+steht dort **Eigene Einstellung**.
+
+**Einspeisen oder speichern?** Der Plan vergleicht beides. Liegt die Einspeisevergütung unter dem
+Bezugspreis abzüglich Verlusten und Verschleiß, lohnt sich Speichern. Ist Einspeisen mehr wert, plant
+**Wirtschaftlich** das Einspeisen, **Eigenverbrauch** speichert trotzdem. Bisher steht das nur im Plan:
+SunCore hält den Akku noch nicht vom Laden ab. Haus und Geräte bekommen Solarstrom immer vor dem Netz,
+und der Akku speist nie ins Netz ein.
+
 ### Risikostufe
 
 Prognosen liegen manchmal daneben, und der Akku soll deshalb nicht leerlaufen. Die

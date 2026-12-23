@@ -68,6 +68,16 @@ a separate ADR (in preparation).
 - Open: the rule-based fallback still charges only for a target; the constants are reasoned, a replay
   over a month of recorded prices is the follow-up. `UNVERIFIED` on hardware.
 
+## Quick profiles in step 8 (2026-12-23)
+
+Maintainer request. "Economical", "Self-consumption" and "Reserve" set the existing controls
+(`frontend/src/lib/wizard/profiles.ts`); the active one is derived, nothing new is stored and no
+stored configuration changes. `tests/planner/test_profiles.py` pins what the plans do.
+
+- Open: the plan prefers feeding in where that pays more than storing, but `BatteryBand` has no
+  charge limit for it, so the inverter still charges. Only matters with a feed-in price near or above
+  the import price.
+
 ## Phase 8 (running)
 
 Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, test lab; 14 PRs).
