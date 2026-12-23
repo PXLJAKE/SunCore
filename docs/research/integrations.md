@@ -586,7 +586,7 @@ Evidence is in the `source` list of each `templates/system/<id>.yaml`. evcc (MIT
 | `fronius` | `power_grid` + import | `power_battery` + discharge | both disabled by default; import/export and charge/discharge pairs enabled |
 | `enphase_envoy` | `net_consumption` + import | `battery_discharge` + discharge | need CTs |
 | `powerwall` | site + import | battery + discharge | cloud variants: sign not stated |
-| `sma` | pair `metering_power_absorbed`/`_supplied` | pair only | `grid_power` is the inverter output |
+| `sma` | pair `metering_power_absorbed`/`_supplied` | pair `battery_power_charge_total`/`_discharge_total` | `grid_power` is the inverter output |
 | `huawei_solar` | register 37113 + export | 37765 + charging | |
 | `sungrow_modbus` | `meter_active_power` + import | `battery_power` + discharge | from its Energy dashboard guide |
 | `goodwe` | `active_power` + export | `pbattery1` + discharge | from the library's house formula |

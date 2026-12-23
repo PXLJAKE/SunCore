@@ -57,6 +57,8 @@ def test_site_roles_cover_the_documented_set() -> None:
         "grid_energy_export",
         "pv_power",
         "battery_power",
+        "battery_charge_power",
+        "battery_discharge_power",
         "battery_soc",
         "workday",
         "weather",

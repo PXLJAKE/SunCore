@@ -37,6 +37,13 @@ MAX_PV: Final = 16
 """More PV sensors than this are no arrays of one house; the user picks then."""
 _NAME_MAX: Final = 80
 _GRID_POWER_PATHS: Final = ("grid.power", "grid.import_power", "grid.export_power")
+_BATTERY_POWER_PATHS: Final = ("battery.power", "battery.charge_power", "battery.discharge_power")
+
+
+_PAIRS: Final[Mapping[str, tuple[str, str]]] = {
+    "grid": ("grid_import_power", "grid_export_power"),
+    "battery": ("battery_charge_power", "battery_discharge_power"),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,23 +66,23 @@ class DetectedSystem:
     def groups(self) -> frozenset[str]:
         """Groups this system can fill completely."""
         found = set()
-        if self._grid_roles():
+        if self._power_roles("grid"):
             found.add("grid")
         if self.pv:
             found.add("pv")
-        if {"battery_power", "battery_soc"} <= set(self.picks):
+        if self._power_roles("battery") and "battery_soc" in self.picks:
             found.add("battery")
         return frozenset(found)
 
-    def _grid_roles(self) -> tuple[str, ...]:
-        if "grid_power" in self.picks:
-            return ("grid_power",)
-        pair = ("grid_import_power", "grid_export_power")
+    def _power_roles(self, group: str) -> tuple[str, ...]:
+        if f"{group}_power" in self.picks:
+            return (f"{group}_power",)
+        pair = _PAIRS[group]
         return pair if all(r in self.picks for r in pair) else ()
 
-    def grid(self) -> dict[str, EntityMeta]:
-        """The signed grid sensor, or the import/export pair; empty if neither is complete."""
-        return {role: self.picks[role] for role in self._grid_roles()}
+    def power(self, group: str) -> dict[str, EntityMeta]:
+        """The signed sensor of grid or battery, or its pair; empty if neither is complete."""
+        return {role: self.picks[role] for role in self._power_roles(group)}
 
 
 def _candidates(
@@ -119,7 +126,7 @@ def detect_systems(
             pv
             and role is not None
             and role.only_without_battery
-            and ({"battery_power", "battery_soc"} & set(found))
+            and any(name.startswith("battery_") for name in found)
         )
         too_many = len(pv) > MAX_PV
         ambiguous = [name for name, items in found.items() if len(items) > 1]
@@ -158,8 +165,11 @@ class _Filler:
         if group == "grid":
             return any(p in self.paths for p in _GRID_POWER_PATHS)
         if group == "battery":
-            return {"battery.power", "battery.soc"} <= self.paths
+            return "battery.soc" in self.paths and self._battery_power()
         return any(p.startswith("pv.") for p in self.paths)
+
+    def _battery_power(self) -> bool:
+        return any(p in self.paths for p in _BATTERY_POWER_PATHS)
 
     def note(self, key: str, **args: str | int | float | bool) -> None:
         reason = Reason(key=key, args=args)
@@ -206,10 +216,13 @@ class _Filler:
 
     def fill(self, system: DetectedSystem, group: str) -> None:
         if group == "grid":
-            for role, meta in system.grid().items():
+            for role, meta in system.power("grid").items():
                 self.entity(system, role.replace("grid_", "grid.", 1), role, meta)
         elif group == "battery":
-            self.entity(system, "battery.power", "battery_power", system.picks["battery_power"])
+            # The dashboard may know the power but not the state of charge: never mix two powers.
+            powers = {} if self._battery_power() else system.power("battery")
+            for role, meta in powers.items():
+                self.entity(system, role.replace("battery_", "battery.", 1), role, meta)
             self.entity(system, "battery.soc", "battery_soc", system.picks["battery_soc"])
         else:
             self.pv(system)

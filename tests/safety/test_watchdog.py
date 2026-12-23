@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -274,3 +275,23 @@ def test_an_old_value_the_cache_still_trusts_is_not_stale() -> None:
     s = samples(T0)
     s["sensor.soc"] = Sample(84.0, Unit.PERCENT, T0 - timedelta(hours=3), Quality.OK)
     assert wd.check_site(T0, site(), s) == ()
+
+
+@pytest.mark.parametrize("missing", ["sensor.chg", "sensor.dis"])
+def test_both_sensors_of_a_battery_pair_are_watched(missing: str) -> None:
+    pair = site().model_copy(
+        update={
+            "battery": BatteryConfig(
+                charge_power=EntityRef(entity_id="sensor.chg"),
+                discharge_power=EntityRef(entity_id="sensor.dis"),
+                soc=EntityRef(entity_id="sensor.soc"),
+            )
+        }
+    )
+    values = samples(T0)
+    bat = values.pop("sensor.bat")
+    values |= {"sensor.chg": bat, "sensor.dis": bat}
+    assert Watchdog(SETTINGS).check_site(T0, pair, values) == ()
+    del values[missing]
+    faults = Watchdog(SETTINGS).check_site(T0, pair, values)
+    assert kinds(faults) == ["unavailable"]

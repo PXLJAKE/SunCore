@@ -1912,7 +1912,10 @@ export interface components {
         };
         /**
          * BatteryConfig
-         * @description Battery: power (+ = charging), state of charge in percent, limits.
+         * @description Battery: one signed power sensor (+ = charging) OR a charge/discharge pair, SoC, limits.
+         *
+         *     The pair (both optional with defaults, no version bump) is for integrations that report
+         *     charging and discharging as two sensors that are never negative (SMA, Fronius, E3/DC).
          *
          *     ``control`` is ``observe`` only: SunCore reads the battery; adapters that write
          *     set-points come in a later phase.
@@ -1920,12 +1923,14 @@ export interface components {
         BatteryConfig: {
             /** Capacity Wh */
             capacity_wh?: number | null;
+            charge_power?: components["schemas"]["EntityRef"] | null;
             /**
              * Control
              * @default observe
              * @constant
              */
             control: "observe";
+            discharge_power?: components["schemas"]["EntityRef"] | null;
             /** Max Charge W */
             max_charge_w?: number | null;
             /** Max Discharge W */
@@ -1934,7 +1939,7 @@ export interface components {
             max_soc_pct?: number | null;
             /** Min Soc Pct */
             min_soc_pct?: number | null;
-            power: components["schemas"]["EntityRef"];
+            power?: components["schemas"]["EntityRef"] | null;
             soc: components["schemas"]["EntityRef"];
         };
         /**

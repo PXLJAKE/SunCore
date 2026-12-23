@@ -1181,6 +1181,8 @@ SystemRoleName = Literal[
     "grid_energy_export",
     "pv_power",
     "battery_power",
+    "battery_charge_power",
+    "battery_discharge_power",
     "battery_soc",
     "house_power",
 ]
@@ -1239,6 +1241,9 @@ class SystemTemplate(TemplateHeader):
             raise ValueError(msg)
         if ("grid_import_power" in self.roles) != ("grid_export_power" in self.roles):
             msg = "roles: `grid_import_power` and `grid_export_power` belong together"
+            raise ValueError(msg)
+        if ("battery_charge_power" in self.roles) != ("battery_discharge_power" in self.roles):
+            msg = "roles: `battery_charge_power` and `battery_discharge_power` belong together"
             raise ValueError(msg)
         for name, role in self.roles.items():
             self._role(name, role)

@@ -203,3 +203,28 @@ async def test_rebuild_includes_the_devices_power_sensors(tmp_path) -> None:  # 
             device_power_key("pool_pump"), TimeRange(start=T0, end=T0 + timedelta(hours=1))
         )
         assert pool.values == (750.0,) * 4
+
+
+def test_a_battery_pair_is_combined_like_the_live_balance() -> None:
+    site = SiteConfig(
+        grid=GridConfig(power=ref("grid")),
+        battery=BatteryConfig(charge_power=ref("chg"), discharge_power=ref("dis"), soc=ref("soc")),
+    )
+    specs = {s.key: s.statistic_id for s in site_statistic_specs(site)}
+    assert specs["battery_charge"] == "sensor.chg"
+    assert specs["battery_discharge"] == "sensor.dis"
+    assert "battery" not in specs
+    out = assemble_site_series(
+        site,
+        {
+            "grid": ts([500.0, 100.0]),
+            "battery_charge": ts([300.0, 0.0]),
+            "battery_discharge": ts([0.0, 200.0]),
+        },
+    )
+    assert out[SITE_BATTERY_W].values == (300.0, -200.0)
+    assert out[SITE_HOUSE_W].values == (200.0, 300.0)
+    # one half missing: no battery value, and no house guessed from it
+    half = assemble_site_series(site, {"grid": ts([500.0]), "battery_charge": ts([300.0])})
+    assert SITE_BATTERY_W not in half
+    assert SITE_HOUSE_W not in half

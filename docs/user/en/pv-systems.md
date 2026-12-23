@@ -5,7 +5,8 @@ power sensors exist there can be used, whatever the manufacturer. You need:
 
 - **grid power**: one sensor with a sign, or one for import and one for feed-in
 - **PV power**: one or more sensors
-- **battery** (optional): one power sensor with a sign, and the state of charge
+- **battery** (optional): one power sensor with a sign, or one for charging and
+  one for discharging, and the state of charge
 
 ## Systems SunCore recognises
 
@@ -16,15 +17,15 @@ choice. The details are in the [compatibility list](compatibility.md).
 | System | Integration | Good to know |
 | --- | --- | --- |
 | Enphase | `enphase_envoy` | grid and battery power need current transformers |
-| E3/DC | `e3dc_rscp` | enable the battery net change sensor (`battery-netchange`), it is disabled by default |
+| E3/DC | `e3dc_rscp` | |
 | FoxESS | `foxess_modbus` | |
-| Fronius | `fronius` | enable the sensor "Power battery", it is disabled by default |
+| Fronius | `fronius` | |
 | GoodWe | `goodwe` | |
 | Huawei | `huawei_solar` | not with a SmartGuard (EMMA) |
 | KOSTAL | `kostal_plenticore`, `sunspec`, `sunspec2` | |
 | SENEC | `senec` | |
 | Sigenergy | `sigen` | |
-| SMA | `sma` | grid and PV only, see below |
+| SMA | `sma` | |
 | SolarEdge | `solaredge_modbus_multi` | with a battery choose the PV sensor yourself |
 | SolaX | `solax_modbus` | |
 | sonnen | `sonnenbatterie` | |
@@ -40,9 +41,8 @@ your inverter's app. If one is wrong, please report it.
 **Any other system:** choose the sensors yourself in the steps Grid, Solar and
 Battery.
 
-**Charging and discharging in two sensors** (SMA, for example): SunCore needs
-one signed sensor at the moment. Create a template sensor in Home Assistant
-that subtracts discharging from charging.
+**Charging and discharging in two sensors** (SMA, for example): choose
+"Separate charge and discharge sensors" in the Battery step.
 
 **Cloud integrations** that update every few minutes are too slow for surplus
 control. Use a local integration if there is one.

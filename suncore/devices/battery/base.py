@@ -10,8 +10,8 @@ entity cache only (never ``get_states``) and writes through the injected, rate-l
 ``ServiceWriter`` (``ServiceCaller.write``).
 
 Signs: the ``BatteryAction`` fields are magnitudes in W and % (battery + = charging); the
-*measured* battery power is the site's (``site.battery.power`` with its ``invert_sign``), the
-adapters never read or convert it.
+*measured* battery power is the site's flow (one signed sensor or a
+charge/discharge pair, ``core.balance``), the adapters never read or convert it.
 """
 
 from __future__ import annotations
