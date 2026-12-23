@@ -43,6 +43,11 @@ sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
 - Known limit: when the newest of several quick set-point writes is lost without an error, the echo
   of the one before it counts as a manual change once the window is over (hold, and it becomes the
   base); by value it cannot be told from a user who sets the same.
+- Rounds 5 and 6: round 5 rejected `ae83524` (a failed newer write counted as a replacement, a
+  user's later choice was written over), round 6 approved `5403606`. Follow-ups, none blocking: a
+  write that raises but is executed anyway counts as a manual change; an air conditioner switched
+  off before a dropped release is repeated keeps the lift; user commands are rejected too while a
+  set-point is owed; a mode the user picks right before SunCore's switch-off leaves the unit off.
 - Known limit: a slow integration that needs longer than `pending_window_s` (6 x `settle_s`, at least
   120 s) to report a release can still make the lift the base; `settle_s` must match the integration.
 - `UNVERIFIED`: everything on hardware. Read from READMEs or third-party guides only: `mypyllant`,
