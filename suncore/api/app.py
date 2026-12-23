@@ -1147,6 +1147,15 @@ def _decision_keys(decisions: list[Decision]) -> list[tuple[str, str, str]]:
 # --- static SPA -----------------------------------------------------------------
 
 
+# Vite names everything under ``assets/`` by content hash, so those files never change and
+# may be kept for good. The page itself names the current chunks and must be revalidated on
+# every load: without a ``Cache-Control`` header browsers keep it by heuristic freshness, and
+# after an app update the old page asked for chunks that no longer existed (blank views).
+_SPA_HASHED_PREFIX = "assets/"
+_CACHE_IMMUTABLE = "public, max-age=31536000, immutable"
+_CACHE_REVALIDATE = "no-cache"
+
+
 def _mount_spa(app: FastAPI, services: Services) -> None:
     root = services.static_dir
     if root is None:
@@ -1161,9 +1170,15 @@ def _mount_spa(app: FastAPI, services: Services) -> None:
         if path == "health" or path.startswith("api/") or path == "api":
             raise HTTPException(status_code=404, detail=ERR_NOT_FOUND)
         candidate = (root / path).resolve()
+        hashed = path.startswith(_SPA_HASHED_PREFIX)
         if path and candidate.is_file() and candidate.is_relative_to(root):
-            return FileResponse(candidate)
-        return FileResponse(index)
+            cache = _CACHE_IMMUTABLE if hashed else _CACHE_REVALIDATE
+            return FileResponse(candidate, headers={"Cache-Control": cache})
+        if hashed:
+            # A chunk of an older build: answering with the page would hide the miss behind
+            # a 200 and the browser would try to run HTML as a module.
+            raise HTTPException(status_code=404, detail=ERR_NOT_FOUND)
+        return FileResponse(index, headers={"Cache-Control": _CACHE_REVALIDATE})
 
 
 # --- OpenAPI --------------------------------------------------------------------

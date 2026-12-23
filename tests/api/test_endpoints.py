@@ -200,6 +200,22 @@ async def test_spa_served_when_present(services: FakeServices, spa_dir: Path) ->
     assert "secret" not in traversal.text
 
 
+async def test_spa_page_is_revalidated_and_stale_chunks_are_missing(
+    services: FakeServices, spa_dir: Path
+) -> None:
+    """After an app update the browser must fetch the new page, not run an old one."""
+    services.static_dir = spa_dir
+    async with client_for(create_app(services)) as client:
+        index = await client.get("/")
+        route = await client.get("/settings/site")
+        asset = await client.get("/assets/app.js")
+        stale = await client.get("/assets/Settings-oldhash.js")
+    assert index.headers["cache-control"] == "no-cache"
+    assert route.headers["cache-control"] == "no-cache"
+    assert "immutable" in asset.headers["cache-control"]
+    assert stale.status_code == 404
+
+
 async def test_no_spa_when_dist_missing(services: FakeServices, tmp_path: Path) -> None:
     services.static_dir = tmp_path / "missing"
     async with client_for(create_app(services)) as client:

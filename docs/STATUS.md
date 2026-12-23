@@ -12,6 +12,16 @@ because no PV surplus, wallbox, heat pump, §14a box or backup switch was availa
 sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
 **Branch:** none open for Phase 8; the next plan PR is 8-D
 
+## Trial run on the maintainer's system (2026-12-23)
+
+`main` at `9c75429` (PRs #111 to #114 together) was reviewed by `control-safety` and installed as
+`0.3.0-beta.284`: devices assisted, battery in shadow with the `kostal.plenticore_battery_control`
+adapter. Found on the way and fixed here: after the update the settings view stayed blank, because
+the page was served without `Cache-Control`, the browser kept the old one and asked for chunks of
+the previous build, and a missing chunk was answered with the page (200). The page is now sent
+with `no-cache`, files under `assets/` as immutable, and a missing file under `assets/` is a 404.
+A tab that stays open across an update still needs one reload.
+
 ## Heat pumps by manufacturer (2026-12-23, maintainer request)
 
 - 19 new templates: seven `<vendor>.sg_ready` (Wolf, Vaillant, Stiebel Eltron, NIBE, Mitsubishi, Bosch,
