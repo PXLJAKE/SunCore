@@ -1615,9 +1615,11 @@ class SafetyGate:
         if not isinstance(pending, BatteryAction) or runtime.last_written is None:
             return None  # without a confirmed state the lease has judged the pending one itself
         ctx = self._battery_context(pending, actuator, runtime.baseline, now)
-        if grid_charge_w(ctx) <= 0 or manual_grant(ctx) is not None:
+        if grid_charge_w(ctx) <= 0:
             return None
-        if self._setpoint_unverified(pending) or ctx.band is None or not ctx.plan_fresh:
+        if manual_grant(ctx) is None and (
+            self._setpoint_unverified(pending) or ctx.band is None or not ctx.plan_fresh
+        ):
             return REASON_BATTERY_PLAN_ENDED
         violations = lease_violations(ctx)
         return violations[0] if violations else None

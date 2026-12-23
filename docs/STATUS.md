@@ -257,6 +257,9 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
 - `control-safety` review: approved with notes; its major finding (GoodWe's real power is unknown)
   led to the rule above. Open: a user who sets a negative "no limit" while SunCore holds a
   hand-mapped number is not recognised as an override, the baseline comes back at the release.
+- The battery lease also judges a charge whose write was never read back while another state is
+  confirmed (it could start late over a discharge lock and go on). Open: a second failed read-back
+  overwrites `pending_action`, so the first one is forgotten.
 - `UNVERIFIED`: every one of them on hardware, and whether a floor above the SoC makes a system charge.
 - Not expressible yet: a mode select together with a power number (FoxESS, SolaX, sonnen, Sungrow),
   percent of the inverter's rating (GoodWe power), a discharge cap that ends at 10 W (Sungrow).

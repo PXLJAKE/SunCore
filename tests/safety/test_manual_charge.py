@@ -283,6 +283,18 @@ async def test_a_late_manual_charge_over_a_lock_ends_with_the_wish(verified: boo
     assert len(r.battery.released) == 1
 
 
+async def test_a_late_manual_charge_over_a_lock_keeps_the_import_limit() -> None:
+    r, _ = with_manual()
+    r.plans["now"] = plan(discharge_lock=True)
+    assert (await r.submit(BatteryAction(max_discharge_w=0))).kind is DecisionKind.ACCEPTED
+    await r.tick(60)
+    r.battery.silent_fail = True
+    assert (await r.submit(CHARGE, origin=Origin.USER)).kind is DecisionKind.FAILED
+    r.inputs["now"] = replace(r.inputs["now"], import_limit_w=1000.0)
+    await r.tick()
+    assert len(r.battery.released) == 1
+
+
 async def test_confirming_what_the_manual_charge_already_does_keeps_it() -> None:
     r, wish = with_manual(setpoint_verified=False)
     r.plans["now"] = plan(grid_charge_max_w=3000)
