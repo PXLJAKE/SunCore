@@ -19,6 +19,7 @@ from suncore.devices.drivers.climate import ClimateDriver
 from suncore.devices.drivers.factory import create_driver
 from suncore.devices.drivers.mode import ModeDriver
 from suncore.devices.drivers.number import NumberDriver
+from suncore.devices.drivers.number_setpoint import NumberSetpointDriver
 from suncore.devices.drivers.onoff import OnOffDriver
 from suncore.devices.drivers.program import ProgramDriver
 from suncore.devices.drivers.sgready import SgReadyDriver
@@ -33,6 +34,7 @@ __all__ = [
     "EntityStateView",
     "ModeDriver",
     "NumberDriver",
+    "NumberSetpointDriver",
     "OnOffDriver",
     "ProgramDriver",
     "ServiceWriter",

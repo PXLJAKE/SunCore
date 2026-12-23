@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=../schema/device.schema.json
+# Qube heat pumps (HR Energy) through the core integration `hr_energy_qube` (local Modbus).
+id: qube.dhw
+kind: device
+schema_version: 1
+name: template.qube.dhw.name
+source:
+  - title: "home-assistant/core 2026.12.3 (PyPI wheel) hr_energy_qube/water_heater.py (set-point 40-65 °C)"
+    url: "https://github.com/home-assistant/core/blob/2026.12.3/homeassistant/components/hr_energy_qube/water_heater.py"
+    date: 2026-12-23
+  - title: "home-assistant/core 2026.12.3 (PyPI wheel) hr_energy_qube/sensor.py (power_electric, W)"
+    url: "https://github.com/home-assistant/core/blob/2026.12.3/homeassistant/components/hr_energy_qube/sensor.py"
+    date: 2026-12-23
+tested_with: []
+capabilities: [temperature_setpoint, power_measured]
+unverified:
+  - "Never run against hardware."
+  - "One lift of 5 K, the comfort band 45-55 °C, settle_s and the run and pause times are SunCore's design defaults."
+device_kind: heat_pump
+roles:
+  water_heater:
+    matcher:
+      domain: water_heater
+      platforms: [hr_energy_qube]
+      translation_key: water_heater
+    description: template.generic.heat_pump_dhw_setpoint.role.water_heater
+  power:
+    required: false
+    same_device_as: water_heater
+    matcher:
+      domain: sensor
+      platforms: [hr_energy_qube]
+      translation_key: power_electric
+      device_class: power
+      units: [W, kW]
+    description: template.generic.heat_pump_dhw_setpoint.role.power
+defaults:
+  power_model:
+    kind: nominal
+  # One step: few writes (cloud quotas, controllers that store set-points in an EEPROM).
+  control:
+    kind: setpoint
+    role: water_heater
+    shift_max_c: 5
+    step_c: 5
+  settle_s: 30
+  min_run_s: 1200
+  min_pause_s: 600
+  max_switches_per_hour: 3
+  hysteresis_w: 200
+  hysteresis_delay_s: 120
+  comfort:
+    min_c: 45
+    max_c: 55
+  thermal: {}

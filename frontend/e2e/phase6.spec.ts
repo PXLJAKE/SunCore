@@ -69,7 +69,22 @@ test.describe('Phase 6 wizard', () => {
     await kind.selectOption({ label: 'Program' });
     await expect(gallery.getByRole('listitem')).toHaveCount(3);
     await kind.selectOption({ label: 'Heat pump' });
+    await expect(gallery.getByRole('listitem')).toHaveCount(21);
+    await page.getByLabel('Search').fill('wolf');
     await expect(gallery.getByRole('listitem')).toHaveCount(2);
+    await expectNoAxeViolations(page);
+  });
+
+  test('Wolf SG-Ready shows what to set on the heat pump and the state 4 opt-in', async ({
+    page,
+    request,
+  }) => {
+    await resetDemo(request, { wizardDone: false });
+    await openStep(page, 'devices');
+    await page.getByTestId('add-device').click();
+    await page.getByRole('button', { name: /^Choose.*Wolf heat pump \(SG-Ready/ }).click();
+    await expect(page.getByTestId('template-setup')).toContainText('WP025');
+    await expect(page.getByTestId('sg-forced')).not.toBeChecked();
     await expectNoAxeViolations(page);
   });
 

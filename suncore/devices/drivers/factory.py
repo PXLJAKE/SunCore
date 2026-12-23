@@ -24,6 +24,7 @@ from suncore.devices.drivers.charger import ChargerDriver
 from suncore.devices.drivers.climate import ClimateDriver
 from suncore.devices.drivers.mode import ModeDriver
 from suncore.devices.drivers.number import NumberDriver
+from suncore.devices.drivers.number_setpoint import NumberSetpointDriver
 from suncore.devices.drivers.onoff import OnOffDriver
 from suncore.devices.drivers.program import ProgramDriver
 from suncore.devices.drivers.sgready import SgReadyDriver
@@ -35,7 +36,7 @@ if TYPE_CHECKING:
     from suncore.devices.evcc import EvccBus, EvccDriver
 
 
-def create_driver(  # noqa: PLR0911 - one driver per control kind
+def create_driver(  # noqa: PLR0911, PLR0912 - one driver per control kind
     device: DeviceConfig,
     *,
     write: ServiceWriter,
@@ -61,8 +62,11 @@ def create_driver(  # noqa: PLR0911 - one driver per control kind
     if isinstance(control, OnOffControl):
         return OnOffDriver(device, write=write, states=states)
     if isinstance(control, SetpointControl):
-        if device.entities[control.role].entity_id.startswith("water_heater."):
+        entity_id = device.entities[control.role].entity_id
+        if entity_id.startswith("water_heater."):
             return WaterHeaterDriver(device, write=write, states=states)  # set-point lift (6-K)
+        if entity_id.startswith("number."):
+            return NumberSetpointDriver(device, write=write, states=states)
         return ClimateDriver(device, write=write, states=states)
     if isinstance(control, StepsControl | RelaysControl):
         return StepsDriver(device, write=write, states=states)

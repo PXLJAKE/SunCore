@@ -391,6 +391,24 @@ def test_behaviour_confirmation_is_identity_and_old_tokens_are_unchanged() -> No
     assert identity_token(unconfirmed) != identity_token(confirmed)
 
 
+def test_allowing_state_4_makes_a_new_device_and_leaves_old_tokens_alone() -> None:
+    hp = DeviceConfig(
+        id="hp",
+        template_id="generic.hp",
+        name="HP",
+        kind=DeviceKind.HEAT_PUMP,
+        entities={"a": EntityRef(entity_id="switch.a"), "b": EntityRef(entity_id="switch.b")},
+        power_model=PM,
+        control=sg(),
+    )
+    legacy = json.dumps(
+        ["hp", "generic.hp", [["a", "switch.a"], ["b", "switch.b"]]], separators=(",", ":")
+    )
+    assert identity_token(hp) == hashlib.sha256(legacy.encode()).hexdigest()[:16]
+    forced = hp.model_copy(update={"control": sg().model_copy(update={"allow_forced": True})})
+    assert identity_token(forced) != identity_token(hp)
+
+
 def test_thermal_spec_only_on_thermal_kinds() -> None:
     hp = DeviceConfig(
         id="hp",

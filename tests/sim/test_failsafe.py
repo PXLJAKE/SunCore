@@ -308,3 +308,32 @@ async def test_switching_to_shadow_releases_after_the_protection_time() -> None:
     # no write after the mode change: the controller only produces "would have" entries
     assert accepted_writes_after(result, change_at + 1) == []
     assert result.of_kind(DecisionKind.SHADOW)
+
+
+async def test_emergency_stop_right_after_a_lift_the_climate_unit_has_not_reported() -> None:
+    """The air conditioner reports a minute late: the user's 24 °C must come back anyway."""
+    scenario = parse_scenario(
+        TEXT.replace("kind: climate\n", "kind: climate\n      push_delay_s: 60\n")
+    )
+    runner = ScenarioRunner(scenario, catalog())
+    seen: dict[str, float] = {}
+
+    async def stop(r: ScenarioRunner) -> None:
+        sim: Any = r.sim_devices["ac"]
+        while sim.setpoint_c == 24.0:
+            await r.vt.sleep(1.0)
+        seen["shifted"] = sim.setpoint_c
+        assert r.stack is not None
+        await r.stack.gate.emergency_stop()
+        # lg_thinq drops a set-point equal to the one it still reports, so the way back works
+        # once the shift is reported
+        await r.vt.sleep(60 + 3 * SETTLED_S)
+        seen["after"] = sim.setpoint_c
+
+    runner.at(5, stop)
+    try:
+        await runner.run(TAKEOVER_S)
+    finally:
+        await runner.close()
+    assert seen["shifted"] != 24.0
+    assert seen["after"] == 24.0

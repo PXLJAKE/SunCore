@@ -45,6 +45,10 @@ NO_OPERATION: Final = "unknown"
 SAME_SETPOINT_C: Final = 1e-6
 
 
+def _same(a: float, b: float) -> bool:
+    return math.isclose(a, b, abs_tol=SAME_SETPOINT_C)
+
+
 class WaterHeaterDriver(EntityDriver):
     """Lift the set-point of one ``water_heater`` entity."""
 
@@ -55,6 +59,8 @@ class WaterHeaterDriver(EntityDriver):
         super().__init__(device, write=write, states=states)
         self._control = device.control
         self._entity = self.entity_id(device.control.role)
+        self._sent_c: float | None = None
+        """Last value sent; NaN while (or after) a call whose outcome is unknown."""
         if not self._entity.startswith("water_heater."):
             msg = f"WaterHeaterDriver needs a water_heater entity, got {self._entity}"
             raise ValueError(msg)
@@ -108,17 +114,33 @@ class WaterHeaterDriver(EntityDriver):
             raise WriteRefusedError(f"{self._entity} is unavailable")
         if view.state == OPERATION_OFF:
             raise WriteRefusedError(f"{self._entity} is off: SunCore never switches it on")
+        minimum = as_float(view.attributes.get("min_temp"))
+        maximum = as_float(view.attributes.get("max_temp"))
+        if minimum is None or maximum is None or not minimum <= action.base_c <= maximum:
+            # Clamping could land on the wrong side of the user's base, or not happen at all.
+            raise WriteRefusedError(
+                f"{self._entity}: base {action.base_c} is not within {minimum} to {maximum}"
+            )
         target = snap_setpoint(
             action.setpoint_c,
             base=action.base_c,
             step=self.effective_step_c(view),
-            minimum=as_float(view.attributes.get("min_temp")),
-            maximum=as_float(view.attributes.get("max_temp")),
+            minimum=minimum,
+            maximum=maximum,
         )
         current = as_float(view.attributes.get("temperature"))
-        if current is not None and math.isclose(current, target, abs_tol=SAME_SETPOINT_C):
-            return None  # write only on change
+        if (
+            current is not None
+            and _same(current, target)
+            and (self._sent_c is None or _same(self._sent_c, target))
+        ):
+            return None  # write only on change; the reported value alone may be stale
+        return await self._send(target)
+
+    async def _send(self, target: float) -> str | None:
+        self._sent_c = math.nan
         await self.call("water_heater", "set_temperature", self._entity, {"temperature": target})
+        self._sent_c = target
         return self.last_context_id()
 
     async def release(self, baseline: Action | None) -> None:
@@ -127,9 +149,13 @@ class WaterHeaterDriver(EntityDriver):
             return  # nothing was lifted, or the heater was off: SunCore never switches it
         if isinstance(baseline, SetpointAction):
             view = self._view()
-            if view is not None and view.state == OPERATION_OFF:
+            if view is None:
+                raise WriteRefusedError(f"{self._entity} is unavailable")
+            if view.state == OPERATION_OFF:
                 return
-            await self._set_setpoint(baseline)
+            # Always sent, unrounded: a slow integration may still report the old target, and a
+            # release skipped on that value would leave the lift standing.
+            await self._send(baseline.setpoint_c)
 
 
 __all__ = ["WaterHeaterDriver"]
