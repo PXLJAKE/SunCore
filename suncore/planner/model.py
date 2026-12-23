@@ -48,7 +48,8 @@ slot ``t``: the first slot counts only the time left after ``now``, :mod:`slots`
          - sum_j v_jt * D_j                        device utility
     + sum_k P_k * short_k                          soft targets
     + P_res * (below-reserve / above-max slack)    only when the live SoC starts outside
-    - V_term * e_{T}                               terminal value of the stored energy
+    + margin * gC                                  safety margin of grid charging (ADR-0023)
+    - sum_i V_i * z_i                              value of the energy left, sum z_i <= e_T
 
 ``deg / 2`` on charge and on discharge equals the configured cost per charged kWh over a full
 cycle. Device value ``v_jt`` = the configured ``planner_value_per_kwh`` or automatically the
@@ -56,9 +57,10 @@ export price + 0.01, capped at ``max(import price, export price + 0.01)`` (plan 
 the import price; in a negative-price slot the floor "consumption beats export" wins, which
 is safe because devices cannot import anyway). Penalties derive from the largest absolute
 price ``m``: morning buffer ``2m + 0.5`` (beats every device value and export), evening and
-user target ``10m + 1``, reserve ``100m + 10``. The terminal value ``median(import) * eta_d -
-deg / 2`` is conservative (median, not the peak) so the plan neither empties the battery
-because the horizon ends nor hoards energy against a price it may never see.
+user target ``10m + 1``, reserve ``100m + 10``. The energy left at the end is worth
+``inputs.storage_value``: segments ``z_i`` of falling value from the days after the horizon
+(:mod:`suncore.planner.outlook`). Without them (no real prices, a configured value) one value
+counts for all of it, by default ``median(import) * eta_d - deg / 2``.
 """
 
 from __future__ import annotations
@@ -67,7 +69,7 @@ import math
 import statistics
 import time
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final, Literal, Protocol
 
 import numpy as np
@@ -88,6 +90,10 @@ BALANCE_TOL_W: Final = 1.0
 EARLY_CHARGE_PER_KWH: Final = 1e-4
 """Tie-breaker (review M3): charging PV earlier is worth up to this much more per kWh, falling
 linearly over the horizon, so equal-cost plans charge early instead of at the last moment."""
+EARLY_DISCHARGE_PER_KWH: Final = 1e-4
+"""Tie-breaker (ADR-0023): serving the house from the battery later costs up to this much more per
+kWh, rising linearly over the horizon. On a fixed price every hour is as good as the next, and
+without it the solver scatters pointless discharge locks over the plan."""
 DISCOURAGED_EXPORT_PER_KWH: Final = 1e-3
 """Penalty on export where the negative-price rule zeroed the export price (review D3); ten
 times the curtailment tie-breaker, so curtailing (informational until Phase 6) wins."""
@@ -106,6 +112,8 @@ class Layout:
     n: int
     n_dev: int
     n_goals: int
+    n_left: int = 0
+    """Segments of the value of the energy left at the end (after the goals)."""
     flex: fx.FlexLayout | None = None
     """Phase 6: the flexible loads' and the grid's columns after the goals (``None`` = none)."""
 
@@ -115,7 +123,7 @@ class Layout:
 
     @property
     def n_base(self) -> int:
-        return self.n * self.per_slot + self.n_goals
+        return self.n * self.per_slot + self.n_goals + self.n_left
 
     @property
     def n_vars(self) -> int:
@@ -129,6 +137,9 @@ class Layout:
 
     def goal(self, k: int) -> int:
         return self.n * self.per_slot + k
+
+    def left(self, i: int) -> int:
+        return self.n * self.per_slot + self.n_goals + i
 
 
 @dataclass(frozen=True, slots=True)
@@ -381,6 +392,7 @@ class _Battery:
     eta_c: float
     eta_d: float
     deg: float
+    margin: float
 
 
 def _battery_kwh(inputs: PlannerInputs) -> _Battery | None:
@@ -397,6 +409,7 @@ def _battery_kwh(inputs: PlannerInputs) -> _Battery | None:
         eta_c=b.model.charge_efficiency,
         eta_d=b.model.discharge_efficiency,
         deg=b.model.degradation_cost_per_kwh,
+        margin=b.model.grid_charge_margin_per_kwh,
     )
 
 
@@ -405,9 +418,14 @@ def build_problem(  # noqa: PLR0912, PLR0915 - one block per constraint family
 ) -> tuple[LinearProblem, Layout]:
     """The sparse LP of the module doc."""
     n, hours = inputs.n, inputs.hours
-    base_layout = Layout(n=n, n_dev=len(inputs.devices), n_goals=len(inputs.goals))
+    base_layout = Layout(
+        n=n,
+        n_dev=len(inputs.devices),
+        n_goals=len(inputs.goals),
+        n_left=0 if inputs.battery is None else len(inputs.storage_value),
+    )
     flex = fx.flex_layout(inputs, base_layout.n_base)
-    layout = Layout(n=n, n_dev=base_layout.n_dev, n_goals=base_layout.n_goals, flex=flex)
+    layout = replace(base_layout, flex=flex)
     nv = layout.n_vars
     cost = np.zeros(nv)
     lower = np.zeros(nv)
@@ -454,9 +472,9 @@ def build_problem(  # noqa: PLR0912, PLR0915 - one block per constraint family
             upper[col(t, PC)] = min(s, bat.max_charge)
             upper[col(t, GC)] = min(inputs.grid_charge_at(t) / KW, bat.max_charge)
             half = dt * bat.deg / 2
-            cost[col(t, BL)] = half
+            cost[col(t, BL)] = half + dt * EARLY_DISCHARGE_PER_KWH * t / n
             cost[col(t, PC)] = half - dt * EARLY_CHARGE_PER_KWH * (n - t) / n
-            cost[col(t, GC)] = dt * (pi + aut) + half
+            cost[col(t, GC)] = dt * (pi + aut + bat.margin) + half
             # SoC bounds: inside [reserve, max]; a live SoC outside gets a penalised slack.
             lower[col(t, SOC)] = bat.reserve if bat.e0 >= bat.reserve else 0.0
             upper[col(t, SOC)] = bat.max_ if bat.e0 <= bat.max_ else bat.cap
@@ -503,7 +521,14 @@ def build_problem(  # noqa: PLR0912, PLR0915 - one block per constraint family
         ]
         rows.add(terms, -INF, budget_wh / KW)
     if bat is not None:
-        cost[layout.var(n - 1, SOC)] -= econ.terminal_value
+        if layout.n_left:
+            left = [(layout.left(i), 1.0) for i in range(layout.n_left)]
+            for (col_i, _), (width_wh, worth) in zip(left, inputs.storage_value, strict=True):
+                upper[col_i] = width_wh / KW
+                cost[col_i] = -worth
+            rows.add([*left, (layout.var(n - 1, SOC), -1.0)], -INF, 0.0)
+        else:
+            cost[layout.var(n - 1, SOC)] -= econ.terminal_value
         for k, goal in enumerate(inputs.goals):
             slot = econ.goal_slots[k]
             target = inputs.battery.model.soc_to_wh(goal.soc_pct) / KW if inputs.battery else 0.0
@@ -597,6 +622,11 @@ def vector_from_schedule(
             x[layout.dev(t, j)] = schedule.devices_w[j][t] / KW
     for k, short in enumerate(goal_shortfall_wh(inputs, econ, schedule)):
         x[layout.goal(k)] = short / KW
+    if layout.n_left:
+        rest = schedule.soc_wh[-1]
+        for i, (width_wh, _) in enumerate(inputs.storage_value):
+            x[layout.left(i)] = max(0.0, min(width_wh, rest)) / KW
+            rest -= width_wh
     if layout.flex is not None and econ.flex is not None:
         flows = schedule.flex or idle_flex(inputs)
         imports = [
@@ -769,7 +799,7 @@ class HighsBackend:
             return False
         return True
 
-    def solve(
+    def solve(  # noqa: PLR0915 - the solver's API, one call per property
         self,
         problem: LinearProblem,
         *,
@@ -812,8 +842,13 @@ class HighsBackend:
             start.value_valid = True
             h.setSolution(start)
         h.run()
-        elapsed = time.perf_counter() - started
         status = h.getModelStatus()
+        if status == highspy.HighsModelStatus.kUnknown and warm_start is not None:
+            # The simplex can lose its way from a warm start; from scratch it finds the optimum.
+            h.clearSolver()
+            h.run()
+            status = h.getModelStatus()
+        elapsed = time.perf_counter() - started
         info = h.getInfo()
         feasible = info.primal_solution_status == 2  # kSolutionStatusFeasible
         x = np.array(h.getSolution().col_value, dtype=np.float64) if feasible else None

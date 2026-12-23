@@ -21,7 +21,7 @@
 
   const save = new SaveState();
   const uid = $props.id();
-  const UNIT = { pct: '%' } as const;
+  const UNIT = { pct: '%', w: 'W' } as const;
   const hasBattery = $derived(wizard.site.battery.enabled || wizard.saved.site?.battery != null);
   const currency = $derived(wizard.region.currency || '');
 
@@ -223,6 +223,23 @@
         {t('gc.enable')}
       </label>
       {#if wizard.battery.gridChargeEnabled}
+        <label class="check">
+          <input
+            type="checkbox"
+            bind:checked={wizard.battery.gridChargeEconomic}
+            data-testid="gc-economic"
+          />
+          {t('gc.economic')}
+        </label>
+        <p class="hint">{t('gc.economic_hint')}</p>
+        <NumberField
+          label={t('gc.max_power')}
+          bind:value={wizard.battery.gridChargeMaxPowerW}
+          unit={UNIT.w}
+          min={1}
+          step={100}
+          hint={t('gc.max_power_hint')}
+        />
         <NumberField
           label={t('gc.max_price', { currency })}
           bind:value={wizard.battery.gridChargeMaxPrice}

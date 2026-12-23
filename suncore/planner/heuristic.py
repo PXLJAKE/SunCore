@@ -50,7 +50,10 @@ class _Goal:
     slot: int
     target_wh: float
     holds: bool
-    """An evening or user target (a deficit may be held for it)."""
+    """An evening or user target (the devices leave its energy to the battery)."""
+    strict: bool
+    """A deficit may be held for it and grid charging may close its gap; ``False`` for a goal
+    that only orders the surplus (``SocGoal.orders_only``)."""
 
 
 def _goals(inputs: PlannerInputs, econ: Economics) -> list[_Goal]:
@@ -60,7 +63,15 @@ def _goals(inputs: PlannerInputs, econ: Economics) -> list[_Goal]:
     out = []
     for goal, slot in zip(inputs.goals, econ.goal_slots, strict=True):
         if slot is not None:
-            out.append(_Goal(slot, battery.model.soc_to_wh(goal.soc_pct), goal.kind in HOLD_KINDS))
+            holds = goal.kind in HOLD_KINDS
+            out.append(
+                _Goal(
+                    slot,
+                    battery.model.soc_to_wh(goal.soc_pct),
+                    holds,
+                    holds and not goal.orders_only,
+                )
+            )
     return out
 
 
@@ -120,18 +131,19 @@ def _simulate(  # noqa: PLR0912, PLR0915 - one pass over the rules of the module
         s, d = econ.surplus_w[t], econ.deficit_w[t]
         pending = [g for g in goals if g.slot >= t]
         # Projected margin over every pending target if this slot's surplus went to the battery.
-        margin = min(
+        margins = [
             (
                 min(
                     ceiling,
                     e + sum(gain[t : g.slot + 1]) + _extra(extra_grid_w, t, g.slot, hours, eta_c),
                 )
-                - g.target_wh
-                for g in pending
-                if g.holds
-            ),
-            default=float("inf"),
-        )
+                - g.target_wh,
+                g.strict,
+            )
+            for g in pending
+            if g.holds
+        ]
+        margin = min((m for m, _ in margins), default=float("inf"))
         rest = s
         # Same rule as the LP's FIRST slack (review n2): strictly before the buffer's slot.
         battery_first = buffer_wh is not None and e < buffer_wh - 1e-6 and t < econ.first_until
@@ -183,7 +195,7 @@ def _simulate(  # noqa: PLR0912, PLR0915 - one pass over the rules of the module
                 cap = rest if limit is None else min(rest, limit)
                 ex[t] = cap
                 cu[t] = rest - cap
-        hold = margin < 0 and any(g.holds for g in pending)
+        hold = any(m < 0 and strict for m, strict in margins)
         if d > 0:
             if battery is not None and not hold:
                 bl[t] = max(0.0, min(d, max_dis, (e - floor) * eta_d / dt))
@@ -232,7 +244,7 @@ def heuristic_schedule(inputs: PlannerInputs, econ: Economics | None = None) -> 
         missing = [
             (slot, short)
             for goal, slot, short in zip(inputs.goals, econ.goal_slots, shortfalls, strict=True)
-            if slot is not None and short > 1.0 and goal.kind in HOLD_KINDS
+            if slot is not None and short > 1.0 and goal.kind in HOLD_KINDS and not goal.orders_only
         ]
         if not missing:
             break

@@ -22,9 +22,16 @@ runtime (WP9) collects the arguments:
 * ``goals.battery_target``: a timed soft target at every occurrence of its local time in the
   horizon (maintainer 2026-10-22: its time belongs to the planner).
 
-Prices missing at the end of the horizon (tomorrow's prices before ~13:00) are filled with the
-median of the known prices of the same kind and counted (``prices_filled_slots``); grid
-charging is never planned in a slot without a known price.
+Prices missing at the end of the horizon (tomorrow's prices before ~13:00) are estimated from the
+price history (import, :mod:`suncore.planner.outlook`) or filled with the median of the known
+prices (export) and counted (``prices_filled_slots``); grid charging is never planned in a slot
+without a known price. ``storage_value`` carries what energy left at the end of the horizon is
+worth in the days after it (same module).
+
+On a tariff whose known prices vary, the derived evening target only orders the surplus (battery
+before devices): it is capped at the SoC self-consumption reaches (:func:`self_consumption_wh`),
+so it neither buys energy nor holds it back through expensive hours. When to do that is a matter
+of price there (ADR-0023). The user's own target is never capped.
 
 Times are UTC, powers W (mean over the slot), energies Wh, prices currency/kWh; battery
 + = charging (``core/units.py``). Energy in slot ``t`` is ``power * hours[t]``: the first slot
@@ -64,6 +71,7 @@ from suncore.core.series import (
     Grid,
     PriceSeries,
     QuantileSeries,
+    TimeSeries,
     planning_grid,
     resample_prices,
     resample_quantiles,
@@ -82,6 +90,7 @@ from suncore.planner.flex import (
     build_grid,
     cap_para14a_floors,
 )
+from suncore.planner.outlook import PriceEstimate, price_estimate, storage_value, tail_hours
 from suncore.planner.slots import slot_hours
 
 PLANNER_HORIZON: Final = timedelta(hours=48)
@@ -97,6 +106,8 @@ FLAT_IMPORT_PRICE: Final = 1.0
 counts the same, so the plan maximises self-sufficiency; the objective is then not money."""
 DEVICE_VALUE_MARGIN: Final = 0.01
 """Automatic device value above the export price (currency/kWh): consumption beats export."""
+STORE_BEFORE_EXPORT_PER_KWH: Final = 0.005
+"""How much more a stored kWh is worth at least than its export (after losses and wear)."""
 DAYLIGHT_SHARE: Final = 0.02
 FALLBACK_SUNSET: Final = time(19, 0)
 
@@ -132,6 +143,9 @@ class SocGoal:
     soc_pct: float
     at: datetime
     reason: Reason
+    orders_only: bool = False
+    """The goal only puts the battery before the devices; it never holds energy back or buys it
+    (derived evening target on a tariff with varying prices, ADR-0023)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -230,6 +244,10 @@ class PlannerInputs:
     goals: tuple[SocGoal, ...] = ()
     morning_buffer_pct: float | None = None
     """"Battery first until X %" for the coming daytime (``priority_until_soc_pct``)."""
+    storage_value: tuple[tuple[float, float], ...] = ()
+    """Worth of the energy left at the end of the horizon, ``(Wh, currency/kWh)`` segments of
+    falling value (:func:`suncore.planner.outlook.storage_value`); empty = the terminal value of
+    :class:`PlannerWeights`."""
     export_discouraged: tuple[bool, ...] = ()
     """Slots where the region's negative-price rule zeroed the export price (proxy: export
     price <= 0 while the known import price is negative): exporting there costs a small
@@ -435,9 +453,18 @@ class _Prices:
     known: list[float | None]
     filled: int
     reasons: list[Reason]
+    estimate: PriceEstimate | None = None
+    """The assumed price where none is published (market mode only)."""
+
+    @property
+    def varies(self) -> bool:
+        """The published import prices are not all the same (a dynamic or time-of-use tariff)."""
+        return len({round(v, 6) for v in self.known if v is not None}) > 1
 
 
-def _prices(prices: PriceSeries | None, grid: Grid, tz: tzinfo) -> _Prices:
+def _prices(
+    prices: PriceSeries | None, grid: Grid, tz: tzinfo, history: Sequence[PriceSeries] = ()
+) -> _Prices:
     if prices is None:
         return _Prices(
             PriceMode.FLAT,
@@ -474,7 +501,8 @@ def _prices(prices: PriceSeries | None, grid: Grid, tz: tzinfo) -> _Prices:
             0,
             [Reason(key=rk.FALLBACK_NO_PRICES)],
         )
-    fill = _median(known_import)
+    starts = list(grid.starts())
+    estimate = price_estimate(starts, raw_import, history, tz)
     filled = sum(1 for v in raw_import if v is None)
     found: list[Reason] = []
     if filled:
@@ -492,11 +520,12 @@ def _prices(prices: PriceSeries | None, grid: Grid, tz: tzinfo) -> _Prices:
         )
     return _Prices(
         PriceMode.MARKET,
-        [fill if v is None else v for v in raw_import],
+        [estimate.at(s) if v is None else v for s, v in zip(starts, raw_import, strict=True)],
         export,
         raw_import,
         filled,
         found,
+        estimate,
     )
 
 
@@ -516,9 +545,10 @@ def grid_charge_allowance(
     **known** import price (an unknown price never satisfies a price level) and, on a
     tariff whose price varies, the spread rule pays against the best known later price
     (:meth:`BatteryModel.grid_charge_pays`). The power is bounded by the battery's charge
-    limit and by the import headroom ``import_limit - base load`` (ADR-0013: the site import
-    limit always holds). A slot without a known price (flat mode, unpublished prices) never
-    allows grid charging, even under a schedule-only policy.
+    limit, the policy's ``max_power_w`` and the import headroom ``import_limit - base load``
+    (ADR-0013: the site import limit always holds). An ``economic`` policy needs a price that
+    varies: on a flat tariff buying ahead only loses energy. A slot without a known price (flat
+    mode, unpublished prices) never allows grid charging, even under a schedule-only policy.
     """
     n = len(starts)
     if battery is None or not policy.enabled:
@@ -544,11 +574,22 @@ def grid_charge_allowance(
             if price is None or later is None or not battery.model.grid_charge_pays(price, later):
                 out.append(0.0)
                 continue
-        cap = battery.max_charge_w
-        if import_limit_w is not None:
-            cap = min(cap, max(0.0, import_limit_w - load_w[t]))
-        out.append(max(0.0, cap))
+        elif policy.economic:
+            out.append(0.0)
+            continue
+        out.append(_grid_charge_cap(battery, policy, import_limit_w, load_w[t]))
     return out
+
+
+def _grid_charge_cap(
+    battery: PlannerBattery, policy: GridChargePolicy, import_limit_w: float | None, load_w: float
+) -> float:
+    cap = battery.max_charge_w
+    if policy.max_power_w is not None:
+        cap = min(cap, policy.max_power_w)
+    if import_limit_w is not None:
+        cap = min(cap, import_limit_w - load_w)
+    return max(0.0, cap)
 
 
 def _local_occurrences(at: time, start: datetime, end: datetime, tz: tzinfo) -> list[datetime]:
@@ -632,6 +673,33 @@ def buffer_goal(
     return best[0], round(model.wh_to_soc(best[1]), 3)
 
 
+def self_consumption_wh(
+    battery: PlannerBattery,
+    *,
+    starts: Sequence[datetime],
+    step: timedelta,
+    pv: Sequence[float],
+    load: Sequence[float],
+    until: datetime,
+    now: datetime,
+) -> float:
+    """Stored energy at ``until`` when the battery just takes all PV surplus and covers every
+    deficit on P50 (no holding, no grid charging)."""
+    model = battery.model
+    energy = battery.soc_wh
+    ceiling, floor = max(battery.max_wh, energy), min(battery.reserve_wh, energy)
+    for t, (begin, hours) in enumerate(zip(starts, slot_hours(now, starts, step), strict=True)):
+        if begin >= until:
+            break
+        net = pv[t] - load[t]
+        if net > 0:
+            energy += min(net, battery.max_charge_w) * hours * model.charge_efficiency
+        else:
+            energy -= min(-net, battery.max_discharge_w) * hours / model.discharge_efficiency
+        energy = min(ceiling, max(floor, energy))
+    return energy
+
+
 def _battery(
     settings: BatterySettings, soc_pct: float | None, site_battery: BatteryConfig | None
 ) -> PlannerBattery | None:
@@ -672,6 +740,7 @@ def _soc_goals(
     morning_buffer: TargetLike | None,
     evening_target: TargetLike | None,
     evening_at: datetime | None,
+    price_varies: bool = False,
 ) -> tuple[list[SocGoal], float | None]:
     if battery is None:
         return [], None
@@ -685,7 +754,18 @@ def _soc_goals(
         at = evening
         if soc >= cap - 1e-6:
             at = _deficit_start(starts, step, pv, load, evening)
-        out.append(SocGoal("evening_target", soc, at, evening_target.reason))
+        reason = evening_target.reason
+        orders_only = price_varies and battery.strategy is not BatteryStrategy.PREFER_FULL
+        if orders_only:
+            kept = battery.model.wh_to_soc(
+                self_consumption_wh(
+                    battery, starts=starts, step=step, pv=pv, load=load, until=at, now=now
+                )
+            )
+            if kept < soc - 0.05:
+                soc = round(kept, 3)
+                reason = Reason(key=reason.key, args={**reason.args, "soc_pct": round(soc, 1)})
+        out.append(SocGoal("evening_target", soc, at, reason, orders_only=orders_only))
     buffer_pct: float | None = None
     buffer_reason: Reason | None = None
     if morning_buffer is not None:
@@ -726,6 +806,64 @@ def _soc_goals(
             )
     out.sort(key=lambda g: g.at)
     return out, buffer_pct
+
+
+def _storage_value(
+    battery: PlannerBattery | None,
+    prices: _Prices,
+    *,
+    end: datetime,
+    tz: tzinfo,
+    pv: Sequence[float],
+    load: Sequence[float],
+    pv_outlook: TimeSeries | None,
+    policy: GridChargePolicy,
+    import_limit_w: float | None,
+    weights: PlannerWeights,
+) -> tuple[tuple[float, float], ...]:
+    """:func:`~suncore.planner.outlook.storage_value` for these inputs (empty without a battery,
+    without real prices or with a configured terminal value)."""
+    estimate = prices.estimate
+    if battery is None or estimate is None or weights.terminal_value_per_kwh is not None:
+        return ()
+    model = battery.model
+
+    def allowance(at: datetime, price: float, load_w: float) -> float:
+        if not prices.varies or not policy.allows(at, price, tz):
+            return 0.0
+        return _grid_charge_cap(battery, policy, import_limit_w, load_w)
+
+    def outlook(at: datetime) -> float | None:
+        assert pv_outlook is not None
+        index = (at - pv_outlook.start) // pv_outlook.step
+        return pv_outlook.values[index] if 0 <= index < len(pv_outlook) else None
+
+    hours = tail_hours(
+        end,
+        pv_w=pv,
+        load_w=load,
+        export_price=prices.export_price,
+        price_at=estimate.at,
+        grid_charge_at=allowance,
+        pv_outlook=None if pv_outlook is None else outlook,
+    )
+    wear = model.degradation_cost_per_kwh / 2
+    final = max(0.0, estimate.default * model.discharge_efficiency - wear)
+    # Storing surplus stays better than exporting it, however sunny the next days are: the
+    # inverter charges anyway, and a plan that exports past a half-full battery would not happen.
+    export = statistics.median(prices.export_price)
+    keep = (max(0.0, export) + wear) / model.charge_efficiency + STORE_BEFORE_EXPORT_PER_KWH
+    return storage_value(
+        model,
+        hours,
+        floor_wh=battery.reserve_wh,
+        max_wh=battery.max_wh,
+        max_charge_w=battery.max_charge_w,
+        max_discharge_w=battery.max_discharge_w,
+        autarky_per_kwh=weights.autarky_per_kwh,
+        final_value_per_kwh=final,
+        least_value_per_kwh=min(final, keep),
+    )
 
 
 def _deficit_start(
@@ -777,8 +915,13 @@ def build_inputs(  # noqa: PLR0912, PLR0915 - one step per input family
     load_reasons: Sequence[Reason] = (),
     flex: FlexRequest | None = None,
     grid_limits: GridRequest | None = None,
+    price_history: Sequence[PriceSeries] = (),
+    pv_outlook: TimeSeries | None = None,
 ) -> PlannerInputs:
     """The planner's snapshot (module doc); pure.
+
+    ``price_history`` (the stored end prices of the last days) and ``pv_outlook`` (P50 beyond the
+    horizon, as far as the sources reach) only shape what energy is worth later (ADR-0023).
 
     ``load_reasons``: plan-level reasons about the load forecast from its producer (which load
     model it is, WP12); passed through unchanged, after the planner's own input reasons.
@@ -807,7 +950,7 @@ def build_inputs(  # noqa: PLR0912, PLR0915 - one step per input family
         found.append(Reason(key=rk.INPUT_NO_LOAD_FORECAST, args={"load_w": round(flat)}))
     elif load_reasons:
         found.extend(load_reasons)
-    price_data = _prices(prices, grid, tz)
+    price_data = _prices(prices, grid, tz, price_history)
     found = price_data.reasons + found
     import_limits: tuple[float | None, ...] = ()
     export_limits: tuple[float | None, ...] = ()
@@ -852,6 +995,20 @@ def build_inputs(  # noqa: PLR0912, PLR0915 - one step per input family
         morning_buffer=morning_buffer,
         evening_target=evening_target,
         evening_at=evening_at,
+        price_varies=price_data.varies,
+    )
+    weights = weights or PlannerWeights(autarky_per_kwh=battery.autarky_weight_per_kwh)
+    left_over = _storage_value(
+        planner_battery,
+        price_data,
+        end=starts[-1] + grid.step,
+        tz=tz,
+        pv=pv50,
+        load=l50,
+        pv_outlook=pv_outlook,
+        policy=policy,
+        import_limit_w=import_limits[-1] if import_limits else import_limit_w,
+        weights=weights,
     )
     planned: list[PlannerDevice] = []
     candidates = [] if no_load else list(devices)
@@ -923,7 +1080,8 @@ def build_inputs(  # noqa: PLR0912, PLR0915 - one step per input family
         export_limit_w=export_limit_w,
         devices=tuple(planned),
         previous=previous,
-        weights=weights or PlannerWeights(autarky_per_kwh=battery.autarky_weight_per_kwh),
+        weights=weights,
+        storage_value=left_over,
         reasons=tuple(found),
         assumptions=assumptions,
         evs=evs,
@@ -954,5 +1112,6 @@ __all__ = [
     "build_inputs",
     "device_max_power_w",
     "grid_charge_allowance",
+    "self_consumption_wh",
     "window_allows",
 ]

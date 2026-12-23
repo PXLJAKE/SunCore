@@ -1897,6 +1897,8 @@ export interface components {
             discharge_lock: boolean;
             /** Grid Charge Max W */
             grid_charge_max_w?: number | null;
+            /** Grid Charge Target Soc Pct */
+            grid_charge_target_soc_pct?: number | null;
             /** Max Power W */
             max_power_w?: number | null;
             /** Max Soc Pct */
@@ -2103,6 +2105,7 @@ export interface components {
             fallback_measured: boolean;
             /**
              * @default {
+             *       "economic": false,
              *       "enabled": false
              *     }
              */
@@ -3932,9 +3935,10 @@ export interface components {
          * GridChargePolicy
          * @description When the battery may be charged from the grid (answers 2026-10-16, question 7).
          *
-         *     Off by default. When enabled, a ``max_price`` (charge only at or below this import
-         *     price) and/or a ``schedule`` (only inside these weekly windows) must be set; both given
-         *     means both must hold. On a dynamic tariff the planner's spread rule
+         *     Off by default. When enabled, ``economic`` (the prices decide: only a gain after losses,
+         *     wear and margin counts), a ``max_price`` (charge only at or below this import price)
+         *     and/or a ``schedule`` (only inside these weekly windows) must be set; all that are given
+         *     must hold. On a dynamic tariff the planner's spread rule
          *     (:meth:`BatteryModel.grid_charge_pays`) applies in addition.
          *
          *     The planner applies :func:`suncore.core.config.effective_grid_charge_policy`: this
@@ -3944,10 +3948,17 @@ export interface components {
          */
         GridChargePolicy: {
             /**
+             * Economic
+             * @default false
+             */
+            economic: boolean;
+            /**
              * Enabled
              * @default false
              */
             enabled: boolean;
+            /** Max Power W */
+            max_power_w?: number | null;
             /** Max Price */
             max_price?: number | null;
             schedule?: components["schemas"]["WeeklySchedule"] | null;
