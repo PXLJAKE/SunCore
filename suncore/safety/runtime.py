@@ -23,6 +23,15 @@ SWITCH_WINDOW = timedelta(hours=1)
 """Sliding window of the max-switches-per-hour invariant."""
 
 
+class SentAction(BaseModel):
+    """A write and when it was sent."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    action: Action
+    ts: AwareDatetime
+
+
 class DeviceRuntime(BaseModel):
     """Everything the gate remembers about one device. Immutable; use ``model_copy``."""
 
@@ -56,9 +65,10 @@ class DeviceRuntime(BaseModel):
     """Battery: the resolved targets of every write SunCore sent or attempted while under
     control (deduplicated). A release never takes one of these values for the user's own
     (a late-landing or partly applied write); cleared when control ends."""
-    superseded_action: Action | None = None
-    """Set-point devices: an unconfirmed write a newer one replaced. Its echo may still arrive and
-    is SunCore's own value, not a manual change (``overrides.judge``)."""
+    superseded: tuple[SentAction, ...] = ()
+    """Set-point devices: unconfirmed writes newer ones replaced. Their echo may still arrive and is
+    SunCore's own value, not a manual change - but only within the late-echo window of each
+    write itself (``overrides.judge``)."""
     released_action: Action | None = None
     """Set-point devices: the baseline the last release wrote back. While the integration may
     still report SunCore's own lift, a takeover needs to see this value again

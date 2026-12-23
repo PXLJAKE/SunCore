@@ -2224,7 +2224,7 @@ class SafetyGate:
                         "base_setpoint_c": baseline.setpoint_c
                         if isinstance(baseline, SetpointAction)
                         else None,
-                        "superseded_action": None,
+                        "superseded": (),
                         "released_action": None,
                         "released_ts": None,
                     }
@@ -2248,12 +2248,7 @@ class SafetyGate:
             except Exception as exc:
                 log.warning("safety.write_failed", device_id=device_id, error=str(exc)[:200])
                 failed_write = True
-            if (
-                isinstance(intent.action, SetpointAction)
-                and runtime.pending_action is not None
-                and not action_matches(runtime.pending_action, intent.action)
-            ):
-                runtime = runtime.model_copy(update={"superseded_action": runtime.pending_action})
+            runtime = overrides.supersede(runtime, intent.action, now, self._settle_s(device))
             runtime = runtime.model_copy(update={"last_write_ts": now})
             target = action_turns_on(intent.action, device) if switched else None
             if _changes_phases(intent.action, self._states(device_id)):
@@ -2521,7 +2516,7 @@ class SafetyGate:
                     "release_due_reason": None,
                     # The user's set-point is theirs again; the record would go stale (B1).
                     "base_setpoint_c": None,
-                    "superseded_action": None,
+                    "superseded": (),
                 }
             )
             if device is not None and isinstance(device.control, SetpointControl):

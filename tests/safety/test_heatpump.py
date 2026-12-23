@@ -48,8 +48,8 @@ from suncore.core.signals import Quality
 from suncore.core.site import EntityRef
 from suncore.safety.grid import GridSafety
 from suncore.safety.invariants import InvariantContext, check_change, evaluate, expected_power_w
-from suncore.safety.overrides import judge, release_unconfirmed
-from suncore.safety.runtime import DeviceRuntime
+from suncore.safety.overrides import echoing, judge, release_unconfirmed, supersede
+from suncore.safety.runtime import DeviceRuntime, SentAction
 from tests.safety.helpers import SETTINGS, T0, flows, make_intent, surplus
 from tests.safety.test_gate import make_harness
 
@@ -469,8 +469,8 @@ def test_the_late_echo_of_a_replaced_write_is_no_manual_change() -> None:
         device_id="dhw",
         baseline=BASE_50,
         last_written=BASE_50,
-        superseded_action=LIFT_55,
-        last_write_ts=T0,
+        superseded=(SentAction(action=LIFT_55, ts=T0),),
+        last_write_ts=T0 + timedelta(seconds=60),
     )
     echo = SetpointAction(setpoint_c=55.0, base_c=55.0)
     user = SetpointAction(setpoint_c=52.0, base_c=52.0)
@@ -478,6 +478,90 @@ def test_the_late_echo_of_a_replaced_write_is_no_manual_change() -> None:
     assert not judge(echo, rt, soon, settle_s=60).override
     assert judge(user, rt, soon, settle_s=60).override
     assert judge(echo, rt, later, settle_s=60).override
+    # a newer write does not renew the window: the same value is then the user's (R3-1)
+    renewed = rt.model_copy(update={"last_write_ts": later})
+    assert judge(echo, renewed, later + timedelta(seconds=61), settle_s=60).override
+
+
+def test_replaced_writes_are_remembered_each_for_its_own_window() -> None:
+    a, b, c = (SetpointAction(setpoint_c=x, base_c=50.0) for x in (52.0, 53.0, 50.0))
+    rt = DeviceRuntime(device_id="dhw", baseline=BASE_50, pending_action=a, pending_ts=T0)
+    rt = supersede(rt, b, T0 + timedelta(seconds=100), 60)
+    t1 = T0 + timedelta(seconds=100)
+    rt = rt.model_copy(update={"pending_action": b, "pending_ts": t1})
+    rt = supersede(rt, c, T0 + timedelta(seconds=200), 60)
+    assert [s.action for s in rt.superseded] == [a, b]  # R3-2
+    assert [s.action for s in echoing(rt, T0 + timedelta(seconds=400), 60)] == [b]
+    # an expired pending write is not remembered at all
+    stale = DeviceRuntime(device_id="dhw", baseline=BASE_50, pending_action=a, pending_ts=T0)
+    assert supersede(stale, c, T0 + timedelta(hours=4), 60).superseded == ()
+
+
+def test_gate_a_value_replaced_hours_ago_is_a_manual_change() -> None:
+    """R3-1: 52 unconfirmed, replaced by 50; hours later the user sets 52 right after a write."""
+    device = lift_device().model_copy(update={"behaviour_confirmed": True})
+    h = make_harness(
+        devices=(device,),
+        observed={"dhw": BASE_50},
+        inputs=GateInputs(flows=flows(), surplus=surplus(5000.0), ts=T0),
+    )
+    h.states["dhw"] = DeviceState(on=True, mode="heat", setpoint_c=50.0)
+    spy = h.actuators["dhw"]
+
+    async def send(setpoint_c: float) -> None:
+        action = SetpointAction(setpoint_c=setpoint_c, base_c=50.0)
+        await h.gate.submit(
+            make_intent(action, asset_id="dhw", ts=h.clock(), intent_id=f"i{setpoint_c}")
+        )
+
+    async def go() -> bool:
+        spy.follow = False
+        await send(52.0)
+        h.clock.advance(60)
+        await send(50.0)
+        runtime = h.gate.runtime_of("dhw")
+        assert runtime is not None
+        assert [s.action.setpoint_c for s in runtime.superseded] == [52.0]  # type: ignore[union-attr]
+        h.clock.advance(4 * 3600)
+        await send(53.0)
+        assert len(spy.applied) == 3
+        h.clock.advance(60)
+        user = SetpointAction(setpoint_c=52.0, base_c=52.0)
+        return (await h.gate.observe("dhw", user)).override
+
+    assert asyncio.run(go())
+
+
+@pytest.mark.parametrize(("wait_s", "taken_over"), [(60, False), (400, True)])
+def test_gate_takeover_after_a_release_needs_the_released_value(
+    wait_s: int, taken_over: bool
+) -> None:
+    device = lift_device().model_copy(update={"behaviour_confirmed": True, "settle_s": 60})
+    stale = SetpointAction(setpoint_c=55.0, base_c=55.0)
+    h = make_harness(
+        devices=(device,),
+        observed={"dhw": stale},
+        inputs=GateInputs(flows=flows(), surplus=surplus(5000.0), ts=T0),
+    )
+    h.states["dhw"] = DeviceState(on=True, mode="heat", setpoint_c=55.0)
+
+    async def go() -> DeviceRuntime | None:
+        released = DeviceRuntime(
+            device_id="dhw",
+            released_action=BASE_50,
+            released_ts=h.clock() - timedelta(seconds=wait_s),
+        )
+        await h.store.save_runtime(released)
+        await h.gate.recover()
+        up = SetpointAction(setpoint_c=56.0, base_c=55.0)
+        await h.gate.submit(make_intent(up, asset_id="dhw"))
+        return h.gate.runtime_of("dhw")
+
+    after = asyncio.run(go())
+    assert after is not None
+    assert after.under_control is taken_over
+    assert (after.released_action is None) is taken_over
+    assert bool(h.actuators["dhw"].applied) is taken_over
 
 
 def test_release_is_unconfirmed_until_its_value_is_reported_or_the_window_ends() -> None:

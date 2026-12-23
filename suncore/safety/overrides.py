@@ -22,7 +22,7 @@ from typing import Final
 from suncore.core.decisions import Action, Reason, SetpointAction, SwitchAction
 from suncore.core.devices import OverridePolicy
 from suncore.safety.invariants import action_matches
-from suncore.safety.runtime import DeviceRuntime
+from suncore.safety.runtime import DeviceRuntime, SentAction
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +52,31 @@ def pending_expired(runtime: DeviceRuntime, now: datetime, settle_s: float) -> b
     if runtime.pending_action is None or runtime.pending_ts is None:
         return False
     return now - runtime.pending_ts > timedelta(seconds=pending_window_s(settle_s))
+
+
+def echoing(runtime: DeviceRuntime, now: datetime, settle_s: float) -> tuple[SentAction, ...]:
+    """The replaced writes whose own echo may still arrive (measured from when each was sent)."""
+    window = timedelta(seconds=pending_window_s(settle_s))
+    return tuple(s for s in runtime.superseded if now - s.ts <= window)
+
+
+def supersede(
+    runtime: DeviceRuntime, action: Action, now: datetime, settle_s: float
+) -> DeviceRuntime:
+    """``action`` is being sent: an unconfirmed set-point it replaces is remembered while its echo
+    may still arrive; expired records are dropped."""
+    if not isinstance(action, SetpointAction):
+        return runtime
+    kept = [s for s in echoing(runtime, now, settle_s) if not action_matches(s.action, action)]
+    pending, ts = runtime.pending_action, runtime.pending_ts
+    if (
+        pending is not None
+        and ts is not None
+        and not pending_expired(runtime, now, settle_s)
+        and not action_matches(pending, action)
+    ):
+        kept.append(SentAction(action=pending, ts=ts))
+    return runtime.model_copy(update={"superseded": tuple(kept)})
 
 
 def release_unconfirmed(
@@ -116,8 +141,8 @@ def judge(  # noqa: PLR0911 - one return per rule
       confirmation (``late_confirm``), never an override - the LG cloud echoes our own
       writes later than the settle time (research/device-integrations.md);
     * within the settle time after the write: pending, no verdict;
-    * a value equal to an unconfirmed set-point a newer write replaced, inside the same window:
-      the late echo of our own older write, no verdict;
+    * a value equal to an unconfirmed set-point a newer write replaced, inside the window
+      of that write: the late echo of our own older write, no verdict;
     * nothing written yet, or a value equal to the last written action: no override;
     * otherwise the value differs from what SunCore wrote: a manual override.
     """
@@ -135,12 +160,7 @@ def judge(  # noqa: PLR0911 - one return per rule
         seconds=settle_s
     ):
         return NO_OVERRIDE
-    if (
-        runtime.superseded_action is not None
-        and runtime.last_write_ts is not None
-        and now - runtime.last_write_ts <= timedelta(seconds=pending_window_s(settle_s))
-        and action_matches(runtime.superseded_action, observed)
-    ):
+    if any(action_matches(s.action, observed) for s in echoing(runtime, now, settle_s)):
         return NO_OVERRIDE
     if runtime.last_written is None or action_matches(runtime.last_written, observed):
         return NO_OVERRIDE
@@ -225,6 +245,7 @@ __all__ = [
     "apply_verdict",
     "clear_pending",
     "confirm_pending",
+    "echoing",
     "expire",
     "hold_until",
     "is_ours",
@@ -234,4 +255,5 @@ __all__ = [
     "release_unconfirmed",
     "resume",
     "resume_at",
+    "supersede",
 ]
