@@ -134,6 +134,7 @@ class GenericBatteryDriver(BatteryDriver):
         self._capabilities = self._derive_capabilities()
         self._user_option: str | None = None
         self._sent_option: str | None = None
+        self._started = False
         self._user_switch_on: bool | None = None
         self._attempted = False
         """A write was attempted since the last completed release: the select/switch may show
@@ -426,6 +427,7 @@ class GenericBatteryDriver(BatteryDriver):
         if view is None:
             raise WriteRefusedError(f"{entity} is unavailable")
         if view.state == option:
+            self._sent_option = option
             return
         if wanted is BatteryModeMeaning.AUTO and self._mode_meaning() not in _RESTRICTIVE:
             return  # nothing to lift: the user's own option (e.g. ``other``) stays
@@ -433,8 +435,12 @@ class GenericBatteryDriver(BatteryDriver):
         self._sent_option = option
 
     async def _write_switch(self, *, on: bool) -> None:
+        """The start switch. SunCore's charge counts as running from the first attempt to start
+        it until a switch-off went through (a failed one must not make it the user's)."""
         assert self._switch is not None
+        self._started = self._started or on
         await self._write_toggle(self._switch, on=on)
+        self._started = on
 
     async def _write_toggle(self, entity_id: str, *, on: bool) -> None:
         view = self.lookup(entity_id)
@@ -463,7 +469,7 @@ class GenericBatteryDriver(BatteryDriver):
             sent = self._sent_values[rate.entity_id] * (self._factor(rate) or 1.0)
         # The gate puts a field the user changed into the baseline: a charge they started
         # themselves goes on. A charge of SunCore whose power they changed still ends.
-        theirs = _charges(baseline) and not self.charging()
+        theirs = _charges(baseline) and not (self._started or self.charging())
         self._applied = None
         for entity in self._own_switches():
             if not (theirs and entity == self._switch):
@@ -490,7 +496,7 @@ class GenericBatteryDriver(BatteryDriver):
         if self._switch is not None and "grid_charge_w" not in self._numbers:
             if self.lookup(self._switch) is None:
                 raise WriteRefusedError(f"{self._switch} is unavailable")
-            await self._write_switch(on=theirs or bool(self._user_switch_on))
+            await self._write_toggle(self._switch, on=theirs or bool(self._user_switch_on))
         self.forget()
 
     async def _restore_mode(self) -> None:
@@ -514,7 +520,7 @@ class GenericBatteryDriver(BatteryDriver):
         return shown is not None and any(abs(shown - v) < margin for v in values)
 
     def ends_own_charge(self) -> bool:
-        return self._started_rate is not None and self.charging()
+        return self._started_rate is not None and (self._started or self.charging())
 
     def memory(self) -> dict[str, float]:
         rate = None if self._started_rate is None else self._number_value(self._started_rate)
@@ -529,6 +535,7 @@ class GenericBatteryDriver(BatteryDriver):
     def forget(self) -> None:
         self._applied = None
         self._user_option = self._sent_option = None
+        self._started = False
         self._user_switch_on = None
         self._user_rate_w = None
         self._sent, self._sent_values = {}, {}

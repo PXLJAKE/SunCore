@@ -10,7 +10,7 @@ import pytest
 
 from suncore.core.battery import BATTERY_ASSET_ID, BatteryAction, GridChargePolicy
 from suncore.core.control import ControlSettings, GateInputs
-from suncore.core.decisions import Decision, DecisionKind, OperatingMode
+from suncore.core.decisions import Decision, DecisionKind, OperatingMode, Reason
 from suncore.safety.battery import BatteryGateConfig, BatteryWatch
 from suncore.safety.gate import SafetyGate
 from suncore.safety.modes import StaticModes
@@ -24,7 +24,7 @@ from tests.devices.battery.test_grid_charge_drivers import (
     calls,
     integration,
 )
-from tests.devices.drivers.fakes import FakeHA
+from tests.devices.drivers.fakes import Call, FakeHA
 from tests.safety.helpers import FakeClock, flows, make_intent
 from tests.safety.test_battery_gate import plan
 
@@ -78,8 +78,9 @@ class Rig:
     def user(self, entity_id: str, value: Any) -> None:
         self.ha.set(entity_id, str(value), **self.ha.states[entity_id].attributes)
 
-    def shows(self) -> tuple[str, ...]:
-        return tuple(self.ha.states[e].state for e in (START, BLOCK, RATE, TARGET))
+    def shows(self) -> tuple[str | float, ...]:
+        on = (self.ha.states[e].state for e in (START, BLOCK))
+        return (*on, *(float(self.ha.states[e].state) for e in (RATE, TARGET)))
 
     @property
     def controlled(self) -> bool:
@@ -97,7 +98,7 @@ async def test_a_changed_charge_power_ends_the_charge_and_the_release(
         await r.run(3)
     r.user(RATE, 2500)
     await r.run(10)
-    assert [float(v) if v[0].isdigit() else v for v in r.shows()] == ["off", "off", 2500, 100]
+    assert r.shows() == ("off", "off", 2500, 100)
     assert not r.controlled
 
 
@@ -107,7 +108,7 @@ async def test_a_target_changed_during_a_lock_ends_the_lock_and_stays() -> None:
     await r.run(3)
     r.user(TARGET, 80)
     await r.run(10)
-    assert r.shows() == ("off", "off", "4200", "80")
+    assert r.shows() == ("off", "off", 4200, 80)
     assert not r.controlled
 
 
@@ -118,7 +119,7 @@ async def test_a_charge_the_user_starts_during_a_lock_is_left_alone() -> None:
     r.user(RATE, 3500)
     r.user(START, "on")
     await r.run(10)
-    assert r.shows() == ("on", "off", "3500", "100")
+    assert r.shows() == ("on", "off", 3500, 100)
     assert not r.controlled
 
 
@@ -127,3 +128,29 @@ async def test_without_the_confirmed_end_a_planned_charge_writes_nothing() -> No
     assert await r.submit(CHARGE) is DecisionKind.PROPOSED
     assert await r.submit(LOCK) is DecisionKind.ACCEPTED
     assert (START, "turn_on") not in calls(r.ha)
+
+
+@pytest.mark.parametrize("emergency", [True, False])
+async def test_a_failed_switch_off_never_makes_suncores_charge_the_users(emergency: bool) -> None:
+    r = Rig()
+    assert await r.submit(CHARGE) is DecisionKind.ACCEPTED
+    await r.run(3)
+    follow, failing = r.ha.on_call, True
+    assert follow is not None
+
+    def on_call(call: Call) -> None:
+        if failing and call.target["entity_id"] == START and call.service == "turn_off":
+            raise RuntimeError("timeout")
+        follow(call)
+
+    r.ha.on_call = on_call
+    assert await r.submit(LOCK) is DecisionKind.FAILED
+    failing = False
+    r.user(RATE, 2500)
+    if emergency:
+        await r.gate.emergency_stop()
+    else:
+        await r.gate.release_device(BATTERY_ASSET_ID, Reason(key="safety.released"))
+    await r.run(10)
+    assert r.shows() == ("off", "off", 2500, 100)
+    assert not r.controlled
