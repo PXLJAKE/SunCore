@@ -104,8 +104,10 @@ from suncore.core.decisions import (
 from suncore.core.devices import (
     ChargerControl,
     DeviceConfig,
+    DeviceKind,
     LoadpointControl,
     OverridePolicy,
+    SetpointControl,
     behaviour_mode_capped,
 )
 from suncore.core.flex import (
@@ -123,7 +125,7 @@ from suncore.core.grid import (
     merge_grid_memory,
     para14a_hold_s,
 )
-from suncore.core.identity import identity_token
+from suncore.core.identity import identity_token, identity_token_before_allow_forced
 from suncore.core.inverter import INVERTER_ASSET_ID, same_limit
 from suncore.core.signals import Quality, Sample
 from suncore.core.site import SiteConfig
@@ -187,7 +189,7 @@ from suncore.safety.programs import (
     program_running,
 )
 from suncore.safety.ratelimit import WriteRateLimiter, is_stale_intent
-from suncore.safety.runtime import DeviceRuntime, MemoryRuntimeStore, RuntimeStore
+from suncore.safety.runtime import DeviceRuntime, MemoryRuntimeStore, RuntimeStore, SentAction
 from suncore.safety.watchdog import (
     REASON_CONNECTION_LOST,
     SITE_SCOPE,
@@ -420,6 +422,11 @@ class SafetyGate:
         self._locks: dict[str, asyncio.Lock] = {}
         # Actions sent and not yet read back (the settle wait): the §14a sum counts them.
         self._writing: dict[str, Action] = {}
+        # Set-point devices whose reported value differs from what SunCore sent, seen while an
+        # echo could still explain it: judged again by `poll` once it no longer can.
+        self._undecided: set[str] = set()
+        # When the last write that did not fail was sent (a failed one replaces nothing).
+        self._sent_ts: dict[str, datetime] = {}
         # Load increases let through against one GateInputs snapshot (key: its ts).
         self._claims_ts: datetime | None = None
         self._claims: dict[str, float] = {}
@@ -547,7 +554,8 @@ class SafetyGate:
         """
         self._end_window("recover")
         self._emergency_stop = await self._store.load_emergency_stop()
-        for runtime in await self._store.all_runtimes():
+        for stored in await self._store.all_runtimes():
+            runtime = self._current_identity(stored)
             self._runtimes[runtime.device_id] = runtime
             self._limiter.prime(runtime.device_id, runtime.last_write_ts)
         only: list[str] | None = None
@@ -650,6 +658,8 @@ class SafetyGate:
             decisions.append(
                 await self.release_device(device_id, reason, origin=Origin.SAFETY, backoff=True)
             )
+        await self._judge_undecided(now)
+        await self._give_back_owed(now)
         window_end = await self._window_expiry(now)
         if window_end is not None:
             decisions.append(window_end)
@@ -780,6 +790,7 @@ class SafetyGate:
             verdict = overrides.judge(
                 observed, runtime, now, settle_s=settle, context_id=context_id
             )
+            self._note_undecided(device, runtime, observed, verdict, context_id)
             if verdict.late_confirm:
                 await self._late_confirm(device, runtime, observed, now)
             elif verdict.override:
@@ -795,6 +806,117 @@ class SafetyGate:
                     reason=verdict.reason.key if verdict.reason else None,
                 )
             return verdict
+
+    def _note_undecided(
+        self,
+        device: DeviceConfig,
+        runtime: DeviceRuntime,
+        observed: Action,
+        verdict: overrides.OverrideVerdict,
+        context_id: str | None,
+    ) -> None:
+        """The app reports a value once. One that is no override only because an echo may explain
+        it is remembered, so that a user's change is not lost (review round 4, N1)."""
+        undecided = (
+            isinstance(device.control, SetpointControl)
+            and runtime.under_control
+            and not verdict.override
+            and not verdict.late_confirm
+            and not overrides.is_ours(context_id, runtime)
+            and runtime.last_written is not None
+            and not action_matches(runtime.last_written, observed)
+        )
+        if undecided:
+            self._undecided.add(device.id)
+        else:
+            self._undecided.discard(device.id)
+
+    async def _judge_undecided(self, now: datetime) -> None:
+        """Judge the current value again once no write of SunCore's can explain it any more."""
+        for device_id in tuple(self._undecided):
+            device, actuator = self._devices(device_id), self._actuators.get(device_id)
+            runtime = self._runtimes.get(device_id)
+            if device is None or actuator is None or runtime is None or not runtime.under_control:
+                self._undecided.discard(device_id)
+                continue
+            settle = self._settle_s(device)
+            open_write = runtime.pending_action is not None and not overrides.pending_expired(
+                runtime, now, settle
+            )
+            if device_id in self._writing or open_write or overrides.echoing(runtime, now, settle):
+                continue
+            observed = await actuator.read_back()
+            if observed is not None:
+                await self.observe(device_id, observed)
+
+    async def _give_back_owed(self, now: datetime) -> None:
+        """Write a set-point a release owed because the device was off, once it is on again."""
+        for device_id in [d for d, rt in self._runtimes.items() if rt.owed_action is not None]:
+            actuator = self._actuators.get(device_id)
+            async with self._lock(device_id):
+                runtime = self._runtimes[device_id]
+                owed, left = runtime.owed_action, runtime.owed_from
+                settled: dict[str, object] = {"owed_action": None, "owed_from": None}
+                if owed is None:
+                    continue
+                if actuator is None or runtime.under_control or self._is_orphan(device_id, runtime):
+                    await self._save(runtime.model_copy(update=settled))
+                    continue
+                if runtime.owed_retry_ts is not None and now < runtime.owed_retry_ts:
+                    continue
+                observed = await actuator.read_back()
+                device = self._devices(device_id)
+                late = runtime.released_ts is None or now - runtime.released_ts > timedelta(
+                    seconds=overrides.pending_window_s(self._settle_s(device))
+                )
+                if not isinstance(observed, SetpointAction):  # off, or not readable
+                    if late and (device is None or device.kind is not DeviceKind.HEAT_PUMP):
+                        await self._save(runtime.model_copy(update=settled))
+                    continue
+                if action_matches(owed, observed) and not late:
+                    continue  # the value from before the lift, or it is back: the window decides
+                if left is None or not action_matches(left, observed):
+                    # The user has set something else meanwhile, or the value is back already.
+                    await self._save(runtime.model_copy(update=settled))
+                    continue
+                try:
+                    await actuator.release(owed)
+                except Exception as exc:
+                    log.warning("safety.owed_release_failed", device_id=device_id, error=str(exc))
+                    attempt = self._release_attempts.get(device_id, 0) + 1
+                    self._release_attempts[device_id] = attempt
+                    retry = now + timedelta(seconds=self._release_backoff_s(attempt))
+                    await self._save(runtime.model_copy(update={"owed_retry_ts": retry}))
+                    await self._decide_owed(device_id, now, observed, failed=True)
+                    continue
+                self._release_attempts.pop(device_id, None)
+                settled |= {
+                    "owed_retry_ts": None,
+                    "last_write_ts": now,
+                    "released_action": owed,
+                    "released_ts": now,
+                }
+                await self._save(runtime.model_copy(update=settled))
+                await self._decide_owed(device_id, now, observed, failed=False)
+
+    async def _decide_owed(
+        self, device_id: str, now: datetime, observed: Action, *, failed: bool
+    ) -> None:
+        await self._decide(
+            Intent(
+                id=f"owed:{device_id}:{now.isoformat()}",
+                ts=now,
+                asset_id=device_id,
+                action=ReleaseAction(),
+                reasons=(REASON_RELEASED,),
+                origin=Origin.SAFETY,
+            ),
+            DecisionKind.FAILED if failed else DecisionKind.ACCEPTED,
+            now,
+            (REASON_RELEASE_FAILED if failed else REASON_RELEASED,),
+            self.modes_of(device_id).effective,
+            observed=observed,
+        )
 
     async def _late_confirm(
         self, device: DeviceConfig, runtime: DeviceRuntime, observed: Action, now: datetime
@@ -2265,7 +2387,7 @@ class SafetyGate:
         if ts is not None and ts == self._claims_ts:
             self._claims.pop(intent_id, None)
 
-    async def _write(  # noqa: PLR0911, PLR0912 - one return per verdict
+    async def _write(  # noqa: PLR0911, PLR0912, PLR0915 - one return per verdict
         self,
         intent: Intent,
         device: DeviceConfig,
@@ -2300,6 +2422,13 @@ class SafetyGate:
                     return await self._decide(
                         intent, DecisionKind.REJECTED, now, (REASON_STATE_UNKNOWN,), mode
                     )
+                if isinstance(device.control, SetpointControl) and overrides.release_unconfirmed(
+                    runtime, baseline, now, self._settle_s(device)
+                ):
+                    self._limiter.release_slot(device_id, previous_slot)
+                    return await self._decide(
+                        intent, DecisionKind.REJECTED, now, (REASON_STATE_UNKNOWN,), mode
+                    )
                 # The read-back awaited: anything may have changed in between.
                 current = self._runtimes.get(device_id, runtime)
                 blocked = self._blocked(intent, current, now) or self._grace_blocked(
@@ -2320,6 +2449,9 @@ class SafetyGate:
                         "base_setpoint_c": baseline.setpoint_c
                         if isinstance(baseline, SetpointAction)
                         else None,
+                        "superseded": (),
+                        "released_action": None,
+                        "released_ts": None,
                     }
                 )
                 await self._save(runtime)
@@ -2338,9 +2470,11 @@ class SafetyGate:
             self._writing[device_id] = intent.action
             try:
                 context_id = await actuator.apply(intent)
+                self._sent_ts[device_id] = now
             except Exception as exc:
                 log.warning("safety.write_failed", device_id=device_id, error=str(exc)[:200])
                 failed_write = True
+            runtime = overrides.supersede(runtime, intent.action, now, self._settle_s(device))
             runtime = runtime.model_copy(update={"last_write_ts": now})
             target = action_turns_on(intent.action, device) if switched else None
             if _changes_phases(intent.action, self._states(device_id)):
@@ -2386,6 +2520,25 @@ class SafetyGate:
             if runtime is None or not runtime.under_control:
                 # Released (emergency stop, watchdog, mode change) during the settle wait:
                 # the release restored the baseline; do not take the device over again.
+                return await self._decide(
+                    intent,
+                    DecisionKind.FAILED,
+                    after,
+                    (REASON_SUPERSEDED,),
+                    mode,
+                    observed=observed,
+                )
+            if (
+                isinstance(intent.action, SetpointAction)
+                and self._sent_ts.get(device_id, now) > now
+            ):
+                # A newer write went out during the settle wait: this one is a replaced write,
+                # its echo may still come, and the pending state belongs to the newer one.
+                if not any(s.ts == now for s in runtime.superseded):
+                    sent = SentAction(action=intent.action, ts=now)
+                    await self._save(
+                        runtime.model_copy(update={"superseded": (*runtime.superseded, sent)})
+                    )
                 return await self._decide(
                     intent,
                     DecisionKind.FAILED,
@@ -2443,7 +2596,7 @@ class SafetyGate:
         pause = self._watchdog.pause_reason(intent.asset_id, now)
         if pause is not None:
             return pause
-        if runtime.release_pending:
+        if runtime.release_pending or runtime.owed_action is not None:
             return REASON_RELEASE_PENDING
         if runtime.under_control and self._is_orphan(intent.asset_id, runtime):
             return REASON_ORPHANED
@@ -2474,6 +2627,8 @@ class SafetyGate:
                     "baseline_ts": before.baseline_ts,
                     "identity": before.identity,
                     "base_setpoint_c": before.base_setpoint_c,
+                    "released_action": before.released_action,
+                    "released_ts": before.released_ts,
                 }
             )
         )
@@ -2491,7 +2646,7 @@ class SafetyGate:
 
     # --- release -------------------------------------------------------------------------
 
-    async def release_device(  # noqa: PLR0911, PLR0912 - one return per verdict
+    async def release_device(  # noqa: PLR0911, PLR0912, PLR0915 - one return per verdict
         self,
         device_id: str,
         reason: Reason,
@@ -2564,8 +2719,9 @@ class SafetyGate:
                         mode,
                         held_until=due,
                     )
+            restored = self._release_baseline(device, runtime, now, orphan)
             try:
-                await actuator.release(self._release_baseline(device, runtime, now, orphan))
+                await actuator.release(restored)
             except Exception as exc:
                 log.warning("safety.release_failed", device_id=device_id, error=str(exc)[:200])
                 reasons = (REASON_RELEASE_FAILED, reason)
@@ -2605,8 +2761,22 @@ class SafetyGate:
                     "release_due_reason": None,
                     # The user's set-point is theirs again; the record would go stale (B1).
                     "base_setpoint_c": None,
+                    "superseded": (),
                 }
             )
+            if device is not None and isinstance(device.control, SetpointControl):
+                owed, left = _owed_setpoint(
+                    device, runtime, observed, restored, self._writing.get(device_id)
+                )
+                released = released.model_copy(
+                    update={
+                        "released_action": restored,
+                        "released_ts": now,
+                        "owed_action": owed,
+                        "owed_from": left,
+                        "owed_retry_ts": None,
+                    }
+                )
             current = observed if observed is not None else runtime.last_written
             if device is not None and current is not None and runtime.baseline is not None:
                 before = action_turns_on(current, device)
@@ -2818,6 +2988,19 @@ class SafetyGate:
         device = self._devices(asset_id)
         return None if device is None else identity_token(device)
 
+    def _current_identity(self, runtime: DeviceRuntime) -> DeviceRuntime:
+        """Start-up: a token from before ``allow_forced`` was part of it names the same device.
+
+        Without this, a device with state 4 allowed that was under control across the update
+        would count as orphaned, and its contacts would never be given back.
+        """
+        device = self._devices(runtime.device_id)
+        if device is None or runtime.identity is None:
+            return runtime
+        if runtime.identity != identity_token_before_allow_forced(device):
+            return runtime
+        return runtime.model_copy(update={"identity": identity_token(device)})
+
     def _is_orphan(self, device_id: str, runtime: DeviceRuntime) -> bool:
         """The runtime belongs to an asset that is no longer configured as it was taken over."""
         if runtime.identity is None:
@@ -2828,8 +3011,21 @@ class SafetyGate:
         """Writing waits for a release: of another device's runtime, or a deferred one."""
         if runtime.under_control and self._is_orphan(intent.asset_id, runtime):
             return REASON_ORPHANED
-        if runtime.release_pending and not isinstance(intent.action, ReleaseAction):
+        if isinstance(intent.action, ReleaseAction):
+            return None
+        if runtime.release_pending or runtime.owed_action is not None:
             return REASON_RELEASE_PENDING
+        if (
+            intent.asset_id in self._undecided
+            and runtime.under_control
+            and intent.origin is Origin.CONTROLLER
+            and isinstance(intent.action, SetpointAction)
+            and isinstance(runtime.baseline, SetpointAction)
+            and not action_matches(runtime.baseline, intent.action)
+        ):
+            # Perhaps the user's change: no new lift over it until that is decided. Going back
+            # to the user's own value stays possible.
+            return REASON_STATE_UNKNOWN
         return None
 
     async def _own_runtime(self, device_id: str, runtime: DeviceRuntime) -> DeviceRuntime:
@@ -3520,6 +3716,49 @@ def _protection_due(
         return None
     due = since + timedelta(seconds=limit)
     return due if due > now else None
+
+
+def _owed_setpoint(
+    device: DeviceConfig,
+    runtime: DeviceRuntime,
+    observed: Action | None,
+    restored: Action | None,
+    writing: Action | None,
+) -> tuple[SetpointAction | None, SetpointAction | None]:
+    """``(the user's set-point, SunCore's)`` when a release may not have reached the device.
+
+    * A set-point SunCore sent is not reported yet: an integration may drop the release because
+      it still believes the old value (``lg_thinq`` does), and the lift appears afterwards.
+    * A heat pump is switched off: the driver sends nothing, so the lift would be what the user
+      finds after switching it on again. Heat pumps only: an air conditioner is often off, its
+      set-point belongs to a mode, and waiting for it would block a permitted switch-on.
+    """
+    unreported = writing or runtime.pending_action
+    if isinstance(observed, SetpointAction):
+        # A *confirmed* write that no longer shows is the user's change: nothing is owed then.
+        left = unreported
+        if (
+            isinstance(left, SetpointAction)
+            and isinstance(restored, SetpointAction)
+            and not action_matches(left, observed)
+            and not action_matches(left, restored)
+        ):
+            return restored, left
+        return None, None
+    left = unreported or runtime.last_written
+    if (
+        device.kind is not DeviceKind.HEAT_PUMP
+        or observed != SwitchAction(on=False)
+        or not isinstance(left, SetpointAction)
+    ):
+        return None, None
+    if isinstance(restored, SetpointAction):
+        user = restored
+    elif runtime.base_setpoint_c is not None:  # switching off made "off" the baseline
+        user = SetpointAction(setpoint_c=runtime.base_setpoint_c, base_c=runtime.base_setpoint_c)
+    else:
+        return None, None
+    return (None, None) if action_matches(left, user) else (user, left)
 
 
 def _was_transition(action: Action, device: DeviceConfig, runtime: DeviceRuntime) -> bool:

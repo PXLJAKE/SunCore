@@ -201,6 +201,13 @@
       : t('device.new', { template: tDynamic(template.name, undefined, 'reason.unknown') })}
   </h3>
 
+  {#if template.setup}
+    <p class="notice" data-testid="template-setup">
+      <strong>{t('device.setup')}:</strong>
+      {tDynamic(template.setup, undefined, 'reason.unknown')}
+    </p>
+  {/if}
+
   <div class="field">
     <label for="{uid}-name">{t('device.name')}</label>
     <input id="{uid}-name" class="input" bind:value={form.name} autocomplete="off" maxlength="80" />
@@ -336,6 +343,12 @@
           issues={at('control', 'max_current_a')}
         />
       </div>
+    {:else if control.kind === 'sg_ready' && control.forced}
+      <label class="check">
+        <input type="checkbox" bind:checked={control.allow_forced} data-testid="sg-forced" />
+        {t('device.sg_forced')}
+      </label>
+      <p class="hint">{t('device.sg_forced_hint')}</p>
     {:else if control.kind === 'setpoint'}
       <NumberField
         label={t('device.shift_max')}

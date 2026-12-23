@@ -30,9 +30,34 @@ const LOADERS: Partial<Record<Locale, () => Promise<Catalogue>>> = {
 
 /** Make the catalogue of `locale` available (no-op for English and for loaded ones). */
 export async function loadLocale(locale: Locale): Promise<void> {
-  if (translator.loaded(locale)) return;
-  const load = LOADERS[locale];
-  if (load) translator.set(locale, await load());
+  if (!translator.loaded(locale)) {
+    const load = LOADERS[locale];
+    if (load) translator.set(locale, await load());
+  }
+  if (rolesWanted) await loadRoles(locale);
+}
+
+const ROLE_LOADERS: Record<Locale, () => Promise<{ default: Catalogue }>> = {
+  en: () => import('./locales/en.json?roles'),
+  de: () => import('./locales/de.json?roles'),
+};
+const rolesLoaded: Partial<Record<Locale, boolean>> = {};
+let rolesWanted = false;
+
+async function loadRoles(locale: Locale): Promise<void> {
+  if (rolesLoaded[locale]) return;
+  translator.extend(locale, (await ROLE_LOADERS[locale]()).default);
+  rolesLoaded[locale] = true;
+  i18n.loaded += 1;
+}
+
+/**
+ * The descriptions of the template roles, for the views that map entities (setup, settings):
+ * a lazy chunk of the active language, and of every language chosen afterwards.
+ */
+export function loadRoleTexts(): Promise<void> {
+  rolesWanted = true;
+  return loadRoles(i18n.locale);
 }
 
 function initialLocale(): Locale {
@@ -60,7 +85,7 @@ class I18n {
       this.locale = locale;
       if (typeof document !== 'undefined') document.documentElement.lang = locale;
     };
-    if (translator.loaded(locale)) apply();
+    if (translator.loaded(locale) && (!rolesWanted || rolesLoaded[locale])) apply();
     else void loadLocale(locale).then(apply, () => undefined);
   }
 }
@@ -103,7 +128,8 @@ export function tDynamic(
   fallback: MessageKey = 'reason.unknown',
 ): string {
   void i18n.loaded;
-  if (!translator.has(key)) return translator.render(i18n.locale, fallback, { key });
+  if (!translator.has(key) && !translator.has(key, i18n.locale))
+    return translator.render(i18n.locale, fallback, { key });
   return translator.render(i18n.locale, key, args);
 }
 

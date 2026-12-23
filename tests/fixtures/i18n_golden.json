@@ -1815,6 +1815,24 @@
  },
  {
   "lang": "en",
+  "key": "device.setup",
+  "args": {},
+  "expected": "Before you start"
+ },
+ {
+  "lang": "en",
+  "key": "device.sg_forced",
+  "args": {},
+  "expected": "Allow SG-Ready state 4 (switch-on command)"
+ },
+ {
+  "lang": "en",
+  "key": "device.sg_forced_hint",
+  "args": {},
+  "expected": "The heat pump then raises its set-points by what its own controller is set to. SunCore still stops at your comfort maximum."
+ },
+ {
+  "lang": "en",
   "key": "device.shift_hint",
   "args": {},
   "expected": "How far SunCore may move the set-point from your own setting."
@@ -11090,6 +11108,24 @@
   "key": "device.save",
   "args": {},
   "expected": "Gerät speichern"
+ },
+ {
+  "lang": "de",
+  "key": "device.setup",
+  "args": {},
+  "expected": "Vor dem Start"
+ },
+ {
+  "lang": "de",
+  "key": "device.sg_forced",
+  "args": {},
+  "expected": "SG-Ready-Zustand 4 (Einschaltbefehl) erlauben"
+ },
+ {
+  "lang": "de",
+  "key": "device.sg_forced_hint",
+  "args": {},
+  "expected": "Die Wärmepumpe hebt dann ihre Sollwerte um den an ihr eingestellten Betrag an. SunCore beendet das weiterhin an deinem Komfortmaximum."
  },
  {
   "lang": "de",

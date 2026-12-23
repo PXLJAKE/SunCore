@@ -49,8 +49,13 @@ a template only tested in the simulator has never run against real hardware.
 
 | Id | Kind | Name | Integration / platforms | Capabilities | Tested with | Unverified |
 | --- | --- | --- | --- | --- | --- | --- |
+| `alpha_innotec.luxtronik_dhw` | device | Luxtronik heat pump hot water (alpha innotec, Novelan) | `luxtronik2` | `power_measured`, `temperature_setpoint` | not tested on hardware | 3 |
+| `alpha_innotec.sg_ready` | device | alpha innotec heat pump, Luxtronik (SG-Ready contacts) | any | `power_measured`, `sg_ready` | not tested on hardware | 6 |
+| `atlantic.overkiz_dhw` | device | Atlantic/Thermor heat-pump water heater (Overkiz) | `overkiz` | `power_measured`, `temperature_setpoint` | not tested on hardware | 4 |
+| `bosch.sg_ready` | device | Bosch Compress heat pump (SG-Ready contacts) | any | `power_measured`, `sg_ready` | not tested on hardware | 4 |
 | `evcc.loadpoint` | device | evcc loadpoint (MQTT) | any | `ev_charging` | not tested on hardware | 9 |
 | `generic.climate` | device | Generic climate device | any | `energy_counter`, `hvac_modes`, `power_measured`, `temperature_setpoint` | not tested on hardware | 3 |
+| `generic.heat_pump_dhw_number` | device | Heat pump hot water set-point (number entity) | any | `power_measured`, `temperature_setpoint` | not tested on hardware | 3 |
 | `generic.heat_pump_dhw_setpoint` | device | Heat pump hot-water set-point (water heater entity) | any | `power_measured`, `temperature_setpoint` | not tested on hardware | 4 |
 | `generic.heat_pump_sg_ready` | device | Heat pump with SG-Ready contacts (two switches) | any | `power_measured`, `sg_ready` | not tested on hardware | 6 |
 | `generic.number_load` | device | Load with a number entity | any | `power_measured`, `power_setpoint` | not tested on hardware | 3 |
@@ -62,6 +67,20 @@ a template only tested in the simulator has never run against real hardware.
 | `generic.water_heater_relays` | device | Water heater with 1-3 relays | any | `power_measured`, `power_setpoint` | not tested on hardware | 7 |
 | `generic.water_heater_steps` | device | Water heater with power levels (select entity) | any | `power_measured`, `power_setpoint` | not tested on hardware | 7 |
 | `lg.thinq_climate` | device | LG ThinQ air conditioner | `lg_thinq` | `energy_counter`, `fan_modes`, `hvac_modes`, `power_measured`, `preset_modes`, `temperature_setpoint` | not tested on hardware | 7 |
+| `lg.thinq_heat_pump_dhw` | device | LG heat pump hot water (ThinQ) | `lg_thinq` | `power_measured`, `temperature_setpoint` | not tested on hardware | 3 |
+| `midea.dhw` | device | Midea heat pump hot water | `midea` | `power_measured`, `temperature_setpoint` | not tested on hardware | 4 |
+| `mitsubishi.melcloud_dhw` | device | Mitsubishi Ecodan hot water (MELCloud) | `melcloud`, `melcloud_home` | `power_measured`, `temperature_setpoint` | not tested on hardware | 3 |
+| `mitsubishi.sg_ready` | device | Mitsubishi Ecodan heat pump (SG-Ready contacts) | any | `power_measured`, `sg_ready` | not tested on hardware | 3 |
+| `nibe.sg_ready` | device | NIBE heat pump (SG-Ready contacts) | any | `power_measured`, `sg_ready` | not tested on hardware | 3 |
+| `qube.dhw` | device | Qube heat pump hot water | `hr_energy_qube` | `power_measured`, `temperature_setpoint` | not tested on hardware | 2 |
+| `samsung.ehs_dhw` | device | Samsung EHS heat pump hot water (SmartThings) | `smartthings` | `power_measured`, `temperature_setpoint` | not tested on hardware | 3 |
+| `stiebel_eltron.isg_dhw` | device | Stiebel Eltron heat pump hot water (ISG) | `stiebel_eltron_isg` | `power_measured`, `temperature_setpoint` | not tested on hardware | 4 |
+| `stiebel_eltron.sg_ready` | device | Stiebel Eltron heat pump (SG-Ready contacts) | any | `power_measured`, `sg_ready` | not tested on hardware | 3 |
+| `vaillant.mypyllant_dhw` | device | Vaillant heat pump hot water (myVAILLANT) | `mypyllant` | `power_measured`, `temperature_setpoint` | not tested on hardware | 4 |
+| `vaillant.sg_ready` | device | Vaillant heat pump (SG-Ready contacts) | any | `power_measured`, `sg_ready` | not tested on hardware | 3 |
+| `viessmann.vicare_dhw` | device | Viessmann heat pump hot water (ViCare) | `vicare` | `power_measured`, `temperature_setpoint` | not tested on hardware | 3 |
+| `wolf.dhw_setpoint` | device | Wolf heat pump hot water (ism7mqtt or HeatWrite) | `heatwrite`, `mqtt` | `power_measured`, `temperature_setpoint` | not tested on hardware | 5 |
+| `wolf.sg_ready` | device | Wolf heat pump (SG-Ready contacts) | any | `power_measured`, `sg_ready` | not tested on hardware | 4 |
 
 ## Batteries
 

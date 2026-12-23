@@ -126,6 +126,7 @@ from suncore.devices.battery.kostal_modbus import REASON_SETPOINT_SETTLING
 from suncore.devices.drivers import (
     ClimateDriver,
     NumberDriver,
+    NumberSetpointDriver,
     WaterHeaterDriver,
     create_driver,
 )
@@ -453,7 +454,7 @@ class ControlStack:
             setpoint_steps={
                 k: v.effective_step_c
                 for k, v in self.drivers.items()
-                if isinstance(v, ClimateDriver | WaterHeaterDriver)
+                if isinstance(v, ClimateDriver | WaterHeaterDriver | NumberSetpointDriver)
             },
             power_snaps={
                 k: v.snap_power_w for k, v in self.drivers.items() if isinstance(v, NumberDriver)

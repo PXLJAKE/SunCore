@@ -981,6 +981,20 @@
           "title": "Schema Version",
           "type": "integer"
         },
+        "setup": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Setup"
+        },
         "source": {
           "items": {
             "$ref": "#/$defs/SourceRef"

@@ -32,8 +32,9 @@ from suncore.planner.run import run
 from suncore.sim.devices import HeatPumpParams, SimHeatPump
 from suncore.sim.planner_flex import heat_pump, outdoor
 from suncore.sim.planner_scenarios import SUMMER, TZ, Situation, situation_inputs
-from suncore.sim.runner import RunResult
-from tests.sim.helpers import run_named
+from suncore.sim.runner import RunResult, ScenarioRunner
+from suncore.sim.scenario import load_scenario
+from tests.sim.helpers import run_named, run_scenario
 
 pytestmark = pytest.mark.simulator
 
@@ -131,8 +132,9 @@ def test_sg_ready_in_shadow_mode_writes_nothing() -> None:
 # --- set-point lift ----------------------------------------------------------------------------
 
 
-def test_dhw_lift_stays_between_the_user_target_and_the_comfort_maximum() -> None:
-    result, runner = run_named("heat_pump_dhw_lift")
+@pytest.mark.parametrize("scenario", ["heat_pump_dhw_lift", "heat_pump_dhw_number_lift"])
+def test_dhw_lift_stays_between_the_user_target_and_the_comfort_maximum(scenario: str) -> None:
+    result, runner = run_named(scenario)
     sim = runner.sim_devices["dhw"]
     assert isinstance(sim, SimHeatPump)
     assert result.of_kind(DecisionKind.REJECTED) == []
@@ -152,6 +154,93 @@ def test_dhw_lift_stays_between_the_user_target_and_the_comfort_maximum() -> Non
     ]
     assert during
     assert during[-1].setpoint_c == 50.0
+    if scenario == "heat_pump_dhw_number_lift":  # one step of 5 K: few writes
+        assert {a.setpoint_c for a in lifts if isinstance(a, SetpointAction)} == {50.0, 55.0}
+
+
+@pytest.mark.parametrize("scenario", ["heat_pump_dhw_lift", "heat_pump_dhw_number_lift"])
+@pytest.mark.parametrize("path", ["emergency_stop", "shutdown", "crash"])
+def test_a_slow_read_back_never_leaves_the_lift_standing(scenario: str, path: str) -> None:
+    """Safety review B1: the integration reports a new set-point four minutes late (ism7mqtt, cloud
+    polling). Stopping right after the lift must still restore the user's 50 °C physically."""
+    base = load_scenario(scenario)
+    device = base.devices[0]
+    slow = device.model_copy(
+        update={"physics": device.physics.model_copy(update={"push_delay_s": 240.0})}
+    )
+    seen: dict[str, float] = {}
+
+    def target(r: ScenarioRunner) -> float:
+        sim = r.sim_devices["dhw"]
+        assert isinstance(sim, SimHeatPump)
+        return sim.target_c
+
+    async def stop(r: ScenarioRunner) -> None:
+        while target(r) == 50.0:
+            await r.vt.sleep(1.0)
+        assert r.stack is not None
+        seen["lifted"] = target(r)
+        if path == "emergency_stop":
+            await r.stack.gate.emergency_stop()
+        elif path == "shutdown":
+            await r.stack.shutdown()
+        else:
+            await r.stack.crash()
+            r.stack = r.new_stack()
+            await r.stack.start()
+            await r.stack.gate.emergency_stop()  # no new lift: only the recovery is judged
+        await r.vt.sleep(10.0)
+        seen["after"] = target(r)
+
+    run_scenario(
+        base.model_copy(update={"devices": (slow,)}),
+        duration_s=1500,
+        setup=lambda r: r.at(5, stop),
+    )
+    assert seen["lifted"] > 50.0
+    assert seen["after"] == 50.0
+
+
+@pytest.mark.parametrize("scenario", ["heat_pump_dhw_lift", "heat_pump_dhw_number_lift"])
+def test_a_takeover_never_adopts_suncores_own_lift_as_the_users_base(scenario: str) -> None:
+    """Safety review N1: stop and clear while Home Assistant still reports the lift. The next
+    takeover waits for the released value; every later stop gives back the user's 48 °C."""
+    base = load_scenario(scenario)
+    device = base.devices[0]
+    physics = device.physics.model_copy(update={"push_delay_s": 240.0, "initial_target_c": 48.0})
+    slow = device.model_copy(update={"physics": physics})
+    seen: list[float] = []
+    bases: set[float | None] = set()
+
+    async def go(r: ScenarioRunner) -> None:
+        sim = r.sim_devices["dhw"]
+        assert isinstance(sim, SimHeatPump)
+        assert r.stack is not None
+        while sim.target_c == 48.0:
+            await r.vt.sleep(1.0)
+        await r.vt.sleep(270.0)  # the lift is reported by now
+        await r.stack.gate.emergency_stop()
+        await r.vt.sleep(10.0)
+        seen.append(sim.target_c)
+        await r.stack.gate.clear_emergency_stop()
+        while (runtime := r.stack.gate.runtime_of("dhw")) is None or not runtime.under_control:
+            await r.vt.sleep(5.0)
+        await r.vt.sleep(400.0)
+        runtime = r.stack.gate.runtime_of("dhw")
+        assert runtime is not None
+        assert isinstance(runtime.baseline, SetpointAction)
+        bases.update({runtime.baseline.setpoint_c, runtime.base_setpoint_c})
+        await r.stack.gate.emergency_stop()
+        await r.vt.sleep(10.0)
+        seen.append(sim.target_c)
+
+    run_scenario(
+        base.model_copy(update={"devices": (slow,), "clouds": ()}),
+        duration_s=3600,
+        setup=lambda r: r.at(5, go),
+    )
+    assert seen == [48.0, 48.0]
+    assert bases == {48.0}
 
 
 # --- the thermal pipeline: history -> fit -> plan ------------------------------------------------

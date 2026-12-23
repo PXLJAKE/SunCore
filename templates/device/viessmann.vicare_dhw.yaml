@@ -1,0 +1,60 @@
+# yaml-language-server: $schema=../schema/device.schema.json
+# Viessmann through the core integration `vicare`. The number `dhw_temperature` is the configured
+# hot-water temperature with the device's own min and max; the integration's `water_heater` shows the
+# currently desired temperature and a fixed range of 10-60 °C, so the number is used.
+id: viessmann.vicare_dhw
+kind: device
+schema_version: 1
+name: template.viessmann.vicare_dhw.name
+source:
+  - title: "home-assistant/core 2026.12.3 (PyPI wheel) vicare/number.py (dhw_temperature: °C, step 1, min/max from the device)"
+    url: "https://github.com/home-assistant/core/blob/2026.12.3/homeassistant/components/vicare/number.py"
+    date: 2026-12-23
+  - title: "home-assistant/core 2026.12.3 (PyPI wheel) vicare/sensor.py (compressor_power, kW)"
+    url: "https://github.com/home-assistant/core/blob/2026.12.3/homeassistant/components/vicare/sensor.py"
+    date: 2026-12-23
+tested_with: []
+capabilities: [temperature_setpoint, power_measured]
+unverified:
+  - "Never run against hardware."
+  - "The cloud is polled every 60 s and limits the number of calls per day; the limit was not checked."
+  - "One lift of 5 K, the comfort band 45-55 °C, settle_s and the run and pause times are SunCore's design defaults."
+device_kind: heat_pump
+roles:
+  setpoint:
+    matcher:
+      domain: number
+      platforms: [vicare]
+      translation_key: dhw_temperature
+      device_class: temperature
+      units: ["°C"]
+    description: template.generic.heat_pump_dhw_number.role.setpoint
+  power:
+    required: false
+    same_device_as: setpoint
+    matcher:
+      domain: sensor
+      platforms: [vicare]
+      translation_key: compressor_power
+      device_class: power
+      units: [W, kW]
+    description: template.generic.heat_pump_dhw_setpoint.role.power
+defaults:
+  power_model:
+    kind: nominal
+  # One step: few writes (cloud quotas, controllers that store set-points in an EEPROM).
+  control:
+    kind: setpoint
+    role: setpoint
+    shift_max_c: 5
+    step_c: 5
+  settle_s: 120
+  min_run_s: 1200
+  min_pause_s: 600
+  max_switches_per_hour: 3
+  hysteresis_w: 200
+  hysteresis_delay_s: 120
+  comfort:
+    min_c: 45
+    max_c: 55
+  thermal: {}
