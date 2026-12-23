@@ -263,6 +263,26 @@ async def test_an_unproven_manual_write_over_a_confirmed_charge_ends_with_the_wi
     assert len(r.battery.released) == 1
 
 
+@pytest.mark.parametrize("verified", [False, True])
+async def test_a_late_manual_charge_over_a_lock_ends_with_the_wish(verified: bool) -> None:
+    r, wish = with_manual(setpoint_verified=verified)
+    r.plans["now"] = plan(discharge_lock=True)
+    manual, wish["now"] = wish["now"], None
+    lock = await r.submit(BatteryAction(max_discharge_w=0))
+    assert lock.kind is DecisionKind.ACCEPTED, keys(lock)
+    await r.tick(60)
+    wish["now"] = manual
+    r.battery.silent_fail = True
+    assert (await r.submit(CHARGE, origin=Origin.USER)).kind is DecisionKind.FAILED
+    await r.tick()
+    assert r.battery.released == []  # the user still wants it
+    assert r.battery.state is not None
+    r.battery.state = r.battery.state.model_copy(update={"grid_charge_w": 3000.0})
+    wish["now"] = None
+    await r.tick()
+    assert len(r.battery.released) == 1
+
+
 async def test_confirming_what_the_manual_charge_already_does_keeps_it() -> None:
     r, wish = with_manual(setpoint_verified=False)
     r.plans["now"] = plan(grid_charge_max_w=3000)

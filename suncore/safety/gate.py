@@ -1580,6 +1580,8 @@ class SafetyGate:
             else:
                 violations = lease_violations(ctx)
                 reason = violations[0] if violations else None
+        if reason is None:
+            reason = self._pending_charge_ended(actuator, runtime, now)
         if reason is not None:
             return await self.release_device(BATTERY_ASSET_ID, reason, origin=Origin.SAFETY)
         if runtime.pending_action is None and runtime.last_written is not None:
@@ -1602,6 +1604,23 @@ class SafetyGate:
                 log.warning("safety.battery_heartbeat_failed", error=str(exc)[:200])
                 await self._count_failure(BATTERY_ASSET_ID, now)
         return None
+
+    def _pending_charge_ended(
+        self, actuator: BatteryActuator, runtime: DeviceRuntime, now: datetime
+    ) -> Reason | None:
+        """Why a charge whose write was never read back has to be released (``None`` = it may
+        stay). It may still start late or have started in part, while the lease judges the older
+        confirmed state, for example a discharge lock."""
+        pending = runtime.pending_action
+        if not isinstance(pending, BatteryAction) or runtime.last_written is None:
+            return None  # without a confirmed state the lease has judged the pending one itself
+        ctx = self._battery_context(pending, actuator, runtime.baseline, now)
+        if grid_charge_w(ctx) <= 0 or manual_grant(ctx) is not None:
+            return None
+        if self._setpoint_unverified(pending) or ctx.band is None or not ctx.plan_fresh:
+            return REASON_BATTERY_PLAN_ENDED
+        violations = lease_violations(ctx)
+        return violations[0] if violations else None
 
     async def _battery_override(
         self, actuator: BatteryActuator, runtime: DeviceRuntime, now: datetime
