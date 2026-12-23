@@ -321,6 +321,73 @@ async def test_a_confirmed_unmeasured_charge_goes_on_with_the_plan() -> None:
     assert r.battery.released == []
 
 
+async def _confirmed_plan(battery: FakeBattery | None = None) -> Any:
+    r, wish = with_manual(setpoint_verified=False, battery=battery)
+    wish["now"] = None
+    r.plans["now"] = plan(grid_charge_max_w=3000)
+    proposal = await r.submit(BatteryAction(grid_charge_w=2000))
+    await r.gate.confirm(proposal.intent.id)
+    return r, wish
+
+
+async def test_a_changed_proposal_replaces_the_confirmed_charge_while_the_loop_runs() -> None:
+    r, _ = await _confirmed_plan()
+    await r.tick(60)
+    changed = await r.submit(CHARGE)
+    assert changed.kind is DecisionKind.PROPOSED
+
+    async def settle(_seconds: float) -> None:
+        await r.gate.poll()
+
+    r.gate._sleep = settle
+    decision = await r.gate.confirm(changed.intent.id)
+    assert decision is not None
+    assert decision.kind is DecisionKind.ACCEPTED, keys(decision)
+    await r.tick()
+    assert r.battery.released == []
+
+
+@pytest.mark.parametrize("over_a_running_charge", [False, True])
+async def test_a_confirmed_charge_that_reads_back_late_may_start(
+    over_a_running_charge: bool,
+) -> None:
+    if over_a_running_charge:
+        r, _ = await _confirmed_plan()
+        await r.tick(60)
+        r.battery.silent_fail = True
+        proposal = await r.submit(CHARGE)
+        decision = await r.gate.confirm(proposal.intent.id)
+        assert decision is not None
+        assert decision.kind is DecisionKind.FAILED
+    else:
+        r, _ = await _confirmed_plan(FakeBattery(silent_fail=True))
+    await r.tick()
+    assert r.battery.released == []
+    r.plans["now"] = plan()  # the plan no longer wants it: a late start must not stay behind
+    await r.tick()
+    assert len(r.battery.released) == 1
+
+
+async def test_a_manual_charge_during_the_settle_wait_ends_with_the_wish() -> None:
+    """A manual write overtakes the read-back of a confirmed one and must not inherit its word."""
+    r, wish = with_manual(setpoint_verified=False)
+    r.plans["now"] = plan(grid_charge_max_w=3000)
+    manual, wish["now"] = wish["now"], None
+    proposal = await r.submit(BatteryAction(grid_charge_w=2000))
+
+    async def settle(_seconds: float) -> None:
+        if wish["now"] is None:
+            wish["now"] = manual
+            await r.submit(CHARGE, origin=Origin.USER)
+
+    r.gate._sleep = settle
+    await r.gate.confirm(proposal.intent.id)
+    assert len(r.battery.applied) == 2
+    wish["now"] = None
+    await r.tick()
+    assert len(r.battery.released) == 1
+
+
 def test_the_band_does_not_widen_the_users_power() -> None:
     band = BatteryBand(grid_charge_max_w=9000)
     more = BatteryAction(grid_charge_w=6000)
