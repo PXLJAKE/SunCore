@@ -2611,7 +2611,7 @@
   "template.bosch.sg_ready.name": "Bosch Compress heat pump (SG-Ready contacts)",
   "template.bosch.sg_ready.setup": "Contact A is SG1, contact B is SG2. The terminals differ per series: check the installation manual.",
   "template.alpha_innotec.sg_ready.name": "alpha innotec heat pump, Luxtronik (SG-Ready contacts)",
-  "template.alpha_innotec.sg_ready.setup": "Close contact B (EVU 2) and leave contact A (EVU 1) open before you start: on the Luxtronik that is normal operation. Then activate Smart Grid in the system settings and set the hot water increase.",
+  "template.alpha_innotec.sg_ready.setup": "Close contact B (EVU 2) and leave contact A (EVU 1) open before you start: on the Luxtronik that is normal operation. A closed with B open locks the heat pump. Then activate Smart Grid in the system settings and set the hot water increase.",
   "template.generic.heat_pump_dhw_number.name": "Heat pump hot water set-point (number entity)",
   "template.wolf.dhw_setpoint.name": "Wolf heat pump hot water (ism7mqtt or HeatWrite)",
   "template.wolf.dhw_setpoint.setup": "Needs an ISM7 module with ism7mqtt or HeatWrite; Home Assistant's own Wolf integration can only read. Choose “Warmwassersolltemperatur eingestellt”.",

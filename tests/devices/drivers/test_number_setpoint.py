@@ -51,6 +51,32 @@ async def test_lift_writes_number_set_value_and_release_restores() -> None:
     assert ha.sent[-1][3] == {"value": 48.5}  # the user's own value, even off the step grid
 
 
+async def test_a_stale_reported_value_never_suppresses_the_way_back() -> None:
+    """The integration still reports 50 minutes after 55 was written (safety review B1)."""
+    driver, ha = make()
+    await driver.apply(intent(UP, "dhw"))
+    back = SetpointAction(setpoint_c=50.0, base_c=50.0)
+    await driver.apply(intent(back, "dhw"))
+    await driver.release(back)
+    assert [c[3] for c in ha.sent] == [{"value": 55.0}, {"value": 50.0}, {"value": 50.0}]
+    # a fresh driver (restart after a crash) knows nothing of the 55 and sends anyway
+    fresh = create_driver(number_device(), write=ha.write, states=ha.lookup)
+    await fresh.release(back)
+    assert len(ha.sent) == 4
+
+
+@pytest.mark.parametrize(
+    "attrs", [{"min": None}, {"max": None}, {"max": 49.0}, {"min": 51.0}], ids=str
+)
+async def test_no_lift_without_a_range_that_holds_the_base(attrs: dict[str, object]) -> None:
+    driver, ha = make(**attrs)
+    with pytest.raises(WriteRefusedError):
+        await driver.apply(intent(UP, "dhw"))
+    assert ha.calls == []
+    await driver.release(SetpointAction(setpoint_c=50.0, base_c=50.0))
+    assert ha.sent[-1][3] == {"value": 50.0}  # giving back is always possible
+
+
 async def test_lift_is_clamped_to_the_entity_and_snapped_toward_the_base() -> None:
     driver, ha = make(max=53.0)
     await driver.apply(intent(SetpointAction(setpoint_c=58.0, base_c=50.0), "dhw"))

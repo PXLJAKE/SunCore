@@ -23,7 +23,7 @@ a template only tested in the simulator has never run against real hardware.
 | Id | Kind | Name | Integration / platforms | Capabilities | Tested with | Unverified |
 | --- | --- | --- | --- | --- | --- | --- |
 | `alpha_innotec.luxtronik_dhw` | device | Luxtronik heat pump hot water (alpha innotec, Novelan) | `luxtronik2` | `power_measured`, `temperature_setpoint` | not tested on hardware | 3 |
-| `alpha_innotec.sg_ready` | device | alpha innotec heat pump, Luxtronik (SG-Ready contacts) | any | `power_measured`, `sg_ready` | not tested on hardware | 4 |
+| `alpha_innotec.sg_ready` | device | alpha innotec heat pump, Luxtronik (SG-Ready contacts) | any | `power_measured`, `sg_ready` | not tested on hardware | 6 |
 | `atlantic.overkiz_dhw` | device | Atlantic/Thermor heat-pump water heater (Overkiz) | `overkiz` | `power_measured`, `temperature_setpoint` | not tested on hardware | 4 |
 | `bosch.sg_ready` | device | Bosch Compress heat pump (SG-Ready contacts) | any | `power_measured`, `sg_ready` | not tested on hardware | 4 |
 | `evcc.loadpoint` | device | evcc loadpoint (MQTT) | any | `ev_charging` | not tested on hardware | 9 |

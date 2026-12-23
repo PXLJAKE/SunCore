@@ -15,7 +15,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from suncore.core.battery import BATTERY_ASSET_ID, BatterySettings
-from suncore.core.devices import DeviceConfig
+from suncore.core.devices import DeviceConfig, SgReadyControl
 from suncore.core.site import SiteConfig
 
 
@@ -30,6 +30,9 @@ class DeviceIdentity:
     behaviour_confirmed: bool = False
     """Plan §0 decision 17: confirming (or withdrawing) the vendor behaviour makes it a new
     device for the safety layer (back to shadow)."""
+    allow_forced: bool = False
+    """SG-Ready state 4 (forced on): allowing it lets SunCore write a state the user has never
+    seen it write, so it counts as a new device too."""
 
 
 def device_identity(device: DeviceConfig) -> DeviceIdentity:
@@ -38,19 +41,21 @@ def device_identity(device: DeviceConfig) -> DeviceIdentity:
         template_id=device.template_id,
         entities=frozenset((role, ref.entity_id) for role, ref in device.entities.items()),
         behaviour_confirmed=device.behaviour_confirmed,
+        allow_forced=isinstance(device.control, SgReadyControl) and device.control.allow_forced,
     )
 
 
 def identity_parts(identity: DeviceIdentity) -> list[object]:
-    """The identity as JSON-able parts (template, sorted entities, a confirmation marker).
+    """The identity as JSON-able parts (template, sorted entities, markers).
 
-    The marker is appended only when ``behaviour_confirmed`` is true, so tokens and stored
-    fingerprints of every pre-Phase-6 device stay byte-identical (no device drops to shadow
-    on the update).
+    A marker is appended only when its flag is true, so tokens and stored fingerprints of
+    every device without the flag stay byte-identical (no device drops to shadow on the update).
     """
     parts: list[object] = [identity.template_id, sorted(identity.entities)]
     if identity.behaviour_confirmed:
         parts.append("behaviour_confirmed")
+    if identity.allow_forced:
+        parts.append("allow_forced")
     return parts
 
 

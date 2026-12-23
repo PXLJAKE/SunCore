@@ -19,6 +19,8 @@ capabilities: [sg_ready, power_measured]
 unverified:
   - "Never run against hardware; the contact mapping comes from the source above."
   - "Other brands with a Luxtronik controller (for example Novelan) are assumed to match but were not checked."
+  - "If only contact B opens during raised operation (1:1), 1:0 selects the utility lock: no heating or hot water until B closes. SunCore cannot repair this."
+  - "Use one relay module for both contacts; B on the normally closed side needs an inverted switch entity."
   - "If the relays lose power, both contacts open and the heat pump runs lowered until they are back."
   - "Dwell, run and pause times and the comfort band 45-55 °C are SunCore's design defaults, not the manufacturer's."
 device_kind: heat_pump

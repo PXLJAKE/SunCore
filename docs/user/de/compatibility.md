@@ -23,7 +23,7 @@ Schattenmodus, und eine Vorlage, die nur im Simulator getestet wurde, lief nie a
 | Id | Art | Name | Integration / Plattformen | Fähigkeiten | Getestet mit | Ungeprüft |
 | --- | --- | --- | --- | --- | --- | --- |
 | `alpha_innotec.luxtronik_dhw` | device | Luxtronik-Wärmepumpe Warmwasser (alpha innotec, Novelan) | `luxtronik2` | `power_measured`, `temperature_setpoint` | nicht auf Hardware getestet | 3 |
-| `alpha_innotec.sg_ready` | device | alpha-innotec-Wärmepumpe, Luxtronik (SG-Ready-Kontakte) | beliebig | `power_measured`, `sg_ready` | nicht auf Hardware getestet | 4 |
+| `alpha_innotec.sg_ready` | device | alpha-innotec-Wärmepumpe, Luxtronik (SG-Ready-Kontakte) | beliebig | `power_measured`, `sg_ready` | nicht auf Hardware getestet | 6 |
 | `atlantic.overkiz_dhw` | device | Atlantic-/Thermor-Warmwasser-Wärmepumpe (Overkiz) | `overkiz` | `power_measured`, `temperature_setpoint` | nicht auf Hardware getestet | 4 |
 | `bosch.sg_ready` | device | Bosch-Compress-Wärmepumpe (SG-Ready-Kontakte) | beliebig | `power_measured`, `sg_ready` | nicht auf Hardware getestet | 4 |
 | `evcc.loadpoint` | device | evcc-Ladepunkt (MQTT) | beliebig | `ev_charging` | nicht auf Hardware getestet | 9 |

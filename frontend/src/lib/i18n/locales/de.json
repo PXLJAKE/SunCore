@@ -2611,7 +2611,7 @@
   "template.bosch.sg_ready.name": "Bosch-Compress-Wärmepumpe (SG-Ready-Kontakte)",
   "template.bosch.sg_ready.setup": "Kontakt A ist SG1, Kontakt B ist SG2. Die Klemmen unterscheiden sich je Baureihe: siehe Installationsanleitung.",
   "template.alpha_innotec.sg_ready.name": "alpha-innotec-Wärmepumpe, Luxtronik (SG-Ready-Kontakte)",
-  "template.alpha_innotec.sg_ready.setup": "Vor dem Start Kontakt B (EVU 2) schließen und Kontakt A (EVU 1) offen lassen: Das ist bei der Luxtronik der Normalbetrieb. Dann Smart Grid in den Systemeinstellungen aktivieren und die Erhöhung für Warmwasser einstellen.",
+  "template.alpha_innotec.sg_ready.setup": "Vor dem Start Kontakt B (EVU 2) schließen und Kontakt A (EVU 1) offen lassen: Das ist bei der Luxtronik der Normalbetrieb. A geschlossen und B offen sperrt die Wärmepumpe. Dann Smart Grid in den Systemeinstellungen aktivieren und die Erhöhung für Warmwasser einstellen.",
   "template.generic.heat_pump_dhw_number.name": "Warmwasser-Sollwert der Wärmepumpe (Zahlen-Entität)",
   "template.wolf.dhw_setpoint.name": "Wolf-Wärmepumpe Warmwasser (ism7mqtt oder HeatWrite)",
   "template.wolf.dhw_setpoint.setup": "Braucht ein ISM7-Modul mit ism7mqtt oder HeatWrite; die Wolf-Integration von Home Assistant kann nur lesen. „Warmwassersolltemperatur eingestellt“ auswählen.",

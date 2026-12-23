@@ -56,6 +56,10 @@ template: `generic.heat_pump_sg_ready` for contacts, `generic.heat_pump_dhw_setp
   above 0 K and tick "Allow SG-Ready state 4".
 - **alpha innotec / Luxtronik:** both contacts open is *lowered* operation there. Normal operation
   needs contact B closed, so close it before you start and do not use the generic template.
+  **A closed with B open is the utility lock:** if relay B alone fails during raised operation, heating
+  and hot water stay off until B closes again, and SunCore cannot repair that. Use one relay module for
+  both contacts. Safer still is B on the normally closed (NC) side of its relay with an inverted switch
+  entity: without power the heat pump then runs normally.
 - **Bosch, Vaillant, alpha innotec:** the templates offer no state 4. Vaillant does not support it,
   on the Compress AWEi the same contacts are the utility lock, and on the Luxtronik the raised
   operation is already the top state.

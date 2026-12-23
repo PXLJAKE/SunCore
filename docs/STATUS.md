@@ -21,6 +21,12 @@ sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
   lift. Scenario `heat_pump_dhw_number_lift`.
 - Template field `setup` (i18n key) for settings on the device itself; `allow_forced` (SG state 4) is a
   checkbox in the device editor, off by default.
+- `control-safety` review, round 1 rejected `95296cf`; fixed: a write or release skipped because the
+  integration still reported the old target (now a release is always sent, in both set-point drivers;
+  tested with a 240 s late read-back), a lift clamped below the user's base, `allow_forced` missing in
+  the device identity (allowing or withdrawing state 4 puts the device back to shadow), and the
+  Luxtronik utility lock when only contact B opens (documented, not repairable by SunCore).
+- Open: `ClimateDriver` still skips a release when the reported set-point equals the baseline.
 - `UNVERIFIED`: everything on hardware. Read from READMEs or third-party guides only: `mypyllant`,
   `luxtronik2`, `stiebel_eltron_isg`, HeatWrite, the Vaillant and Stiebel Eltron contact tables. Not
   offered for lack of a readable source: Daikin (reports say the tank target is sometimes ignored),

@@ -32,8 +32,9 @@ from suncore.planner.run import run
 from suncore.sim.devices import HeatPumpParams, SimHeatPump
 from suncore.sim.planner_flex import heat_pump, outdoor
 from suncore.sim.planner_scenarios import SUMMER, TZ, Situation, situation_inputs
-from suncore.sim.runner import RunResult
-from tests.sim.helpers import run_named
+from suncore.sim.runner import RunResult, ScenarioRunner
+from suncore.sim.scenario import load_scenario
+from tests.sim.helpers import run_named, run_scenario
 
 pytestmark = pytest.mark.simulator
 
@@ -155,6 +156,49 @@ def test_dhw_lift_stays_between_the_user_target_and_the_comfort_maximum(scenario
     assert during[-1].setpoint_c == 50.0
     if scenario == "heat_pump_dhw_number_lift":  # one step of 5 K: few writes
         assert {a.setpoint_c for a in lifts if isinstance(a, SetpointAction)} == {50.0, 55.0}
+
+
+@pytest.mark.parametrize("scenario", ["heat_pump_dhw_lift", "heat_pump_dhw_number_lift"])
+@pytest.mark.parametrize("path", ["emergency_stop", "shutdown", "crash"])
+def test_a_slow_read_back_never_leaves_the_lift_standing(scenario: str, path: str) -> None:
+    """Safety review B1: the integration reports a new set-point four minutes late (ism7mqtt, cloud
+    polling). Stopping right after the lift must still restore the user's 50 °C physically."""
+    base = load_scenario(scenario)
+    device = base.devices[0]
+    slow = device.model_copy(
+        update={"physics": device.physics.model_copy(update={"push_delay_s": 240.0})}
+    )
+    seen: dict[str, float] = {}
+
+    def target(r: ScenarioRunner) -> float:
+        sim = r.sim_devices["dhw"]
+        assert isinstance(sim, SimHeatPump)
+        return sim.target_c
+
+    async def stop(r: ScenarioRunner) -> None:
+        while target(r) == 50.0:
+            await r.vt.sleep(1.0)
+        assert r.stack is not None
+        seen["lifted"] = target(r)
+        if path == "emergency_stop":
+            await r.stack.gate.emergency_stop()
+        elif path == "shutdown":
+            await r.stack.shutdown()
+        else:
+            await r.stack.crash()
+            r.stack = r.new_stack()
+            await r.stack.start()
+            await r.stack.gate.emergency_stop()  # no new lift: only the recovery is judged
+        await r.vt.sleep(10.0)
+        seen["after"] = target(r)
+
+    run_scenario(
+        base.model_copy(update={"devices": (slow,)}),
+        duration_s=1500,
+        setup=lambda r: r.at(5, stop),
+    )
+    assert seen["lifted"] > 50.0
+    assert seen["after"] == 50.0
 
 
 # --- the thermal pipeline: history -> fit -> plan ------------------------------------------------
