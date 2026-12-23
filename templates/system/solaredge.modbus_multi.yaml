@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=../schema/system.schema.json
+# SolarEdge inverters, meters and batteries through the HACS integration `solaredge_modbus_multi`.
+# The inverter's "DC Power" includes the battery, so it is offered as PV only without a battery.
+# Meter 1 is assumed to be the grid meter.
+id: solaredge.modbus_multi
+kind: system
+schema_version: 1
+name: template.solaredge.modbus_multi.name
+brand: "SolarEdge"
+source:
+  - title: "WillCodeForCats/solaredge-modbus-multi sensor.py (AC Power, DC Power, State of Energy)"
+    url: "https://github.com/WillCodeForCats/solaredge-modbus-multi/blob/main/custom_components/solaredge_modbus_multi/sensor.py"
+    date: 2026-12-23
+  - title: "evcc solaredge-hybrid.yaml (meter W scaled by -1: + export; battery 0xE174 scaled by -1: + charging)"
+    url: "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/solaredge-hybrid.yaml"
+    date: 2026-12-23
+tested_with: []
+capabilities: []
+unverified:
+  - "Read from source only; no installation has confirmed it."
+  - "The entities have no translation key; they are matched by entity id, so renamed ones are not recognised."
+  - "Whether meter 1 is the grid meter depends on the installation."
+roles:
+  grid_power:
+    matcher:
+      domain: sensor
+      platforms: [solaredge_modbus_multi]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\..+_m1_ac_power'
+    invert_sign: true
+  pv_power:
+    matcher:
+      domain: sensor
+      platforms: [solaredge_modbus_multi]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\..+_i\d+_dc_power'
+    only_without_battery: true
+  battery_power:
+    matcher:
+      domain: sensor
+      platforms: [solaredge_modbus_multi]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\..+_b\d+_dc_power'
+  battery_soc:
+    matcher:
+      domain: sensor
+      platforms: [solaredge_modbus_multi]
+      device_class: battery
+      units: ["%"]
+      entity_id_pattern: 'sensor\..+_b\d+_state_of_energy'

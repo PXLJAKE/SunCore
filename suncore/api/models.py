@@ -126,6 +126,8 @@ class EntityCandidateOut(_Model):
     """Catalogue keys ``detect.criterion.<name>`` of the criteria that matched."""
     value: float | None
     quality: QualityName
+    suggested_invert: bool | None = None
+    """Sign setting known for this sensor from its integration; ``null`` = unknown."""
 
     @classmethod
     def from_detected(cls, e: DetectedEntity) -> EntityCandidateOut:
@@ -147,6 +149,7 @@ class EntityCandidateOut(_Model):
             criteria=list(e.criteria),
             value=e.value,
             quality=e.quality.value,
+            suggested_invert=e.suggested_invert,
         )
 
 
@@ -314,7 +317,7 @@ class TemplateSummaryOut(_Model):
     """Gallery entry of a template."""
 
     id: str
-    kind: Literal["device", "tariff", "forecast", "region", "battery", "inverter"]
+    kind: Literal["device", "tariff", "forecast", "region", "battery", "inverter", "system"]
     name: str
     """i18n key (``template.<id>.name``)."""
     origin: Literal["builtin", "user"]
@@ -402,7 +405,7 @@ class SuggestionOut(_Model):
 
 
 class EnergyPrefsOut(_Model):
-    """Energy dashboard import: suggestions only, never applied by the server."""
+    """Energy dashboard and recognised integrations: suggestions only, never applied here."""
 
     configured: bool
     suggestions: list[SuggestionOut]
@@ -414,6 +417,8 @@ class EnergyPrefsOut(_Model):
     source's ``config_entry_id`` (several entries need an explicit choice)."""
     solar_forecast_labels: dict[str, str] = Field(default_factory=dict)
     """Readable label per entry id where the device registry names one."""
+    systems: list[str] = Field(default_factory=list)
+    """Brand names of recognised integrations that contributed suggestions."""
 
     @classmethod
     def from_core(cls, e: EnergySuggestions) -> EnergyPrefsOut:
@@ -426,6 +431,7 @@ class EnergyPrefsOut(_Model):
             site=dict(e.site),
             solar_forecast_entries=list(e.solar_forecast_entries),
             solar_forecast_labels=dict(e.solar_forecast_labels),
+            systems=list(e.systems),
         )
 
 

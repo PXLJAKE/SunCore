@@ -38,11 +38,19 @@
   /** Config entries the Energy dashboard links to its solar sources (Forecast.Solar). */
   let entries = $state.raw<string[]>([]);
   let entryLabels = $state.raw<Record<string, string>>({});
-  /** Entries that plausibly belong to Forecast.Solar (all of them when none can be told apart). */
-  const shownEntries = $derived.by(() => {
+  /** Entries offered for a template: for Forecast.Solar the ones that plausibly belong to it
+   * (all of them when none can be told apart), for the generic Energy dashboard source all. */
+  const shownEntries = (templateId: string): string[] => {
+    if (templateId !== 'forecast_solar.pv') return entries;
     const plausible = entries.filter((e) => /forecast\.?solar/i.test(entryLabels[e] ?? ''));
     return plausible.length > 0 ? plausible : entries;
-  });
+  };
+  const chosenEntries = (templateId: string): string[] =>
+    wizard.forecast.configEntries[templateId] ?? [];
+  function setEntry(templateId: string, entry: string, on: boolean): void {
+    const rest = chosenEntries(templateId).filter((e) => e !== entry);
+    wizard.forecast.configEntries[templateId] = on ? [...rest, entry] : rest;
+  }
   const entryText = (e: string): string => (entryLabels[e] ? `${entryLabels[e]} (${e})` : e);
   const uid = $props.id();
 
@@ -211,33 +219,28 @@
         {/if}
         {#if on}
           {#if isEntrySource(tpl.id)}
+            {@const offered = shownEntries(tpl.id)}
+            {@const chosen = chosenEntries(tpl.id)}
+            {@const saved = chosen.filter((e) => !offered.includes(e))}
             <div class="field" data-testid="entry-field">
-              {#if shownEntries.length > 0}
-                <label for="{uid}-{tpl.id}-entry">{t('pvf.entry')}</label>
-                <select
-                  id="{uid}-{tpl.id}-entry"
-                  class="input"
-                  value={wizard.forecast.configEntries[tpl.id] ?? ''}
-                  onchange={(e) => (wizard.forecast.configEntries[tpl.id] = e.currentTarget.value)}
-                >
-                  <option value=""
-                    >{shownEntries.length === 1
-                      ? t('pvf.entry_auto')
-                      : t('pvf.entry_choose')}</option
-                  >
-                  {#each shownEntries as entry (entry)}
-                    <option value={entry}>{entryText(entry)}</option>
+              {#if offered.length > 0}
+                <div role="group" aria-label={t('pvf.entry')}>
+                  <span class="label">{t('pvf.entry')}</span>
+                  {#each [...offered, ...saved] as entry (entry)}
+                    <label class="check">
+                      <input
+                        type="checkbox"
+                        checked={chosen.includes(entry)}
+                        onchange={(e) => setEntry(tpl.id, entry, e.currentTarget.checked)}
+                      />
+                      {offered.includes(entry)
+                        ? entryText(entry)
+                        : t('pvf.entry_saved', { id: entry })}
+                    </label>
                   {/each}
-                  {#if wizard.forecast.configEntries[tpl.id] && !shownEntries.includes(wizard.forecast.configEntries[tpl.id]!)}
-                    <option value={wizard.forecast.configEntries[tpl.id]}
-                      >{t('pvf.entry_saved', {
-                        id: wizard.forecast.configEntries[tpl.id]!,
-                      })}</option
-                    >
-                  {/if}
-                </select>
+                </div>
                 <p class="hint">
-                  {t(shownEntries.length === 1 ? 'pvf.entry_only' : 'pvf.entry_hint')}
+                  {t(offered.length === 1 ? 'pvf.entry_only' : 'pvf.entry_hint')}
                 </p>
               {:else}
                 <label for="{uid}-{tpl.id}-entry">{t('pvf.entry_manual')}</label>
@@ -245,8 +248,12 @@
                   id="{uid}-{tpl.id}-entry"
                   class="input"
                   autocomplete="off"
-                  value={wizard.forecast.configEntries[tpl.id] ?? ''}
-                  oninput={(e) => (wizard.forecast.configEntries[tpl.id] = e.currentTarget.value)}
+                  value={chosen.join(', ')}
+                  oninput={(e) =>
+                    (wizard.forecast.configEntries[tpl.id] = e.currentTarget.value
+                      .split(',')
+                      .map((x) => x.trim())
+                      .filter(Boolean))}
                 />
                 <p class="hint">{t('pvf.entry_manual_hint')}</p>
               {/if}

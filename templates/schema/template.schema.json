@@ -2713,6 +2713,147 @@
       "title": "StepsControl",
       "type": "object"
     },
+    "SystemRole": {
+      "additionalProperties": false,
+      "description": "How one site role looks in an integration.\n\n``invert_sign`` is what the site configuration needs for this sensor (SunCore: grid + =\nimport, battery + = charging). ``sign_verified`` is false when no source confirms the\ndirection; the wizard then asks the user to check it. ``only_without_battery``: the PV\nsensor includes battery power, so it is only offered when the integration has no battery.",
+      "properties": {
+        "invert_sign": {
+          "default": false,
+          "title": "Invert Sign",
+          "type": "boolean"
+        },
+        "matcher": {
+          "$ref": "#/$defs/EntityMatcher"
+        },
+        "only_without_battery": {
+          "default": false,
+          "title": "Only Without Battery",
+          "type": "boolean"
+        },
+        "sign_verified": {
+          "default": true,
+          "title": "Sign Verified",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "matcher"
+      ],
+      "title": "SystemRole",
+      "type": "object"
+    },
+    "SystemTemplate": {
+      "additionalProperties": false,
+      "description": "The sensors of a PV system as one integration provides them (kind ``system``).\n\nRead side only: it tells the wizard which entities are the grid, PV and battery sensors and\nwhich direction they count in. It never controls anything and declares no capabilities.\nEvery matched ``pv_power`` entity is a PV array of its own; every other role must match\nexactly one entity to be suggested.",
+      "properties": {
+        "brand": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Brand",
+          "type": "string"
+        },
+        "capabilities": {
+          "items": {
+            "$ref": "#/$defs/Capability"
+          },
+          "maxItems": 32,
+          "title": "Capabilities",
+          "type": "array"
+        },
+        "id": {
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "system",
+          "title": "Kind",
+          "type": "string"
+        },
+        "min_app_version": {
+          "anyOf": [
+            {
+              "pattern": "^\\d+(\\.\\d+)*((a|b|rc)\\d+)?(\\.post\\d+)?(\\.dev\\d+)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min App Version"
+        },
+        "name": {
+          "maxLength": 120,
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "roles": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SystemRole"
+          },
+          "propertyNames": {
+            "enum": [
+              "grid_power",
+              "grid_import_power",
+              "grid_export_power",
+              "grid_energy_import",
+              "grid_energy_export",
+              "pv_power",
+              "battery_power",
+              "battery_soc",
+              "house_power"
+            ]
+          },
+          "title": "Roles",
+          "type": "object"
+        },
+        "schema_version": {
+          "const": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "source": {
+          "items": {
+            "$ref": "#/$defs/SourceRef"
+          },
+          "minItems": 1,
+          "title": "Source",
+          "type": "array"
+        },
+        "tested_with": {
+          "items": {
+            "$ref": "#/$defs/TestedWith"
+          },
+          "title": "Tested With",
+          "type": "array"
+        },
+        "unverified": {
+          "items": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Unverified",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "schema_version",
+        "name",
+        "source",
+        "tested_with",
+        "capabilities",
+        "kind",
+        "brand",
+        "roles"
+      ],
+      "title": "SystemTemplate",
+      "type": "object"
+    },
     "TariffTemplate": {
       "additionalProperties": false,
       "properties": {
@@ -2987,6 +3128,7 @@
       "forecast": "#/$defs/ForecastTemplate",
       "inverter": "#/$defs/InverterTemplate",
       "region": "#/$defs/RegionTemplate",
+      "system": "#/$defs/SystemTemplate",
       "tariff": "#/$defs/TariffTemplate"
     },
     "propertyName": "kind"
@@ -3009,6 +3151,9 @@
     },
     {
       "$ref": "#/$defs/InverterTemplate"
+    },
+    {
+      "$ref": "#/$defs/SystemTemplate"
     }
   ],
   "title": "SunCore template v1"

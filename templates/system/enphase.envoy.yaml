@@ -1,0 +1,58 @@
+# yaml-language-server: $schema=../schema/system.schema.json
+# Enphase IQ Gateway (Envoy) through the core integration (local). Grid and battery power need
+# consumption and storage current transformers. The gateway's own battery level has no
+# translation key and is found by its entity id.
+id: enphase.envoy
+kind: system
+schema_version: 1
+name: template.enphase.envoy.name
+brand: "Enphase"
+source:
+  - title: "home-assistant/core enphase_envoy/sensor.py (net_consumption, battery_discharge, current_power_production)"
+    url: "https://github.com/home-assistant/core/blob/dev/homeassistant/components/enphase_envoy/sensor.py"
+    date: 2026-12-23
+  - title: "evcc enphase.yaml (net-consumption used unscaled: + import)"
+    url: "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/enphase.yaml"
+    date: 2026-12-23
+tested_with: []
+capabilities: []
+unverified:
+  - "Read from source only; no installation has confirmed it."
+  - "The entity id of the aggregate battery level (`sensor.envoy_<serial>_battery`) follows from the device name; a renamed device is not recognised."
+roles:
+  grid_power:
+    matcher:
+      domain: sensor
+      platforms: [enphase_envoy]
+      device_class: power
+      units: [W, kW]
+      translation_key: net_consumption
+  pv_power:
+    matcher:
+      domain: sensor
+      platforms: [enphase_envoy]
+      device_class: power
+      units: [W, kW]
+      translation_key: current_power_production
+  battery_power:
+    matcher:
+      domain: sensor
+      platforms: [enphase_envoy]
+      device_class: power
+      units: [W, kW]
+      translation_key: battery_discharge
+    invert_sign: true
+  battery_soc:
+    matcher:
+      domain: sensor
+      platforms: [enphase_envoy]
+      device_class: battery
+      units: ["%"]
+      entity_id_pattern: 'sensor\.envoy_\d+_battery'
+  house_power:
+    matcher:
+      domain: sensor
+      platforms: [enphase_envoy]
+      device_class: power
+      units: [W, kW]
+      translation_key: current_power_consumption

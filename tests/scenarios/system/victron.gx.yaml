@@ -1,0 +1,17 @@
+template: victron.gx
+sim_scenario: summer_day
+# States as the integration reports them; with the template's signs the flows add up to `house_w`.
+extra_entities:
+  - { entity_id: sensor.grid_meter_power, platform: victron_gx, device_class: power, unit: "W", translation_key: grid_power, state: "100" }
+  - { entity_id: sensor.victron_venus_pv_on_grid_power_l1, platform: victron_gx, device_class: power, unit: "W", translation_key: system_pv_on_grid_power_phase, state: "900" }
+  - { entity_id: sensor.victron_venus_pv_power, platform: victron_gx, device_class: power, unit: "W", translation_key: system_dc_pv_power, state: "1500" }
+  - { entity_id: sensor.victron_venus_dc_battery_power, platform: victron_gx, device_class: power, unit: "W", translation_key: system_dc_battery_power, state: "1300" }
+  - { entity_id: sensor.victron_venus_dc_battery_charge, platform: victron_gx, device_class: battery, unit: "%", translation_key: system_dc_battery_soc, state: "77" }
+roles: {}
+house_w: 1200
+suggestions:
+  grid.power: { entity: sensor.grid_meter_power, invert: false }
+  pv.0.power: { entity: sensor.victron_venus_pv_on_grid_power_l1, invert: false }
+  pv.1.power: { entity: sensor.victron_venus_pv_power, invert: false }
+  battery.power: { entity: sensor.victron_venus_dc_battery_power, invert: false }
+  battery.soc: { entity: sensor.victron_venus_dc_battery_charge, invert: false }

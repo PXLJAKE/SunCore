@@ -10,7 +10,6 @@
   import Chip from '../ui/Chip.svelte';
   import ToggleGroup from '../ui/ToggleGroup.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
-  import ManualCharge from './ManualCharge.svelte';
   import ReasonList from './ReasonList.svelte';
 
   interface Props {
@@ -220,7 +219,10 @@
   {/if}
 
   {#if battery.capabilities.includes('grid_charge')}
-    <ManualCharge {battery} />
+    <!-- Only for adapters that can charge from the grid: kept out of the first paint. -->
+    {#await import('./ManualCharge.svelte') then manual}
+      <manual.default {battery} />
+    {/await}
   {/if}
 
   {#if error}

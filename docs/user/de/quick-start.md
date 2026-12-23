@@ -62,7 +62,9 @@ angehakten; bei einem heißt es "Vorschlag").
 Ohne deine Auswahl wird nichts übernommen, und du kannst alles in den
 nächsten Schritten ändern. Oft enthält das Dashboard nur Energiezähler
 (kWh) und keine Leistungssensoren; dann sagt SunCore das, und du wählst den
-Leistungssensor selbst. Nicht eingerichtet? Überspring den Schritt.
+Leistungssensor selbst. Kennt SunCore deine PV-Integration, schlägt es die
+fehlenden Sensoren von dort vor, auch ohne Dashboard (siehe
+[PV-Anlagen und Modbus](pv-systems.md)). Kein Vorschlag? Überspring den Schritt.
 
 ![Schritt Energie-Dashboard](../assets/screenshots/wizard-energy-tablet-light-de.png)
 
@@ -301,9 +303,9 @@ Assistenten öffnet.
   schlichteren Regeln zurück: Deine Entitäten findest du weiterhin mit dem
   Suchfeld, nur die Sortierung ist ungenauer. Bleibt es dabei, aktualisiere
   Home Assistant und melde deine Version.
-- **Der Schritt Energie-Dashboard ist leer.** Entweder ist es in Home
-  Assistant nicht eingerichtet oder enthält nur Energiezähler. Überspring
-  den Schritt und wähle Leistungssensoren selbst.
+- **Der Schritt Energie-Dashboard ist leer.** Dein Energie-Dashboard hat
+  keine Leistungssensoren oder ist nicht eingerichtet, und SunCore kennt deine
+  PV-Integration nicht. Überspring den Schritt und wähle Leistungssensoren selbst.
 - **Ein Gerät fehlt in der Galerie.** Siehe
   [Gerätevorlage beitragen](device-templates.md) oder nimm eine generische
   Vorlage (Schalter, Klima, einstellbare Last).

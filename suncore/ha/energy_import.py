@@ -58,6 +58,21 @@ def _ref(entity_id: str, *, invert: bool = False) -> dict[str, Any]:
     return {"entity_id": entity_id, "invert_sign": invert}
 
 
+def fold_site(site: dict[str, Any], path: str, value: Any) -> None:
+    """Write ``value`` at the dotted ``path`` (``pv.0.power``) of a partial site document."""
+    node: Any = site
+    parts = path.split(".")
+    for part, nxt in itertools.pairwise(parts):
+        if isinstance(node, list):
+            index = int(part)
+            while len(node) <= index:
+                node.append({})
+            node = node[index]
+        else:
+            node = node.setdefault(part, [] if nxt.isdigit() else {})
+    node[parts[-1]] = value
+
+
 class _Builder:
     def __init__(self) -> None:
         self.suggestions: list[Suggestion] = []
@@ -66,24 +81,7 @@ class _Builder:
 
     def add(self, path: str, value: Any, reason: Reason) -> None:
         self.suggestions.append(Suggestion(path, value, reason))
-        node: Any = self.site
-        parts = path.split(".")
-        for part, nxt in itertools.pairwise(parts):
-            if isinstance(node, list):
-                index = int(part)
-                while len(node) <= index:
-                    node.append({})
-                node = node[index]
-            else:
-                node = node.setdefault(part, [] if nxt.isdigit() else {})
-        last = parts[-1]
-        if isinstance(node, list):
-            index = int(last)
-            while len(node) <= index:
-                node.append({})
-            node[index] = value
-        else:
-            node[last] = value
+        fold_site(self.site, path, value)
 
     def note(self, key: str, **args: str | int | float | bool) -> None:
         self.notes.append(Reason(key=key, args=args))

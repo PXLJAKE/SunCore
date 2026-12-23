@@ -1,0 +1,61 @@
+# yaml-language-server: $schema=../schema/system.schema.json
+# GoodWe inverters through the core integration `goodwe` (local). Battery power is a diagnostic
+# entity there; a system template still finds it.
+id: goodwe.inverter
+kind: system
+schema_version: 1
+name: template.goodwe.inverter.name
+brand: "GoodWe"
+source:
+  - title: "home-assistant/core goodwe/sensor.py (names and categories from the library)"
+    url: "https://github.com/home-assistant/core/blob/dev/homeassistant/components/goodwe/sensor.py"
+    date: 2026-12-23
+  - title: "marcelblijleven/goodwe et.py and dt.py (house = ppv + pbattery1 - active_power; house = ppv - meter_active_power)"
+    url: "https://github.com/marcelblijleven/goodwe/blob/master/goodwe/et.py"
+    date: 2026-12-23
+  - title: "evcc goodwe-hybrid.yaml (35182 used unscaled: + discharging; meter power scaled by -1: + export)"
+    url: "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/goodwe-hybrid.yaml"
+    date: 2026-12-23
+tested_with: []
+capabilities: []
+unverified:
+  - "Read from source only; no installation has confirmed it."
+  - "The entities have no translation key; they are matched by entity id, so renamed ones are not recognised."
+roles:
+  grid_power:
+    matcher:
+      domain: sensor
+      platforms: [goodwe]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\.(.+_)?active_power'
+    invert_sign: true
+  pv_power:
+    matcher:
+      domain: sensor
+      platforms: [goodwe]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\.(.+_)?pv_power'
+  battery_power:
+    matcher:
+      domain: sensor
+      platforms: [goodwe]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\.(.+_)?battery_power'
+    invert_sign: true
+  battery_soc:
+    matcher:
+      domain: sensor
+      platforms: [goodwe]
+      device_class: battery
+      units: ["%"]
+      entity_id_pattern: 'sensor\.(.+_)?battery_state_of_charge'
+  house_power:
+    matcher:
+      domain: sensor
+      platforms: [goodwe]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\.(.+_)?house_consumption'

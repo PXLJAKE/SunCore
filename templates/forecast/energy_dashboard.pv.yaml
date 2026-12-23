@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=../schema/forecast.schema.json
+# Any PV forecast integration that Home Assistant's Energy dashboard knows (it implements the
+# `energy` platform's `async_get_solar_forecast`): Forecast.Solar, Solcast, Open-Meteo Solar
+# Forecast and others. SunCore reads it through the WebSocket command `energy/solar_forecast`,
+# which lists only the forecasts linked to a solar source in the Energy dashboard. Several
+# entries (one per roof plane or array) are added, as the dashboard adds them. Energy per
+# period in Wh; the period is inferred from the spacing (15, 30 or 60 minutes). No P10/P90.
+id: energy_dashboard.pv
+kind: forecast
+schema_version: 1
+name: template.energy_dashboard.pv.name
+source:
+  - title: "home-assistant/core energy/websocket_api.py (energy/solar_forecast: which entries, result keyed by config entry id)"
+    url: "https://github.com/home-assistant/core/blob/5cfe9aad7cb428c2c2ebb449719ae81976780de1/homeassistant/components/energy/websocket_api.py"
+    date: 2026-10-16
+  - title: "home-assistant/core energy/types.py (SolarForecastType = {wh_hours})"
+    url: "https://github.com/home-assistant/core/blob/5cfe9aad7cb428c2c2ebb449719ae81976780de1/homeassistant/components/energy/types.py"
+    date: 2026-10-16
+tested_with: []
+capabilities: [pv_curve]
+unverified:
+  - "Home Assistant's contract (`wh_hours`: Wh per ISO timestamp); what an integration puts in it (period start or end, gaps) is not checked here."
+  - "Forecast.Solar drops a zero hour at midnight; `forecast_solar.pv` reads that as 0 Wh, this template as unknown."
+  - "Listed by `energy/solar_forecast` only if linked to a solar source in the Energy dashboard; the user picks the entries unless there is exactly one."
+forecast_kind: pv
+series:
+  source: energy_solar_forecast
+  fields:
+    value_unit: Wh
+resolution_min: 60

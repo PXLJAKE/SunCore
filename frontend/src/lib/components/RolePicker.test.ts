@@ -24,6 +24,29 @@ afterEach(() => {
 });
 
 describe('RolePicker', () => {
+  it('takes over the known sign of a recognised sensor and keeps it otherwise', async () => {
+    vi.spyOn(api, 'entitiesForRole').mockResolvedValue([
+      { ...candidate('sensor.known'), suggested_invert: true },
+      { ...candidate('sensor.other'), suggested_invert: null },
+    ]);
+    const field = { entity_id: '', invert_sign: false };
+    render(RolePicker, {
+      props: {
+        label: 'Grid power',
+        role: 'grid_power',
+        signed: true,
+        field,
+      },
+    });
+    const option = (id: string): Element => document.querySelector(`[data-entity="${id}"]`)!;
+    await fireEvent.focus(screen.getByRole('combobox'));
+    await waitFor(() => expect(option('sensor.other')).toBeTruthy());
+    await fireEvent.click(option('sensor.other'));
+    expect(field).toEqual({ entity_id: 'sensor.other', invert_sign: false });
+    await fireEvent.click(option('sensor.known'));
+    expect(field).toEqual({ entity_id: 'sensor.known', invert_sign: true });
+  });
+
   it('asks again with hidden entities when the toggle is switched on', async () => {
     const spy = vi
       .spyOn(api, 'entitiesForRole')

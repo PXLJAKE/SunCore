@@ -24,9 +24,10 @@ test('step 4: several sources, entry choice, fixed share and the load inputs', a
 }) => {
   await openStep(page, 'pv');
   await expect(page.getByTestId('forecast-count')).toContainText('3 forecast sources');
-  const entry = page.getByTestId('entry-field').getByRole('combobox');
-  await expect(entry).toContainText('sim_entry_forecast_solar');
-  await entry.selectOption('sim_entry_forecast_solar');
+  const entry = page.getByTestId('entry-field').getByRole('checkbox', {
+    name: /sim_entry_forecast_solar/,
+  });
+  await entry.check();
   const solcast = page.getByRole('group', { name: 'Weight in the blend' }).last();
   await solcast.getByRole('radio', { name: 'Fixed share' }).check();
   await solcast.getByLabel('Share (0–1)').fill('0.6');

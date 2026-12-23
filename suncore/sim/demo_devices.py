@@ -25,8 +25,10 @@ demo real content:
   derived from the virtual house's PV model with deterministic noise
   (``suncore.sim.forecasts``), Open-Meteo-like sensors
   ``sensor.sim_open_meteo_energy_production_today`` / ``..._tomorrow`` (``wh_period_15m``) and a
-  template sensor ``sensor.sim_pv_forecast_template`` (points ``{start, power_w}``), all
-  refreshed hourly of house time;
+  template sensor ``sensor.sim_pv_forecast_template`` (points ``{start, power_w}``) and a
+  Helios-Forecast-like ``sensor.sim_helios_forecast_power_now`` (``forecast`` with 15 min
+  points ``{datetime, watts, p10, p90}``, beside two other Helios power sensors without a
+  curve), all refreshed hourly of house time;
 * kWh energy counters for grid, PV and battery so the fake Energy dashboard preferences have
   real statistics.
 
@@ -88,6 +90,11 @@ FORECAST_TOMORROW_ID: Final = "sensor.sim_solcast_forecast_tomorrow"
 OPEN_METEO_TODAY_ID: Final = "sensor.sim_open_meteo_energy_production_today"
 OPEN_METEO_TOMORROW_ID: Final = "sensor.sim_open_meteo_energy_production_tomorrow"
 TEMPLATE_FORECAST_ID: Final = "sensor.sim_pv_forecast_template"
+HELIOS_POWER_NOW_ID: Final = "sensor.sim_helios_forecast_power_now"
+HELIOS_POWER_NOW_HIGH_ID: Final = "sensor.sim_helios_forecast_power_now_high"
+HELIOS_PEAK_DAY_1_ID: Final = "sensor.sim_helios_forecast_peak_power_day_1"
+HELIOS_DAYS: Final = 3
+"""Days of the simulated Helios curve (the real one covers seven; three keep the demo light)."""
 WORKDAY_ID: Final = "binary_sensor.sim_workday_sensor"
 """Workday-integration-like sensor (``on`` Mon-Fri, deterministic; no holidays)."""
 WEATHER_ID: Final = "weather.sim_home"
@@ -118,6 +125,9 @@ SIM_DEVICE_ENTITY_IDS: Final[tuple[str, ...]] = (
     OPEN_METEO_TODAY_ID,
     OPEN_METEO_TOMORROW_ID,
     TEMPLATE_FORECAST_ID,
+    HELIOS_POWER_NOW_ID,
+    HELIOS_POWER_NOW_HIGH_ID,
+    HELIOS_PEAK_DAY_1_ID,
     WORKDAY_ID,
     WEATHER_ID,
     GRID_IMPORT_KWH_ID,
@@ -535,6 +545,33 @@ class DemoDevices:
                 },
             )
         )
+        result.extend(self._helios_entities(model.helios_points(midnight, HELIOS_DAYS, now), now))
         self._forecast_key = key
         self._forecasts = result
         return result
+
+    @staticmethod
+    def _helios_entities(points: list[dict[str, Any]], now: datetime) -> list[DemoEntity]:
+        """Helios "Power now" with the curve, and two power sensors of the same integration
+        without one (they must not be mistaken for the curve sensor)."""
+        current = now.replace(minute=now.minute - now.minute % 15, second=0, microsecond=0)
+        now_w = next((p["watts"] for p in points if p["datetime"] == current.isoformat()), 0.0)
+        peak_w = max((p["watts"] for p in points[: 24 * 4]), default=0.0)
+        power = {"unit_of_measurement": "W", "device_class": "power", "state_class": "measurement"}
+        return [
+            DemoEntity(
+                HELIOS_POWER_NOW_ID,
+                f"{now_w:.1f}",
+                {**power, "friendly_name": "Sim Helios Forecast Power now", "forecast": points},
+            ),
+            DemoEntity(
+                HELIOS_POWER_NOW_HIGH_ID,
+                f"{now_w * 1.4:.1f}",
+                {**power, "friendly_name": "Sim Helios Forecast Power now (high)"},
+            ),
+            DemoEntity(
+                HELIOS_PEAK_DAY_1_ID,
+                f"{peak_w:.1f}",
+                {**power, "friendly_name": "Sim Helios Forecast Peak power day 1"},
+            ),
+        ]

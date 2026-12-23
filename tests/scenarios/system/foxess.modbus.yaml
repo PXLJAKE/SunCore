@@ -1,0 +1,18 @@
+template: foxess.modbus
+sim_scenario: summer_day
+# States as the integration reports them; with the template's signs the flows add up to `house_w`.
+extra_entities:
+  - { entity_id: sensor.grid_ct, platform: foxess_modbus, device_class: power, unit: "kW", state: "-0.7" }
+  - { entity_id: sensor.grid_consumption, platform: foxess_modbus, device_class: power, unit: "kW", state: "0.7" }
+  - { entity_id: sensor.feed_in, platform: foxess_modbus, device_class: power, unit: "kW", state: "0" }
+  - { entity_id: sensor.pv_power_now, platform: foxess_modbus, device_class: power, unit: "kW", state: "0.2" }
+  - { entity_id: sensor.invbatpower, platform: foxess_modbus, device_class: power, unit: "kW", state: "0.6" }
+  - { entity_id: sensor.battery_soc, platform: foxess_modbus, device_class: battery, unit: "%", state: "40" }
+  - { entity_id: sensor.load_power, platform: foxess_modbus, device_class: power, unit: "kW", state: "1.5" }
+roles: {}
+house_w: 1500
+suggestions:
+  grid.power: { entity: sensor.grid_ct, invert: true }
+  pv.0.power: { entity: sensor.pv_power_now, invert: false }
+  battery.power: { entity: sensor.invbatpower, invert: true }
+  battery.soc: { entity: sensor.battery_soc, invert: false }

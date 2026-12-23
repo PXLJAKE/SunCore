@@ -398,7 +398,8 @@ lists what the adapter **can set**.
 
 **Battery with number entities (generic).** Maps optional entities of your battery
 integration: minimum and maximum charge (%), maximum charge and discharge power (W or kW), a forced
-grid-charge power, and one switch each that starts the charge or blocks the discharge. SunCore sets whichever you map; roles you leave empty are not
+grid-charge power, and one switch each that starts the charge or blocks the discharge. SunCore
+sets whichever you map; roles you leave empty are not
 used. It also restores whatever the numbers held before. The adapter has never been driven on a
 real battery (**Not verified with real hardware**); start in shadow and compare. This is the
 adapter to use if your integration can force grid charging through a number.

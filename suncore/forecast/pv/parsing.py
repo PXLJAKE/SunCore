@@ -173,6 +173,36 @@ def mapping_points(raw: object) -> ParsedPoints:
     return ParsedPoints(tuple(points), skipped)
 
 
+def sum_energy_entries(
+    entries: Sequence[Mapping[str, object]], *, missing_is_zero: bool = False
+) -> ParsedPoints:
+    """The energy points of several ``energy/solar_forecast`` entries **added** per instant.
+
+    One entry per roof plane or array, as the Energy dashboard adds them. Only the span every
+    entry covers counts (from the latest first point to the earliest last one), so one entry
+    ending earlier never makes the sum drop. Inside that span an instant one entry lacks is 0
+    with ``missing_is_zero`` (Forecast.Solar drops a zero hour at midnight) and unknown
+    otherwise. Keys are compared as instants, not as strings (offsets may be spelled
+    differently).
+    """
+    parsed = [mapping_points(entry) for entry in entries]
+    skipped = sum(p.skipped for p in parsed)
+    if not parsed or any(not p.points for p in parsed):
+        return ParsedPoints((), skipped)
+    by_entry = [{p.start: p.value for p in entry.points} for entry in parsed]
+    first = max(min(values) for values in by_entry)
+    last = min(max(values) for values in by_entry)
+    stamps = sorted({s for values in by_entry for s in values if first <= s <= last})
+    points: list[RawPoint] = []
+    for stamp in stamps:
+        total: float | None = 0.0
+        for values in by_entry:
+            value = values.get(stamp, 0.0 if missing_is_zero else None)
+            total = None if total is None or value is None else total + value
+        points.append(RawPoint(stamp, total))
+    return ParsedPoints(tuple(points), skipped)
+
+
 def infer_step(points: Sequence[RawPoint], default: timedelta) -> timedelta:
     """The period length from the spacing of the timestamps (their greatest common divisor).
 
@@ -404,4 +434,5 @@ __all__ = [
     "number",
     "parse_timestamp",
     "regularize_energy",
+    "sum_energy_entries",
 ]

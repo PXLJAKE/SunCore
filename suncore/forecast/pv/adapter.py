@@ -20,7 +20,7 @@ the Solcast API nor Open-Meteo (the built-in fallback is not shipped in Phase 4)
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import timedelta
 from enum import StrEnum, unique
@@ -42,6 +42,7 @@ from suncore.forecast.pv.parsing import (
     list_points,
     mapping_points,
     regularize_energy,
+    sum_energy_entries,
 )
 from suncore.templates.models import (
     ActionSeries,
@@ -71,7 +72,7 @@ class FetchStatus(StrEnum):
     AMBIGUOUS_ENTRY = "ambiguous_entry"
     """Several entries and none chosen (``config_entry_id``): SunCore does not guess."""
     ENTRY_NOT_FOUND = "entry_not_found"
-    """The chosen ``config_entry_id`` is not in the command's result."""
+    """A chosen config entry is not in the command's result."""
     ERROR = "error"
     """Set by the service when a fetch raised."""
 
@@ -140,13 +141,18 @@ class TemplateForecastSource:
         reader: PvDataReader,
         *,
         config_entry_id: str | None = None,
+        config_entry_ids: Sequence[str] = (),
     ) -> None:
         """``entities`` maps the template's roles to entity ids; ``config_entry_id`` binds a
-        ``energy_solar_forecast`` template to its entry in ``energy/solar_forecast``."""
+        ``energy_solar_forecast`` template to its entry in ``energy/solar_forecast``, and
+        ``config_entry_ids`` to several entries whose forecasts are added (one per roof)."""
         self._template = template
         self._entities = dict(entities)
         self._reader = reader
-        self._config_entry_id = config_entry_id
+        ids = tuple(config_entry_ids)
+        if config_entry_id is not None and config_entry_id not in ids:
+            ids = (config_entry_id, *ids)
+        self._entry_ids = ids
         self._step = timedelta(minutes=template.resolution_min)
         self.last_report = FetchReport(FetchStatus.NO_DATA)
 
@@ -269,15 +275,20 @@ class TemplateForecastSource:
         entries = await self._reader.solar_forecast()
         if not entries:
             return None, FetchReport(FetchStatus.NOT_LINKED, "energy")
-        if self._config_entry_id is not None:
-            chosen = entries.get(self._config_entry_id)
-            if chosen is None:
+        if self._entry_ids:
+            missing = [e for e in self._entry_ids if e not in entries]
+            if missing:
                 return None, FetchReport(FetchStatus.ENTRY_NOT_FOUND, "energy")
+            chosen = [entries[e] for e in self._entry_ids]
         elif len(entries) == 1:
-            chosen = next(iter(entries.values()))
+            chosen = [next(iter(entries.values()))]
         else:
             return None, FetchReport(FetchStatus.AMBIGUOUS_ENTRY, "energy")
-        parsed = mapping_points(chosen)
+        parsed = (
+            mapping_points(chosen[0])
+            if len(chosen) == 1
+            else sum_energy_entries(chosen, missing_is_zero=series.missing_is_zero)
+        )
         regular = regularize_energy(parsed.points, self._step)
         if regular.dropped or regular.merged:
             log.info(

@@ -1,0 +1,20 @@
+template: sungrow.modbus
+sim_scenario: summer_day
+# States as the integration reports them; with the template's signs the flows add up to `house_w`.
+extra_entities:
+  - { entity_id: sensor.sh10rt_meter_active_power, platform: sungrow_modbus, device_class: power, unit: "W", translation_key: meter_active_power, state: "150" }
+  - { entity_id: sensor.sh10rt_total_imported_energy, platform: sungrow_modbus, device_class: energy, unit: "kWh", translation_key: total_imported_energy, state: "2000" }
+  - { entity_id: sensor.sh10rt_total_exported_energy, platform: sungrow_modbus, device_class: energy, unit: "kWh", translation_key: total_exported_energy, state: "7000" }
+  - { entity_id: sensor.sh10rt_total_pv_input_power, platform: sungrow_modbus, device_class: power, unit: "W", translation_key: total_dc_power, state: "400" }
+  - { entity_id: sensor.sh10rt_battery_power, platform: sungrow_modbus, device_class: power, unit: "W", translation_key: battery_power, state: "900" }
+  - { entity_id: sensor.sh10rt_battery_level, platform: sungrow_modbus, device_class: battery, unit: "%", translation_key: battery_level, state: "58" }
+  - { entity_id: sensor.sh10rt_load_power, platform: sungrow_modbus, device_class: power, unit: "W", translation_key: load_power, state: "1450" }
+roles: {}
+house_w: 1450
+suggestions:
+  grid.power: { entity: sensor.sh10rt_meter_active_power, invert: false }
+  grid.energy_import: { entity: sensor.sh10rt_total_imported_energy, invert: false }
+  grid.energy_export: { entity: sensor.sh10rt_total_exported_energy, invert: false }
+  pv.0.power: { entity: sensor.sh10rt_total_pv_input_power, invert: false }
+  battery.power: { entity: sensor.sh10rt_battery_power, invert: true }
+  battery.soc: { entity: sensor.sh10rt_battery_level, invert: false }

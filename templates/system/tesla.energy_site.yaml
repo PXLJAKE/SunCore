@@ -1,0 +1,59 @@
+# yaml-language-server: $schema=../schema/system.schema.json
+# Tesla energy sites (Powerwall, Solar) through the core integrations `teslemetry` and
+# `tesla_fleet`. These read a cloud API: values are slower than a local gateway.
+id: tesla.energy_site
+kind: system
+schema_version: 1
+name: template.tesla.energy_site.name
+brand: "Tesla"
+source:
+  - title: "home-assistant/core teslemetry/sensor.py (energy site: grid_power, battery_power, solar_power, load_power, percentage_charged)"
+    url: "https://github.com/home-assistant/core/blob/dev/homeassistant/components/teslemetry/sensor.py"
+    date: 2026-12-23
+  - title: "home-assistant/core tesla_fleet/sensor.py (same keys)"
+    url: "https://github.com/home-assistant/core/blob/dev/homeassistant/components/tesla_fleet/sensor.py"
+    date: 2026-12-23
+tested_with: []
+capabilities: []
+unverified:
+  - "Read from source only; no installation has confirmed it."
+  - "The signs (grid + = import, battery + = discharging) are taken over from the local gateway; the cloud API's direction is not stated in the source."
+roles:
+  grid_power:
+    matcher:
+      domain: sensor
+      platforms: [teslemetry, tesla_fleet]
+      device_class: power
+      units: [W, kW]
+      translation_key: grid_power
+    sign_verified: false
+  pv_power:
+    matcher:
+      domain: sensor
+      platforms: [teslemetry, tesla_fleet]
+      device_class: power
+      units: [W, kW]
+      translation_key: solar_power
+  battery_power:
+    matcher:
+      domain: sensor
+      platforms: [teslemetry, tesla_fleet]
+      device_class: power
+      units: [W, kW]
+      translation_key: battery_power
+    invert_sign: true
+    sign_verified: false
+  battery_soc:
+    matcher:
+      domain: sensor
+      platforms: [teslemetry, tesla_fleet]
+      device_class: battery
+      units: ["%"]
+      translation_key: percentage_charged
+  house_power:
+    matcher:
+      domain: sensor
+      platforms: [teslemetry, tesla_fleet]
+      device_class: power
+      units: [W, kW]
+      translation_key: load_power

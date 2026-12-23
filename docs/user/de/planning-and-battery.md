@@ -518,7 +518,8 @@ externe Batteriemanagement noch nicht aktiviert ist. Er ist **auf assistiert beg
 Ordnest du zusätzlich die Rolle für den Lade-Sollwert zu (ein `modbus`-Sensor auf Register 1034),
 kann dieser Adapter auch mit fester Leistung aus dem Netz laden. SunCore schreibt den Sollwert
 laufend neu; bleibt SunCore stehen, beendet der Wechselrichter das Laden nach seinem eigenen Timeout
-selbst. Trage diesen Timeout unter **Im Webserver des Wechselrichters eingestellter Timeout** genau so
+selbst. Trage diesen Timeout unter **Im Webserver des Wechselrichters eingestellter Timeout**
+genau so
 ein, wie er dort steht. Nach jedem Laden wartet SunCore ihn ab, bevor es wieder schreibt. Geplantes
 Laden wird nur vorgeschlagen, bis `battery.setpoint_measured` gesetzt ist. Nur **ein** System darf
 diese Register schreiben: SunCore kann ein fremdes Beenden sonst überschreiben. Greifen mehrere

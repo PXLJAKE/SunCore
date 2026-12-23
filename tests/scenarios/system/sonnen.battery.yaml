@@ -1,0 +1,16 @@
+template: sonnen.battery
+sim_scenario: summer_day
+# States as the integration reports them; with the template's signs the flows add up to `house_w`.
+extra_entities:
+  - { entity_id: sensor.sonnenbatterie_1234_state_grid_inout, platform: sonnenbatterie, device_class: power, unit: "W", translation_key: state_grid_inout, state: "300" }
+  - { entity_id: sensor.sonnenbatterie_1234_state_production, platform: sonnenbatterie, device_class: power, unit: "W", translation_key: state_production, state: "3300" }
+  - { entity_id: sensor.sonnenbatterie_1234_state_battery_inout, platform: sonnenbatterie, device_class: power, unit: "W", translation_key: state_battery_inout, state: "-2200" }
+  - { entity_id: sensor.sonnenbatterie_1234_state_battery_percentage_user, platform: sonnenbatterie, device_class: battery, unit: "%", translation_key: state_battery_percentage_user, state: "47" }
+  - { entity_id: sensor.sonnenbatterie_1234_state_consumption_current, platform: sonnenbatterie, device_class: power, unit: "W", translation_key: state_consumption_current, state: "800" }
+roles: {}
+house_w: 800
+suggestions:
+  grid.power: { entity: sensor.sonnenbatterie_1234_state_grid_inout, invert: true }
+  pv.0.power: { entity: sensor.sonnenbatterie_1234_state_production, invert: false }
+  battery.power: { entity: sensor.sonnenbatterie_1234_state_battery_inout, invert: true }
+  battery.soc: { entity: sensor.sonnenbatterie_1234_state_battery_percentage_user, invert: false }

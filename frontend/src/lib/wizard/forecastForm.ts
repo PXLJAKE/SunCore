@@ -21,8 +21,9 @@ export interface ForecastForm {
   entities: Record<string, Record<string, RefField>>;
   /** Stored weighting per template id (carried through). */
   weights: Record<string, Pick<Source, 'weight_mode' | 'weight'>>;
-  /** Forecast.Solar: the config entry the Energy dashboard links (`''` = the only one). */
-  configEntries: Record<string, string>;
+  /** Energy dashboard sources: the config entries chosen (none = the only one there is;
+   * several are added, one per roof plane). */
+  configEntries: Record<string, string[]>;
   learning: ForecastConfig['learning'] | null;
   /** Optional inputs of the load forecast. */
   workday: RefField;
@@ -51,7 +52,12 @@ export function forecastFormFromConfig(cfg: ForecastConfig | null): ForecastForm
     const id = source.template_id;
     form.templateIds.push(id);
     form.weights[id] = { weight_mode: source.weight_mode, weight: source.weight };
-    if (source.config_entry_id) form.configEntries[id] = source.config_entry_id;
+    const chosen = source.config_entry_ids?.length
+      ? [...source.config_entry_ids]
+      : source.config_entry_id
+        ? [source.config_entry_id]
+        : [];
+    if (chosen.length > 0) form.configEntries[id] = chosen;
     form.entities[id] = Object.fromEntries(
       Object.entries(source.entities ?? {}).map(([role, ref]) => [role, fromRef(ref)]),
     );
@@ -68,12 +74,16 @@ export function forecastFromForm(form: ForecastForm): ForecastConfig {
     }
     const weight = form.weights[id];
     const manual = weight?.weight_mode === 'manual' && weight.weight != null;
+    const entries = [
+      ...new Set((form.configEntries[id] ?? []).map((e) => e.trim()).filter(Boolean)),
+    ];
     return {
       template_id: id,
       entities: own,
       weight_mode: manual ? 'manual' : 'auto',
       weight: manual ? weight.weight : null,
-      config_entry_id: (form.configEntries[id] ?? '').trim() || null,
+      config_entry_id: entries.length === 1 ? entries[0]! : null,
+      ...(entries.length > 1 ? { config_entry_ids: entries } : {}),
     };
   });
   return {

@@ -1,0 +1,11 @@
+template: solaredge.modbus_multi
+sim_scenario: summer_day
+# States as the integration reports them; with the template's signs the flows add up to `house_w`.
+extra_entities:
+  - { entity_id: sensor.solaredge_i1_m1_ac_power, platform: solaredge_modbus_multi, device_class: power, unit: "W", state: "2100" }
+  - { entity_id: sensor.solaredge_i1_dc_power, platform: solaredge_modbus_multi, device_class: power, unit: "W", state: "3000" }
+roles: {}
+house_w: 900
+suggestions:
+  grid.power: { entity: sensor.solaredge_i1_m1_ac_power, invert: true }
+  pv.0.power: { entity: sensor.solaredge_i1_dc_power, invert: false }

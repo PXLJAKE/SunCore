@@ -150,6 +150,31 @@ README; PyPI wheel `open-meteo-solar-forecast 0.1.32`:
   the library (`coordinator.py:230-233`), which uses the Open-Meteo API convention
   (see the built-in fallback section).
 
+### Helios Forecast (HACS, `ReikanYsora/Helios-Forecast`)
+
+A PV forecast that learns from the plant's own production (README). Read on 2026-12-14 from the
+README and from a running installation (2026.9.6, the maintainer's Home Assistant); the
+integration source was not read.
+
+- **Domain `helios_forecast`** (`manifest.json` as served by the running instance: config flow,
+  `integration_type service`, `iot_class cloud_polling`, `after_dependencies: [energy]`).
+- **Sensors**: power now / now (high) / now (low) / next hour, peak power day 1–7 (all W,
+  `device_class power`, `state_class measurement`), energy this hour / next hour / today
+  remaining / day 1–7 (kWh), peak time day 1–7, weather values (irradiance, cloud cover,
+  temperature, wind, snow), reliability and trend. **No translation keys** in the registry;
+  `unique_id` = `<entry_id>_<key>` (e.g. `_power_now`), entity ids
+  `sensor.helios_forecast_<key>` by default.
+- **Series**: `sensor.helios_forecast_power_now` attribute `forecast` = list of
+  `{datetime, watts, p10, p90}`, ISO 8601 with the local offset, 15-minute spacing, from local
+  midnight today to the end of a seven-day horizon (~670 points); `p10`/`p90` are `null` on some
+  points (learning phase, edges of the day). The irradiance sensor has its own hourly
+  `forecast` (`{datetime, ghi}`).
+- **Actions** (README): `helios_forecast.get_forecast` (response `forecast`, same fields,
+  optional `config_entry_id`) and `get_battery_soc_forecast`. Not on SunCore's action
+  allowlist; the attribute is enough.
+- **Template**: `helios_forecast.pv` reads the attribute (`W`, 15 min, P10/P90); the role is
+  matched by `entity_id_pattern` because a dozen sensors share platform, class and unit.
+
 ### Built-in fallback: Open-Meteo API + plant model
 
 Open-Meteo: free for non-commercial and open-source use, fair use, contact
@@ -549,6 +574,36 @@ entity in W, disabled by default, with `min`/`max` read from the inverter; `numb
 writes it over REST and a failed write is swallowed (read back). Still `UNVERIFIED`: whether it
 limits the export or the AC output (PR 6-G judges it like an AC limit until the verification
 test) and whether it survives an inverter restart.
+
+## PV system sensors (read 2026-12-23)
+
+Signs as each integration reports them; SunCore wants grid + = import and battery + = charging.
+Evidence is in the `source` list of each `templates/system/<id>.yaml`. evcc (MIT) meter templates
+(grid + = import, battery + = discharging) served as a second source for register signs.
+
+| Integration | Grid | Battery | Notes |
+| --- | --- | --- | --- |
+| `fronius` | `power_grid` + import | `power_battery` + discharge | both disabled by default; import/export and charge/discharge pairs enabled |
+| `enphase_envoy` | `net_consumption` + import | `battery_discharge` + discharge | need CTs |
+| `powerwall` | site + import | battery + discharge | cloud variants: sign not stated |
+| `sma` | pair `metering_power_absorbed`/`_supplied` | pair only | `grid_power` is the inverter output |
+| `huawei_solar` | register 37113 + export | 37765 + charging | |
+| `sungrow_modbus` | `meter_active_power` + import | `battery_power` + discharge | from its Energy dashboard guide |
+| `goodwe` | `active_power` + export | `pbattery1` + discharge | from the library's house formula |
+| `solax_modbus` | pair; `measured_power` ambiguous in its own comments | `battery_power_charge` + charging | pair used |
+| `solaredge_modbus_multi` | meter + export | + charging | inverter DC power includes the battery |
+| `foxess_modbus` | `grid_ct` + export | `invbatpower` + discharge | |
+| `victron_gx` | + import | + charging | |
+| `e3dc_rscp` | `grid-netchange` + import | `battery-netchange` + charging | both disabled by default |
+| `senec` | + import | + charging | |
+| `sonnenbatterie` | + export | + discharge | |
+| `sigen` | + import | + charging | |
+| `solarman` (Deye) | + import | + discharge | depends on the definition file |
+| `kostal_plenticore` | + import | + discharge | hourly means of one plant: home = solar + grid + battery |
+| `sunspec`/`sunspec2` on KOSTAL | + import | + discharge | the SunSpec meter sign differs per vendor |
+
+Cloud integrations `solaredge` and `growatt_server` are left out: too slow, and `solaredge`
+reports unsigned power.
 
 ## Summary: Phase 4 interfaces and consequences for the adapters
 

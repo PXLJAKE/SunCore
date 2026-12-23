@@ -113,10 +113,12 @@ companion integration, ADR-0021), discharging to the grid, MDC.
 - Positive: a user can charge at a chosen power with the integration they already have; the gate
   still judges every write.
 - Negative: on the integration route a charge outlives a dead SunCore; it is not ended at the end
-  time, only by the handed-over target SoC (if that holds) or a full battery. On the register route the inverter's timeout ends it.
+  time, only by the handed-over target SoC (if that holds) or a full battery. On the register
+  route the inverter's timeout ends it.
 - Negative: after a charge the battery idles until the timeout ran out (about a minute). While
   charging, PV above the set-point is not stored.
-- Register route: the §3.4 timeout is a precondition the software cannot read: the guide tells the user to set it
+- Register route: the §3.4 timeout is a precondition the software cannot read: the guide tells the
+  user to set it
   to `setpoint_timeout_s` and to measure it.
 - Nothing counts as hardware-tested until the maintainer confirms it (`tested_with: []`).
 

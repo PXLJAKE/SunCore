@@ -223,7 +223,8 @@ whether it includes battery discharge, and its reset behaviour on the maintainer
 
 Read-only on the maintainer's system, plus the sources named below. SunCore wrote nothing.
 
-- KOSTAL's document, §3.4: 1034 "Battery charge power (DC) setpoint, absolute", Float, W, RW, negative =
+- KOSTAL's document, §3.4: 1034 "Battery charge power (DC) setpoint, absolute", Float, W, RW,
+  negative =
   charge; needs external battery management (1080 = 2).
 - `mbuhansen/kostal_plenticore_battery_control` 4.4.0 (domain `kostal_modbus_control`, source read;
   the repository has no licence file, so behaviour was studied and no code taken): `switch.*_charge_start`
@@ -232,7 +233,8 @@ Read-only on the maintainer's system, plus the sources named below. SunCore wrot
   continuously (100 = unused); the control switches exclude each other, "Block Discharge" has no
   settling; "EMS Grid Protection" lowers the power so that no phase exceeds 90 % of
   `number.*_house_fuse_size`. No dead-man for the caller, no translation keys.
-- Recorder, 2026-12-22 23:18: a request of 1 kW through that integration ramped the battery to 518 W of
+- Recorder, 2026-12-22 23:18: a request of 1 kW through that integration ramped the battery to 518
+  W of
   charging before it was switched off. The register path works on this inverter.
 - The Home Assistant app `ha-modbusproxy` (source read) forwards all function codes unchanged, one request
   at a time, two tries, 10 s timeout: a write can arrive about 20 s late. It does not arbitrate writers.

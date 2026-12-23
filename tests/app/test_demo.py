@@ -70,12 +70,15 @@ async def test_demo_health_and_info(demo_runtime: Runtime) -> None:
     assert info.json()["demo"] is True
     assert info.json()["mode"] == "shadow"
     assert site.json() == demo_site_config().model_dump(mode="json")
-    # The picker offers power and battery sensors: the site sensors, the pool pump plug and the
-    # polled power sensor of the second AC integration.
+    # The picker offers power and battery sensors: the site sensors, the pool pump plug, the
+    # polled power sensor of the second AC integration and the power sensors of Helios Forecast.
     assert {c["entity_id"] for c in entities.json()} == {
         *SIM_ENTITY_IDS,
         "sensor.sim_pool_pump_power",
         "sensor.sim_living_room_ac_energy_current",
+        "sensor.sim_helios_forecast_power_now",
+        "sensor.sim_helios_forecast_power_now_high",
+        "sensor.sim_helios_forecast_peak_power_day_1",
     }
 
 

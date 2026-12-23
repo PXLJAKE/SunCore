@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { controlApi } from '../api/client';
 import type { BatteryControlState } from '../api/types';
@@ -19,7 +20,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const card = (over: Partial<BatteryControlState> = {}) =>
+const card = async (over: Partial<BatteryControlState> = {}) => {
   render(BatteryCard, {
     props: {
       battery: batteryState({
@@ -30,18 +31,21 @@ const card = (over: Partial<BatteryControlState> = {}) =>
       }),
     },
   });
+  await vi.dynamicImportSettled();
+  await tick();
+};
 const input = (label: RegExp) => screen.getByLabelText(label);
 const startButton = () => screen.getByTestId<HTMLButtonElement>('manual-charge-start');
 
 describe('ManualCharge', () => {
-  it('is offered only where the adapter can charge from the grid', () => {
-    card({ capabilities: ['min_soc'] });
+  it('is offered only where the adapter can charge from the grid', async () => {
+    await card({ capabilities: ['min_soc'] });
     expect(screen.queryByTestId('manual-charge')).toBeNull();
   });
 
   it('sends power, target and end time', async () => {
     const post = vi.spyOn(controlApi, 'startBatteryCharge').mockResolvedValue({} as never);
-    card();
+    await card();
     await fireEvent.input(input(/Charging power/), { target: { value: '4200' } });
     await fireEvent.input(input(/Charge up to/), { target: { value: '60' } });
     await fireEvent.submit(screen.getByTestId('manual-charge-form'));
@@ -53,15 +57,15 @@ describe('ManualCharge', () => {
 
   it('does not send an incomplete form', async () => {
     const post = vi.spyOn(controlApi, 'startBatteryCharge').mockResolvedValue({} as never);
-    card();
+    await card();
     await fireEvent.input(input(/Charge up to/), { target: { value: '' } });
     await fireEvent.submit(screen.getByTestId('manual-charge-form'));
     expect(screen.getByTestId('manual-charge-invalid')).toBeTruthy();
     expect(post).not.toHaveBeenCalled();
   });
 
-  it('says why it cannot start and how the last charge ended', () => {
-    card({
+  it('says why it cannot start and how the last charge ended', async () => {
+    await card({
       manual_charge_refusal: { key: 'safety.battery_foreign_control', args: {} },
       manual_charge_ended: { key: 'controller.battery.manual_done', args: {} },
     });
@@ -72,7 +76,7 @@ describe('ManualCharge', () => {
 
   it('shows the running charge and ends it', async () => {
     const stop = vi.spyOn(controlApi, 'cancelBatteryCharge').mockResolvedValue({} as never);
-    card({
+    await card({
       manual_charge: {
         power_w: 3000,
         target_soc_pct: 80,
@@ -86,8 +90,8 @@ describe('ManualCharge', () => {
     await waitFor(() => expect(stop).toHaveBeenCalledOnce());
   });
 
-  it('warns when the target cannot be handed over', () => {
-    card({ capabilities: ['grid_charge'] });
+  it('warns when the target cannot be handed over', async () => {
+    await card({ capabilities: ['grid_charge'] });
     expect(screen.getByTestId('manual-charge-handover').textContent).toMatch(/until it is full/);
   });
 });

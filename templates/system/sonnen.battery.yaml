@@ -1,0 +1,57 @@
+# yaml-language-server: $schema=../schema/system.schema.json
+# sonnenBatterie through the HACS integration `sonnenbatterie` (local API).
+id: sonnen.battery
+kind: system
+schema_version: 1
+name: template.sonnen.battery.name
+brand: "sonnen"
+source:
+  - title: "weltmeyer/ha_sonnenbatterie sensor_list.py (state_grid_inout = GridFeedIn_W, state_battery_inout = Pac_total_W)"
+    url: "https://github.com/weltmeyer/ha_sonnenbatterie/blob/master/custom_components/sonnenbatterie/sensor_list.py"
+    date: 2026-12-23
+  - title: "evcc sonnenbatterie.yaml (GridFeedIn_W scaled by -1: + export; Pac_total_W used unscaled: + discharging)"
+    url: "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/sonnenbatterie.yaml"
+    date: 2026-12-23
+tested_with: []
+capabilities: []
+unverified:
+  - "Read from source only; no installation has confirmed it."
+  - "The base entity class that sets the translation key (= sensor key) was not read."
+roles:
+  grid_power:
+    matcher:
+      domain: sensor
+      platforms: [sonnenbatterie]
+      device_class: power
+      units: [W, kW]
+      translation_key: state_grid_inout
+    invert_sign: true
+  pv_power:
+    matcher:
+      domain: sensor
+      platforms: [sonnenbatterie]
+      device_class: power
+      units: [W, kW]
+      translation_key: state_production
+  battery_power:
+    matcher:
+      domain: sensor
+      platforms: [sonnenbatterie]
+      device_class: power
+      units: [W, kW]
+      translation_key: state_battery_inout
+    invert_sign: true
+  battery_soc:
+    matcher:
+      domain: sensor
+      platforms: [sonnenbatterie]
+      device_class: battery
+      units: ["%"]
+      translation_key: state_battery_percentage_user
+  house_power:
+    matcher:
+      domain: sensor
+      platforms: [sonnenbatterie]
+      device_class: power
+      units: [W, kW]
+      translation_key: state_consumption_current

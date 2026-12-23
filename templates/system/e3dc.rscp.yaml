@@ -1,0 +1,70 @@
+# yaml-language-server: $schema=../schema/system.schema.json
+# E3/DC home power stations through the HACS integration `e3dc_rscp`. The signed sensors
+# `grid-netchange` and `battery-netchange` are DISABLED BY DEFAULT in Home Assistant; the grid falls
+# back to the import/export pair, for the battery enable `battery-netchange` on the device page.
+id: e3dc.rscp
+kind: system
+schema_version: 1
+name: template.e3dc.rscp.name
+brand: "E3/DC"
+source:
+  - title: "torbennehmer/hacs-e3dc sensor.py (translation keys, disabled defaults)"
+    url: "https://github.com/torbennehmer/hacs-e3dc/blob/main/custom_components/e3dc_rscp/sensor.py"
+    date: 2026-12-23
+  - title: "torbennehmer/hacs-e3dc coordinator.py (netchange values)"
+    url: "https://github.com/torbennehmer/hacs-e3dc/blob/main/custom_components/e3dc_rscp/coordinator.py"
+    date: 2026-12-23
+tested_with: []
+capabilities: []
+unverified:
+  - "Read from source only; no installation has confirmed it."
+roles:
+  grid_power:
+    matcher:
+      domain: sensor
+      platforms: [e3dc_rscp]
+      device_class: power
+      units: [W, kW]
+      translation_key: grid-netchange
+  grid_import_power:
+    matcher:
+      domain: sensor
+      platforms: [e3dc_rscp]
+      device_class: power
+      units: [W, kW]
+      translation_key: grid-consumption
+  grid_export_power:
+    matcher:
+      domain: sensor
+      platforms: [e3dc_rscp]
+      device_class: power
+      units: [W, kW]
+      translation_key: grid-production
+  pv_power:
+    matcher:
+      domain: sensor
+      platforms: [e3dc_rscp]
+      device_class: power
+      units: [W, kW]
+      translation_key: solar-production
+  battery_power:
+    matcher:
+      domain: sensor
+      platforms: [e3dc_rscp]
+      device_class: power
+      units: [W, kW]
+      translation_key: battery-netchange
+  battery_soc:
+    matcher:
+      domain: sensor
+      platforms: [e3dc_rscp]
+      device_class: battery
+      units: ["%"]
+      translation_key: soc
+  house_power:
+    matcher:
+      domain: sensor
+      platforms: [e3dc_rscp]
+      device_class: power
+      units: [W, kW]
+      translation_key: house-consumption
