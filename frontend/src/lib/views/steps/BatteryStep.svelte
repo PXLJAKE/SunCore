@@ -160,15 +160,44 @@
     <fieldset class="card">
       <legend>{t('battery.sensors')}</legend>
       <p class="hint">{t('battery.live', { value: batteryLive })}</p>
-      <RolePicker
-        label={t('battery.power')}
-        role="battery_power"
-        bind:field={wizard.site.battery.power}
-        signed
-        hint={t('battery.power_hint')}
-        issues={at('power')}
-      />
-      <SignCheck kind="battery" path="battery.power" field={wizard.site.battery.power} />
+      <div class="radios" role="radiogroup" aria-label={t('battery.mode')}>
+        {#each ['single', 'pair'] as const as mode (mode)}
+          <label class="radio">
+            <input
+              type="radio"
+              name="{uid}-mode"
+              value={mode}
+              checked={b.mode === mode}
+              onchange={() => (wizard.site.battery.mode = mode)}
+            />
+            {t(mode === 'single' ? 'battery.mode.single' : 'battery.mode.pair')}
+          </label>
+        {/each}
+      </div>
+      {#if b.mode === 'single'}
+        <RolePicker
+          label={t('battery.power')}
+          role="battery_power"
+          bind:field={wizard.site.battery.power}
+          signed
+          hint={t('battery.power_hint')}
+          issues={at('power')}
+        />
+        <SignCheck kind="battery" path="battery.power" field={wizard.site.battery.power} />
+      {:else}
+        <RolePicker
+          label={t('battery.charge_power')}
+          role="battery_charge_power"
+          bind:field={wizard.site.battery.chargePower}
+          issues={at('charge_power')}
+        />
+        <RolePicker
+          label={t('battery.discharge_power')}
+          role="battery_discharge_power"
+          bind:field={wizard.site.battery.dischargePower}
+          issues={at('discharge_power')}
+        />
+      {/if}
       <RolePicker
         label={t('battery.soc')}
         role="battery_soc"

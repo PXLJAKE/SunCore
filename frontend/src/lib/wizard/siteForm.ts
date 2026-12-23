@@ -4,7 +4,9 @@
 import type { PvArray, SiteConfig, Suggestion } from '../api/types';
 import { emptyRef, fromRef, toRef, type RefField } from './forms';
 
-export type GridMode = 'single' | 'pair';
+/** One signed sensor, or two that are never negative (import/export, charge/discharge). */
+export type SensorMode = 'single' | 'pair';
+export type GridMode = SensorMode;
 export type ExportLimitMode = 'none' | 'w' | 'pct';
 
 export interface GridForm {
@@ -44,7 +46,10 @@ export interface PvRow {
 
 export interface BatteryForm {
   enabled: boolean;
+  mode: SensorMode;
   power: RefField;
+  chargePower: RefField;
+  dischargePower: RefField;
   soc: RefField;
   capacityKwh: number | null;
   minSoc: number | null;
@@ -101,7 +106,10 @@ export const emptyPvRow = (name = ''): PvRow => ({
 
 export const emptyBattery = (): BatteryForm => ({
   enabled: false,
+  mode: 'single',
   power: emptyRef(),
+  chargePower: emptyRef(),
+  dischargePower: emptyRef(),
   soc: emptyRef(),
   capacityKwh: null,
   minSoc: null,
@@ -171,7 +179,10 @@ export function siteFormFromSite(site: SiteConfig | null): SiteForm {
     battery: b
       ? {
           enabled: true,
+          mode: !b.power && (b.charge_power || b.discharge_power) ? 'pair' : 'single',
           power: fromRef(b.power),
+          chargePower: fromRef(b.charge_power),
+          dischargePower: fromRef(b.discharge_power),
           soc: fromRef(b.soc),
           capacityKwh: b.capacity_wh != null ? whToKwh(b.capacity_wh) : null,
           minSoc: b.min_soc_pct ?? null,
@@ -192,6 +203,10 @@ export function isSiteSavable(form: SiteForm): boolean {
     : toRef(g.importPower) !== null && toRef(g.exportPower) !== null;
 }
 
+/** The power fields of the chosen battery variant. */
+const batteryPowerFields = (b: BatteryForm): RefField[] =>
+  b.mode === 'single' ? [b.power] : [b.chargePower, b.dischargePower];
+
 /** Client-side checks that would otherwise make `siteFromForm` drop data silently. */
 export type SiteFormError = 'grid_pair_incomplete' | 'battery_incomplete' | 'grid_missing';
 
@@ -204,8 +219,9 @@ export function validateSiteForm(form: SiteForm): SiteFormError[] {
     errors.push('grid_missing');
   }
   const b = form.battery;
-  if (b.enabled && (toRef(b.power) === null) !== (toRef(b.soc) === null)) {
-    errors.push('battery_incomplete');
+  if (b.enabled) {
+    const sensors = [...batteryPowerFields(b), b.soc].map((f) => toRef(f) !== null);
+    if (sensors.some(Boolean) && !sensors.every(Boolean)) errors.push('battery_incomplete');
   }
   return errors;
 }
@@ -253,7 +269,8 @@ export function siteFromForm(form: SiteForm): SiteConfig {
     });
   });
   const b = form.battery;
-  const bPower = toRef(b.power);
+  const bSingle = b.mode === 'single';
+  const bComplete = batteryPowerFields(b).every((f) => toRef(f) !== null);
   const bSoc = toRef(b.soc, false);
   return {
     schema_version: form.schemaVersion,
@@ -281,9 +298,11 @@ export function siteFromForm(form: SiteForm): SiteConfig {
     },
     pv,
     battery:
-      b.enabled && bPower && bSoc
+      b.enabled && bComplete && bSoc
         ? {
-            power: bPower,
+            power: bSingle ? toRef(b.power) : null,
+            charge_power: bSingle ? null : toRef(b.chargePower),
+            discharge_power: bSingle ? null : toRef(b.dischargePower),
             soc: bSoc,
             capacity_wh: b.capacityKwh != null ? kwhToWh(b.capacityKwh) : null,
             min_soc_pct: b.minSoc,
@@ -322,6 +341,8 @@ export function applySuggestion(form: SiteForm, path: string, value: unknown): b
     'grid.energy_import': () => form.grid.energyImport,
     'grid.energy_export': () => form.grid.energyExport,
     'battery.power': () => form.battery.power,
+    'battery.charge_power': () => form.battery.chargePower,
+    'battery.discharge_power': () => form.battery.dischargePower,
     'battery.soc': () => form.battery.soc,
     house: () => form.house,
   };
@@ -330,6 +351,10 @@ export function applySuggestion(form: SiteForm, path: string, value: unknown): b
     Object.assign(target(), ref);
     if (path === 'grid.power') form.grid.mode = 'single';
     if (path === 'grid.import_power' || path === 'grid.export_power') form.grid.mode = 'pair';
+    if (path === 'battery.power') form.battery.mode = 'single';
+    if (path === 'battery.charge_power' || path === 'battery.discharge_power') {
+      form.battery.mode = 'pair';
+    }
     if (path.startsWith('battery.')) form.battery.enabled = true;
     return true;
   }

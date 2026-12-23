@@ -123,3 +123,38 @@ def test_frozen_and_json_round_trip() -> None:
     with pytest.raises(ValidationError):
         site.schema_version = 2  # type: ignore[misc]
     assert SiteConfig.model_validate_json(site.model_dump_json()) == site
+
+
+@pytest.mark.parametrize(
+    ("battery", "code"),
+    [
+        ({}, "battery_variant_none"),
+        ({"charge_power": ref("sensor.c")}, "battery_pair_incomplete"),
+        ({"discharge_power": ref("sensor.d")}, "battery_pair_incomplete"),
+        ({"power": ref("sensor.p"), "charge_power": ref("sensor.c")}, "battery_variant_both"),
+    ],
+)
+def test_battery_needs_one_complete_variant(battery: dict[str, object], code: str) -> None:
+    with pytest.raises(ValidationError) as exc:
+        SiteConfig.model_validate(
+            {"grid": {"power": ref("sensor.a")}, "battery": {**battery, "soc": ref("sensor.s")}}
+        )
+    assert [e["type"] for e in exc.value.errors()] == [f"suncore.{code}"]
+
+
+def test_battery_pair_entities_are_referenced_and_unique() -> None:
+    battery = {
+        "charge_power": ref("sensor.c"),
+        "discharge_power": ref("sensor.d"),
+        "soc": ref("sensor.s"),
+    }
+    site = SiteConfig.model_validate({"grid": {"power": ref("sensor.a")}, "battery": battery})
+    ids = [r.entity_id for r in site.entity_refs()]
+    assert ids == ["sensor.a", "sensor.c", "sensor.d", "sensor.s"]
+    with pytest.raises(ValidationError, match="more than once"):
+        SiteConfig.model_validate(
+            {
+                "grid": {"power": ref("sensor.a")},
+                "battery": {**battery, "discharge_power": ref("sensor.c")},
+            }
+        )

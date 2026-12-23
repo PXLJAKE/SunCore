@@ -48,7 +48,10 @@ function batteryText(s: Saved): string {
         risk: t(`bat.risk.${s.battery.risk ?? 'cautious'}`),
       })}`
     : '';
-  return `${t('settings.sum.battery', { entity: battery.power.entity_id })} · ${control}${plan}`;
+  const entity = [battery.power, battery.charge_power, battery.discharge_power]
+    .flatMap((ref) => (ref ? [ref.entity_id] : []))
+    .join(' / ');
+  return `${t('settings.sum.battery', { entity })} · ${control}${plan}`;
 }
 
 /** The summary of one step, from the stored (not the edited) configuration. */

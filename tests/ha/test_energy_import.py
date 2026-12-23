@@ -87,7 +87,7 @@ def test_battery_standard_power_config_without_top_level_is_inverted() -> None:
     assert by_path(suggest_from_prefs(prefs))["battery.power"].value["invert_sign"] is True
 
 
-def test_battery_two_sensors_without_generated_sensor_gets_a_note() -> None:
+def test_battery_two_sensors_become_a_charge_discharge_pair() -> None:
     prefs = {
         "energy_sources": [
             {
@@ -98,10 +98,13 @@ def test_battery_two_sensors_without_generated_sensor_gets_a_note() -> None:
         ]
     }
     result = suggest_from_prefs(prefs)
-    assert "battery.power" not in by_path(result)
-    assert [(n.key, dict(n.args)) for n in result.notes] == [
-        ("wizard.energy.note.no_power_sensor", {"source": "battery"})
-    ]
+    sug = by_path(result)
+    assert "battery.power" not in sug
+    # HA: `from` = out of the battery, `to` = into the battery
+    assert sug["battery.charge_power"].value == {"entity_id": "sensor.in", "invert_sign": False}
+    assert sug["battery.discharge_power"].value["entity_id"] == "sensor.out"
+    assert sug["battery.charge_power"].reason.key == "wizard.energy.reason.battery_pair"
+    assert not result.notes
     assert "battery.soc" in by_path(result)
 
 

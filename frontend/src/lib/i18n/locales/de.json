@@ -205,7 +205,7 @@
   "app.title": "SunCore",
   "battery.capacity": "Nutzbare Kapazität",
   "battery.capacity_hint": "In kWh. Optional, für die Planung nötig.",
-  "battery.error.incomplete": "Wähle sowohl den Leistungs- als auch den Ladestand-Sensor oder wähle „Keine Batterie“.",
+  "battery.error.incomplete": "Wähle die Batterieleistung (ein Sensor oder Laden und Entladen) und den Ladestand, oder „Keine Batterie“.",
   "battery.intro": "Beschreibe deine Heimbatterie oder sag SunCore, dass du keine hast.",
   "battery.limits": "Kapazität und Grenzen",
   "battery.limits_hint": "Der Mindest-Ladestand muss unter dem maximalen liegen.",
@@ -2629,5 +2629,18 @@
   "wizard.system.note.ambiguous": "{group, select, grid {{system} hat mehrere Netzsensoren} battery {{system} hat mehrere Batteriesensoren} other {{system} hat mehrere PV-Sensoren}}. Wähle den richtigen selbst aus.",
   "wizard.system.note.pv_with_battery": "Der PV-Sensor von {system} enthält die Batterieleistung. Wähle selbst einen reinen PV-Sensor.",
   "wizard.system.note.battery_power_missing": "{system} liefert den Ladestand, aber keinen einzelnen Sensor für die Batterieleistung. Vielleicht ist er in Home Assistant deaktiviert: Sieh auf der Geräteseite nach.",
-  "wizard.system.note.other_system": "{system} wurde ebenfalls erkannt. SunCore mischt beide nicht, damit nichts doppelt gezählt wird."
+  "wizard.system.note.other_system": "{system} wurde ebenfalls erkannt. SunCore mischt beide nicht, damit nichts doppelt gezählt wird.",
+  "api.validation.battery_pair_incomplete": "Lade- und Entladeleistung der Batterie müssen zusammen angegeben werden.",
+  "api.validation.battery_variant_both": "Nutze entweder einen Batterieleistungssensor oder ein Laden/Entladen-Paar, nicht beides.",
+  "api.validation.battery_variant_none": "Wähle einen Batterieleistungssensor oder ein Laden/Entladen-Paar.",
+  "battery.mode": "Art des Batterieleistungssensors",
+  "battery.mode.single": "Ein Sensor mit Vorzeichen",
+  "battery.mode.pair": "Getrennte Sensoren für Laden und Entladen",
+  "battery.charge_power": "Ladeleistung",
+  "battery.discharge_power": "Entladeleistung",
+  "energy.path.battery_charge_power": "Ladeleistung der Batterie",
+  "energy.path.battery_discharge_power": "Entladeleistung der Batterie",
+  "wizard.energy.reason.battery_pair": "Getrennte Sensoren für Laden und Entladen aus deinem Energie-Dashboard.",
+  "wizard.check.battery_pair_negative": "Ein Lade- oder Entladesensor der Batterie ist negativ ({power_w} W). Beide müssen ab null nach oben zählen, sonst nimm einen Sensor mit Vorzeichen.",
+  "wizard.check.battery_pair_overlap": "Die Batterie meldet gleichzeitig Laden ({charge_w} W) und Entladen ({discharge_w} W). Vermutlich hängt einer der beiden Sensoren."
 }
