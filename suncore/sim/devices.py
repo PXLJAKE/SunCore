@@ -1317,11 +1317,12 @@ class HeatPumpParams(_Frozen):
     raises the stop temperature to ``intensified_off_c``, state 4 to ``forced_off_c``. An
     unknown pair counts as state 2. ``water_heater``: a dedicated ``water_heater`` entity whose
     target temperature is the thermostat's stop temperature (``set_temperature``), operation
-    modes ``off`` / ``heat_pump``. The compressor keeps its own minimum off time.
+    modes ``off`` / ``heat_pump``. ``number``: the same thermostat behind a ``number`` entity in °C
+    (``number.set_value``). The compressor keeps its own minimum off time.
     """
 
     kind: Literal["heat_pump"] = "heat_pump"
-    variant: Literal["sg_ready", "water_heater"] = "sg_ready"
+    variant: Literal["sg_ready", "water_heater", "number"] = "sg_ready"
     friendly_name: str | None = None
     contact_a_entity_id: str | None = None
     contact_b_entity_id: str | None = None
@@ -1401,7 +1402,8 @@ class SimHeatPump(SimDevice):
             self.entity = self.contact_ids[0]
         else:
             self.contact_ids = ()
-            self.entity = p.entity_id or f"water_heater.sim_{device_id}"
+            domain = "number" if p.variant == "number" else "water_heater"
+            self.entity = p.entity_id or f"{domain}.sim_{device_id}"
         self.contacts = list(_pair(p.initial_contacts))
         self._rep_contacts = list(self.contacts)
         self.target_c = p.initial_target_c
@@ -1431,7 +1433,7 @@ class SimHeatPump(SimDevice):
         if self.p.variant == "sg_ready":
             out = {"contact_a": self.contact_ids[0], "contact_b": self.contact_ids[1]}
         else:
-            out = {"water_heater": self.entity}
+            out = {"setpoint" if self.p.variant == "number" else "water_heater": self.entity}
         if self.temp_entity:
             out["temperature"] = self.temp_entity
         if self.power_id:
@@ -1459,7 +1461,7 @@ class SimHeatPump(SimDevice):
     def _thermostat(self) -> tuple[float, float] | None:
         """(stop temperature, hysteresis) of the current command; ``None`` = must stay off."""
         p = self.p
-        if p.variant == "water_heater":
+        if p.variant != "sg_ready":
             if self.mode == "off":
                 return None
             return min(self.target_c, p.max_temp_c), p.start_k
@@ -1539,6 +1541,22 @@ class SimHeatPump(SimDevice):
                         {"friendly_name": f"{name} SG-Ready contact {'AB'[index]}"},
                     )
                 )
+        elif p.variant == "number":
+            out.append(
+                StateOut(
+                    self.entity,
+                    _text(self._rep_target),
+                    {
+                        "friendly_name": f"{name} hot water target",
+                        "unit_of_measurement": "°C",
+                        "device_class": "temperature",
+                        "min": 30.0,
+                        "max": 60.0,
+                        "step": 0.5,
+                        "mode": "box",
+                    },
+                )
+            )
         else:
             out.append(
                 StateOut(
@@ -1618,6 +1636,11 @@ class SimHeatPump(SimDevice):
             return Effect(p.call_s, (Step(0.0, lambda: self._set_contact(index, target)),), push)
         if p.variant == "water_heater" and domain == "water_heater":
             return self._water_heater(service, entity_id, data)
+        if p.variant == "number" and domain == "number" and service == "set_value":
+            target_c = float(data["value"])
+            if not 30.0 <= target_c <= 60.0:  # core refuses a value outside min..max
+                raise validation_error(f"Value {target_c} for {entity_id} is outside valid range")
+            return Effect(p.call_s, (Step(0.0, lambda: self._set_target(target_c)),), push)
         raise validation_error(f"{entity_id} does not support {domain}.{service}")
 
     def _check_mode(self, entity_id: str, mode: str) -> None:
@@ -1653,7 +1676,7 @@ class SimHeatPump(SimDevice):
         if action == "set_contacts" and isinstance(value, str) and p.variant == "sg_ready":
             pair = _pair(value)
             return Effect(0.0, (Step(0.0, lambda: self._set_contacts(pair)),), p.push_delay_s)
-        if action == "set_temperature" and p.variant == "water_heater" and value is not None:
+        if action == "set_temperature" and p.variant != "sg_ready" and value is not None:
             target = float(value)
             return Effect(0.0, (Step(0.0, lambda: self._set_target(target)),), p.push_delay_s)
         if action == "turn_off" and p.variant == "water_heater":

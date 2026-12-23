@@ -21,10 +21,11 @@ source:
     url: "https://github.com/home-assistant/core/blob/5cfe9aad7cb428c2c2ebb449719ae81976780de1/homeassistant/components/modbus/services.py"
     date: 2026-10-16
 tested_with: []
-capabilities: [charge_limit, discharge_limit, hardware_fallback]
+capabilities: [charge_limit, discharge_limit, grid_charge, hardware_fallback]
 unverified:
   - "External battery management via Modbus is not enabled on the maintainer's inverter: the adapter runs in the simulator only."
   - "The fallback timer (register 1288) behaviour has not been measured on hardware; the battery stays capped at assisted until it is."
+  - "Grid charging (§3.4, register 1034, ADR-0024): simulator only; the time after which the inverter leaves external control is set in its web server and not readable."
   - "The word order of the U32 timeout is assumed to follow register 5 like the floats."
   - "Whether a modbus hub can be created from the Home Assistant UI (YAML is assumed)."
   - "settle_s depends on the scan_interval of the user's modbus sensors (15 s assumed)."
@@ -40,6 +41,7 @@ modbus:
   fallback_timeout_max_s: 10800
   external_control_register: 1080
   external_control_value: 2
+  charge_setpoint: 1034
 roles:
   byte_order:
     matcher: { domain: sensor, platforms: [modbus] }
@@ -68,3 +70,19 @@ roles:
   own_discharge_limit:
     matcher: { domain: sensor, platforms: [modbus], units: [W] }
     description: template.kostal.plenticore_g3_modbus.role.own_discharge_limit
+  charge_setpoint:
+    required: false
+    matcher: { domain: sensor, platforms: [modbus], units: [W] }
+    description: template.kostal.plenticore_g3_modbus.role.charge_setpoint
+  phase_current_l1:
+    required: false
+    matcher: { domain: sensor, units: [A] }
+    description: template.kostal.plenticore_g3_modbus.role.phase_current_l1
+  phase_current_l2:
+    required: false
+    matcher: { domain: sensor, units: [A] }
+    description: template.kostal.plenticore_g3_modbus.role.phase_current_l2
+  phase_current_l3:
+    required: false
+    matcher: { domain: sensor, units: [A] }
+    description: template.kostal.plenticore_g3_modbus.role.phase_current_l3

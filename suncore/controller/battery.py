@@ -42,6 +42,9 @@ from suncore.controller.reasons import (
     BATTERY_EV_LOCK,
     BATTERY_GRID_CHARGE,
     BATTERY_GRID_CHARGE_UNSUPPORTED,
+    BATTERY_MANUAL_CHARGE,
+    BATTERY_MANUAL_LIMITED,
+    BATTERY_MANUAL_NO_ROOM,
     BATTERY_NO_PLAN,
     BATTERY_RELEASE,
     EXPORT_BATTERY_CAP_LIFTED,
@@ -56,6 +59,8 @@ from suncore.core.battery import (
     BatteryCapability,
     BatteryModel,
     BatteryRanges,
+    ManualCharge,
+    PhaseGuard,
     round_up_to_step,
 )
 from suncore.core.control import Plan, battery_band_now
@@ -80,6 +85,9 @@ class BatteryControlSettings:
     """A grid-charge power change below this keeps the held power."""
     grid_step_w: float = 100.0
     """Grid-charge powers are multiples of this (rounded down)."""
+    manual_margin_w: float = 500.0
+    """A manual charge stays this far below the import and phase headroom, so a small load
+    change does not end it (more than ``hysteresis_w``)."""
     pending_timeout_s: float = 300.0
     """An intent without a reported decision is forgotten after this (a lost submission)."""
 
@@ -99,6 +107,11 @@ class BatteryControlInputs:
     """Emergency stop, watchdog pause, override hold, pending release: no intents."""
     release_pending: bool = False
     """The gate is releasing the battery: a held lock no longer counts (E6, review 6-I H1)."""
+    manual: ManualCharge | None = None
+    """The user's running manual charge (ADR-0024); it wins over the plan."""
+    phases: PhaseGuard | None = None
+    battery_w: float | None = None
+    """The live battery power (+ = charging), for the per-phase headroom."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,12 +169,62 @@ class BatteryIntents:
                 return None, (
                     Reason(key=BATTERY_GRID_CHARGE_UNSUPPORTED, args={"power_w": round(grid_max)}),
                 )
-            return BatteryAction(grid_charge_w=grid), (
+            target = band.grid_charge_target_soc_pct  # ADR-0023: "charge until"
+            stop = min(band.max_soc_pct or 100.0, 100.0 if target is None else target)
+            return self._charge(grid, stop, inputs), (
                 Reason(key=BATTERY_GRID_CHARGE, args={"power_w": round(grid)}),
             )
         if band.discharge_lock or ev_lock:
             return self._lock(inputs, soc_pct, ev=not band.discharge_lock)
         return None, ()
+
+    def manual(
+        self,
+        inputs: BatteryControlInputs,
+        import_limit_w: float | None,
+        deficit_w: float | None,
+        reserve_w: float,
+    ) -> tuple[BatteryAction | None, tuple[Reason, ...]]:
+        """The user's manual charge as a state: its power, lowered to what the house connection
+        has free. Unknown limits or values lower nothing here: the gate refuses on them."""
+        manual = inputs.manual
+        assert manual is not None
+        room = math.inf
+        if import_limit_w is not None and deficit_w is not None:
+            room = import_limit_w - deficit_w - reserve_w
+        if inputs.phases is not None:
+            bound = inputs.phases.charge_bound_w(inputs.battery_w)
+            room = min(room, math.inf if bound is None else bound)
+        room -= self._settings.manual_margin_w
+        if room < self._settings.grid_step_w:
+            return None, (Reason(key=BATTERY_MANUAL_NO_ROOM),)
+        power = self._grid_power(min(manual.power_w, room), inputs)
+        if power is None:
+            return None, (
+                Reason(
+                    key=BATTERY_GRID_CHARGE_UNSUPPORTED, args={"power_w": round(manual.power_w)}
+                ),
+            )
+        reasons = [
+            Reason(
+                key=BATTERY_MANUAL_CHARGE,
+                args={"power_w": round(power), "target_soc_pct": round(manual.target_soc_pct)},
+            )
+        ]
+        if power < manual.power_w - self._settings.hysteresis_w:
+            reasons.append(
+                Reason(key=BATTERY_MANUAL_LIMITED, args={"wanted_w": round(manual.power_w)})
+            )
+        return self._charge(power, manual.target_soc_pct, inputs), tuple(reasons)
+
+    @staticmethod
+    def _charge(power_w: float, stop_pct: float, inputs: BatteryControlInputs) -> BatteryAction:
+        """Forced charging, with the SoC to stop at handed over where the adapter takes one
+        (ADR-0024: the integration then ends the charge also without SunCore)."""
+        if BatteryCapability.MAX_SOC not in inputs.capabilities:
+            return BatteryAction(grid_charge_w=power_w)
+        stop = min(stop_pct, inputs.model.max_soc_pct)
+        return BatteryAction(grid_charge_w=power_w, max_soc_pct=stop)
 
     def _lock(
         self, inputs: BatteryControlInputs, soc_pct: float | None, *, ev: bool
@@ -285,7 +348,12 @@ class BatteryIntents:
             and now - self._last_submit > timedelta(seconds=self._settings.pending_timeout_s)
         ):
             self._pending = None
-        wanted, reasons = self.wanted(now, plan, inputs, soc_pct, ev_lock=ev_lock)
+        manual = inputs.manual
+        if manual is not None:
+            limit = None if grid is None else grid.import_limit_w
+            wanted, reasons = self.manual(inputs, limit, deficit_w, reserve_w)
+        else:
+            wanted, reasons = self.wanted(now, plan, inputs, soc_pct, ev_lock=ev_lock)
         wanted, reasons, urgent = self.grid_override(
             wanted, reasons, grid, holds or GridHolds(), deficit_w, reserve_w
         )
@@ -299,13 +367,27 @@ class BatteryIntents:
                 reasons = (Reason(key=BATTERY_RELEASE), *reasons)
         elif inputs.under_control and inputs.held == wanted:
             action = None  # the gate holds exactly this
+        elif (
+            BatteryCapability.HARDWARE_FALLBACK in inputs.capabilities
+            and inputs.held is not None
+            and (inputs.held.grid_charge_w or 0.0) > 0
+            and (wanted.grid_charge_w or 0.0) <= 0
+        ):
+            # A charge set-point has to run out before limits are written again (ADR-0024).
+            action = ReleaseAction()
+            reasons = (Reason(key=BATTERY_RELEASE), *reasons)
         self.view = BatteryView(wanted, reasons, last_decision=self._last_kind)
         if action is None or self._pending is not None:
             return None
         # A grid release (island, §14a, battery support) goes out at once - once: a repeat
         # follows the normal spacing, so a refused release does not flood the log.
         first_urgent = urgent and isinstance(action, ReleaseAction) and action != self._last_action
-        if not first_urgent and not self._due(now, action):
+        first_manual = (
+            manual is not None
+            and isinstance(action, BatteryAction)
+            and (self._last_submit is None or manual.requested_at > self._last_submit)
+        )
+        if not first_urgent and not first_manual and not self._due(now, action):
             return None
         self._seq += 1
         intent = Intent(
@@ -314,7 +396,9 @@ class BatteryIntents:
             asset_id=BATTERY_ASSET_ID,
             action=action,
             reasons=reasons,
-            origin=Origin.CONTROLLER,
+            origin=Origin.USER
+            if manual is not None and isinstance(action, BatteryAction)
+            else Origin.CONTROLLER,
         )
         self._last_submit = now
         self._last_action = action

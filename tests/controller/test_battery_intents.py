@@ -38,7 +38,10 @@ FULL = BatteryRanges(
     min_soc_pct=FieldRange(5, 100, 5),
     grid_charge_w=FieldRange(0, 5000),
 )
-CAPS = frozenset(BatteryCapability) - {BatteryCapability.HARDWARE_FALLBACK}
+CAPS = frozenset(BatteryCapability) - {
+    BatteryCapability.HARDWARE_FALLBACK,
+    BatteryCapability.MAX_SOC,
+}
 REST_CAPS = frozenset({BatteryCapability.MIN_SOC})
 REST_RANGES = BatteryRanges(min_soc_pct=FieldRange(5, 100, 5))
 

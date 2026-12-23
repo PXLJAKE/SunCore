@@ -5,7 +5,8 @@
 # state of charge and power come from the site configuration, not from this template.
 # Copy into /data/templates/battery/ and adapt `controls` (unit W, kW or %, min, max, step) to
 # the integration; a `mode` select (meanings auto / no_discharge / no_charge / force_charge /
-# other) or a `force_charge` switch are possible as well (see templates/README.md).
+# other) is possible as well (see templates/README.md). With both a grid-charge power and a start
+# switch mapped, the switch starts charging at that power; the switch alone charges at full power.
 id: generic.battery
 kind: battery
 schema_version: 1
@@ -18,7 +19,7 @@ source:
     url: "https://github.com/pxljake/SunCore/blob/main/docs/adr/0013-battery-as-controlled-asset.md"
     date: 2026-10-24
 tested_with: []
-capabilities: [min_soc_limit, charge_limit, discharge_limit, grid_charge]
+capabilities: [min_soc_limit, max_soc_limit, charge_limit, discharge_limit, grid_charge]
 unverified:
   - "Generic template, exercised in the simulator only; no real battery has been driven through it."
   - "min, max and step are placeholders; the live entity's min/max/step attributes are used where they are narrower."
@@ -31,27 +32,53 @@ roles:
     matcher:
       domain: number
       units: ["%"]
+    prefer: 'min\w* .*(soc|state of charge|ladestand)|(backup|battery) reserve|discharge cut ?off'
     description: template.generic.battery.role.min_soc_number
   max_charge_number:
     required: false
     matcher:
       domain: number
       units: [W, kW]
+    prefer: 'max\w* .*(?<!dis)charg|(?<!dis)charg\w* (power )?limit|max\w* .*(?<!ent)lade'
     description: template.generic.battery.role.max_charge_number
   max_discharge_number:
     required: false
     matcher:
       domain: number
       units: [W, kW]
+    prefer: 'max\w* .*(discharg|entlade)|discharg\w* (power )?limit'
     description: template.generic.battery.role.max_discharge_number
   grid_charge_number:
     required: false
     matcher:
       domain: number
       units: [W, kW]
+    prefer: '(forced?|grid|set|manual) (.* )?(?<!dis)charg\w*( rate| power|$)|(?<!dis)charge rate|(netz|zwangs)lade'
     description: template.generic.battery.role.grid_charge_number
+  force_charge_switch:
+    required: false
+    matcher:
+      domain: switch
+    prefer: '(forced?|start|manual|grid) (.* )?(?<!dis)charg|(?<!dis)charge (start|now)|(netz|zwangs)lad'
+    description: template.generic.battery.role.force_charge_switch
+  block_discharge_switch:
+    required: false
+    matcher:
+      domain: switch
+    prefer: '(block|lock|prevent|disable|stop)\w* (.* )?discharg|entladesperre'
+    description: template.generic.battery.role.block_discharge_switch
+  max_soc_number:
+    required: false
+    matcher:
+      domain: number
+      units: ["%"]
+    prefer: 'max\w* .*(soc|state of charge|ladestand)|(?<!dis)charge (cut ?off|limit) soc|end of charge'
+    description: template.generic.battery.role.max_soc_number
 controls:
   min_soc_number: { kind: min_soc, unit: "%", min: 0, max: 100, step: 1 }
   max_charge_number: { kind: max_charge, unit: W, min: 0, max: 30000 }
   max_discharge_number: { kind: max_discharge, unit: W, min: 0, max: 30000 }
   grid_charge_number: { kind: grid_charge_power, unit: W, min: 0, max: 30000 }
+  force_charge_switch: { kind: force_charge }
+  block_discharge_switch: { kind: block_discharge }
+  max_soc_number: { kind: max_soc, unit: "%", min: 0, max: 100, step: 1 }

@@ -67,7 +67,13 @@ from typing import Final, Protocol, runtime_checkable
 import structlog
 
 from suncore.core.balance import FlowSnapshot
-from suncore.core.battery import BATTERY_ASSET_ID, BatteryCapability, resolve_battery_action
+from suncore.core.battery import (
+    BATTERY_ASSET_ID,
+    BatteryCapability,
+    ManualCharge,
+    PhaseGuard,
+    resolve_battery_action,
+)
 from suncore.core.control import (
     ControlSettings,
     DeviceBand,
@@ -98,8 +104,10 @@ from suncore.core.decisions import (
 from suncore.core.devices import (
     ChargerControl,
     DeviceConfig,
+    DeviceKind,
     LoadpointControl,
     OverridePolicy,
+    SetpointControl,
     behaviour_mode_capped,
 )
 from suncore.core.flex import (
@@ -117,7 +125,7 @@ from suncore.core.grid import (
     merge_grid_memory,
     para14a_hold_s,
 )
-from suncore.core.identity import identity_token
+from suncore.core.identity import identity_token, identity_token_before_allow_forced
 from suncore.core.inverter import INVERTER_ASSET_ID, same_limit
 from suncore.core.signals import Quality, Sample
 from suncore.core.site import SiteConfig
@@ -132,8 +140,10 @@ from suncore.safety.battery import (
     BatteryLive,
     BatteryWatch,
     evaluate_battery,
+    grid_charge_w,
     is_discharge_lock,
     lease_violations,
+    manual_grant,
     plan_band,
     quantise,
     readable_fields,
@@ -179,7 +189,7 @@ from suncore.safety.programs import (
     program_running,
 )
 from suncore.safety.ratelimit import WriteRateLimiter, is_stale_intent
-from suncore.safety.runtime import DeviceRuntime, MemoryRuntimeStore, RuntimeStore
+from suncore.safety.runtime import DeviceRuntime, MemoryRuntimeStore, RuntimeStore, SentAction
 from suncore.safety.watchdog import (
     REASON_CONNECTION_LOST,
     SITE_SCOPE,
@@ -392,6 +402,9 @@ class SafetyGate:
         self._sink = sink
         self._actuators: Mapping[str, Actuator] = MappingProxyType(dict(actuators or {}))
         self._modes: ModeProvider = modes if modes is not None else AllShadow()
+        self.battery_revision = 0
+        """Counts emergency stops and changes to shadow: a manual charge granted before the last
+        one is void (ADR-0024)."""
         self._devices: DeviceLookup = devices if devices is not None else _no_device
         self._states: StateReader = states if states is not None else _no_state
         self._inputs: InputsProvider = inputs if inputs is not None else _no_inputs
@@ -409,6 +422,11 @@ class SafetyGate:
         self._locks: dict[str, asyncio.Lock] = {}
         # Actions sent and not yet read back (the settle wait): the §14a sum counts them.
         self._writing: dict[str, Action] = {}
+        # Set-point devices whose reported value differs from what SunCore sent, seen while an
+        # echo could still explain it: judged again by `poll` once it no longer can.
+        self._undecided: set[str] = set()
+        # When the last write that did not fail was sent (a failed one replaces nothing).
+        self._sent_ts: dict[str, datetime] = {}
         # Load increases let through against one GateInputs snapshot (key: its ts).
         self._claims_ts: datetime | None = None
         self._claims: dict[str, float] = {}
@@ -536,7 +554,8 @@ class SafetyGate:
         """
         self._end_window("recover")
         self._emergency_stop = await self._store.load_emergency_stop()
-        for runtime in await self._store.all_runtimes():
+        for stored in await self._store.all_runtimes():
+            runtime = self._current_identity(stored)
             self._runtimes[runtime.device_id] = runtime
             self._limiter.prime(runtime.device_id, runtime.last_write_ts)
         only: list[str] | None = None
@@ -593,6 +612,7 @@ class SafetyGate:
         control are released (baseline restored) within ``release_deadline_s``.
         """
         self._emergency_stop = True
+        self.battery_revision += 1
         self._end_window("emergency_stop")
         await self._store.save_emergency_stop(True)
         await self._release_all(
@@ -610,6 +630,8 @@ class SafetyGate:
     async def sync_modes(self) -> None:
         """Call after the operating modes changed: devices that fell to shadow are released
         (deferred until their minimum run/pause time has elapsed)."""
+        if self.modes_of(BATTERY_ASSET_ID).effective is OperatingMode.SHADOW:
+            self.battery_revision += 1
         for device_id in list(self._runtimes):
             runtime = self._runtimes[device_id]
             if runtime.under_control and self.modes_of(device_id).effective is OperatingMode.SHADOW:
@@ -636,6 +658,8 @@ class SafetyGate:
             decisions.append(
                 await self.release_device(device_id, reason, origin=Origin.SAFETY, backoff=True)
             )
+        await self._judge_undecided(now)
+        await self._give_back_owed(now)
         window_end = await self._window_expiry(now)
         if window_end is not None:
             decisions.append(window_end)
@@ -766,6 +790,7 @@ class SafetyGate:
             verdict = overrides.judge(
                 observed, runtime, now, settle_s=settle, context_id=context_id
             )
+            self._note_undecided(device, runtime, observed, verdict, context_id)
             if verdict.late_confirm:
                 await self._late_confirm(device, runtime, observed, now)
             elif verdict.override:
@@ -781,6 +806,117 @@ class SafetyGate:
                     reason=verdict.reason.key if verdict.reason else None,
                 )
             return verdict
+
+    def _note_undecided(
+        self,
+        device: DeviceConfig,
+        runtime: DeviceRuntime,
+        observed: Action,
+        verdict: overrides.OverrideVerdict,
+        context_id: str | None,
+    ) -> None:
+        """The app reports a value once. One that is no override only because an echo may explain
+        it is remembered, so that a user's change is not lost (review round 4, N1)."""
+        undecided = (
+            isinstance(device.control, SetpointControl)
+            and runtime.under_control
+            and not verdict.override
+            and not verdict.late_confirm
+            and not overrides.is_ours(context_id, runtime)
+            and runtime.last_written is not None
+            and not action_matches(runtime.last_written, observed)
+        )
+        if undecided:
+            self._undecided.add(device.id)
+        else:
+            self._undecided.discard(device.id)
+
+    async def _judge_undecided(self, now: datetime) -> None:
+        """Judge the current value again once no write of SunCore's can explain it any more."""
+        for device_id in tuple(self._undecided):
+            device, actuator = self._devices(device_id), self._actuators.get(device_id)
+            runtime = self._runtimes.get(device_id)
+            if device is None or actuator is None or runtime is None or not runtime.under_control:
+                self._undecided.discard(device_id)
+                continue
+            settle = self._settle_s(device)
+            open_write = runtime.pending_action is not None and not overrides.pending_expired(
+                runtime, now, settle
+            )
+            if device_id in self._writing or open_write or overrides.echoing(runtime, now, settle):
+                continue
+            observed = await actuator.read_back()
+            if observed is not None:
+                await self.observe(device_id, observed)
+
+    async def _give_back_owed(self, now: datetime) -> None:
+        """Write a set-point a release owed because the device was off, once it is on again."""
+        for device_id in [d for d, rt in self._runtimes.items() if rt.owed_action is not None]:
+            actuator = self._actuators.get(device_id)
+            async with self._lock(device_id):
+                runtime = self._runtimes[device_id]
+                owed, left = runtime.owed_action, runtime.owed_from
+                settled: dict[str, object] = {"owed_action": None, "owed_from": None}
+                if owed is None:
+                    continue
+                if actuator is None or runtime.under_control or self._is_orphan(device_id, runtime):
+                    await self._save(runtime.model_copy(update=settled))
+                    continue
+                if runtime.owed_retry_ts is not None and now < runtime.owed_retry_ts:
+                    continue
+                observed = await actuator.read_back()
+                device = self._devices(device_id)
+                late = runtime.released_ts is None or now - runtime.released_ts > timedelta(
+                    seconds=overrides.pending_window_s(self._settle_s(device))
+                )
+                if not isinstance(observed, SetpointAction):  # off, or not readable
+                    if late and (device is None or device.kind is not DeviceKind.HEAT_PUMP):
+                        await self._save(runtime.model_copy(update=settled))
+                    continue
+                if action_matches(owed, observed) and not late:
+                    continue  # the value from before the lift, or it is back: the window decides
+                if left is None or not action_matches(left, observed):
+                    # The user has set something else meanwhile, or the value is back already.
+                    await self._save(runtime.model_copy(update=settled))
+                    continue
+                try:
+                    await actuator.release(owed)
+                except Exception as exc:
+                    log.warning("safety.owed_release_failed", device_id=device_id, error=str(exc))
+                    attempt = self._release_attempts.get(device_id, 0) + 1
+                    self._release_attempts[device_id] = attempt
+                    retry = now + timedelta(seconds=self._release_backoff_s(attempt))
+                    await self._save(runtime.model_copy(update={"owed_retry_ts": retry}))
+                    await self._decide_owed(device_id, now, observed, failed=True)
+                    continue
+                self._release_attempts.pop(device_id, None)
+                settled |= {
+                    "owed_retry_ts": None,
+                    "last_write_ts": now,
+                    "released_action": owed,
+                    "released_ts": now,
+                }
+                await self._save(runtime.model_copy(update=settled))
+                await self._decide_owed(device_id, now, observed, failed=False)
+
+    async def _decide_owed(
+        self, device_id: str, now: datetime, observed: Action, *, failed: bool
+    ) -> None:
+        await self._decide(
+            Intent(
+                id=f"owed:{device_id}:{now.isoformat()}",
+                ts=now,
+                asset_id=device_id,
+                action=ReleaseAction(),
+                reasons=(REASON_RELEASED,),
+                origin=Origin.SAFETY,
+            ),
+            DecisionKind.FAILED if failed else DecisionKind.ACCEPTED,
+            now,
+            (REASON_RELEASE_FAILED if failed else REASON_RELEASED,),
+            self.modes_of(device_id).effective,
+            observed=observed,
+        )
 
     async def _late_confirm(
         self, device: DeviceConfig, runtime: DeviceRuntime, observed: Action, now: datetime
@@ -844,7 +980,10 @@ class SafetyGate:
                 proposal.mode,
             )
         current = self.modes_of(proposal.intent.asset_id).effective
-        if current is not OperatingMode.ASSISTED:
+        automatic_ask = current is OperatingMode.AUTOMATIC and self._setpoint_unverified(
+            proposal.intent.action
+        )
+        if current is not OperatingMode.ASSISTED and not automatic_ask:
             # The proposal was made in assisted mode; a confirmation never acts under another one.
             return await self._decide(
                 proposal.intent,
@@ -1064,6 +1203,14 @@ class SafetyGate:
             return await self._decide(
                 intent, DecisionKind.REJECTED, now, (REASON_STATE_UNKNOWN,), mode
             )
+        if (
+            runtime.under_control
+            and (action.grid_charge_w or 0.0) > 0
+            and self._charge_stopped(actuator, runtime, observed, now)
+        ):
+            # Before any write, also while the start is still unconfirmed: a charge that someone
+            # stopped is let go, never started again.
+            return await self._battery_let_go(actuator, runtime, observed, now, charging=True)
         baseline = runtime.baseline if runtime.under_control else await actuator.takeover_baseline()
         ctx = self._battery_context(action, actuator, baseline, now)
         violations = evaluate_battery(ctx)
@@ -1087,7 +1234,9 @@ class SafetyGate:
             return await self._decide(
                 intent, DecisionKind.REJECTED, now, (REASON_BATTERY_NO_CHANGE,), mode
             )
-        if mode is OperatingMode.ASSISTED and intent.origin is not Origin.USER:
+        if (
+            mode is OperatingMode.ASSISTED or self._setpoint_unverified(action)
+        ) and intent.origin is not Origin.USER:
             expires = now + timedelta(seconds=self._settings.proposal_ttl_s)
             decision = await self._decide(
                 intent, DecisionKind.PROPOSED, now, (REASON_PROPOSED,), mode, expires_at=expires
@@ -1095,6 +1244,16 @@ class SafetyGate:
             self._proposals[intent.id] = decision
             return decision
         return await self._battery_write(intent, action, actuator, now, mode)
+
+    def _setpoint_unverified(self, action: Action) -> bool:
+        """ADR-0024 decision 7: a charge set-point whose timeout nobody measured is not written
+        on the plan's word alone, whatever the mode."""
+        return (
+            isinstance(action, BatteryAction)
+            and (action.grid_charge_w or 0.0) > 0
+            and self._battery is not None
+            and not self._battery.setpoint_verified
+        )
 
     def _battery_live(self) -> BatteryLive:
         inputs = self._inputs()
@@ -1130,7 +1289,7 @@ class SafetyGate:
         inputs = self._inputs() or GateInputs()
         return BatteryContext(
             requested=requested,
-            target=quantise(resolve_battery_action(requested, base), ranges),
+            target=quantise(resolve_battery_action(requested, base), ranges, base),
             capabilities=actuator.capabilities,
             ranges=ranges,
             model=config.model,
@@ -1147,7 +1306,25 @@ class SafetyGate:
             baseline=base,
             grid=self._grid_safety(inputs, now, None),
             ev_lock=self._ev_lock(now),
+            manual=self._manual_charge(config, now),
+            phases=self._phase_guard(config),
         )
+
+    @staticmethod
+    def _manual_charge(config: BatteryGateConfig, now: datetime) -> ManualCharge | None:
+        try:
+            return config.manual(now)
+        except Exception:
+            log.exception("safety.battery_manual_failed")
+            return None
+
+    @staticmethod
+    def _phase_guard(config: BatteryGateConfig) -> PhaseGuard | None:
+        try:
+            return config.phases()
+        except Exception:
+            log.exception("safety.battery_phases_failed")
+            return PhaseGuard(limit_a=0.0, currents_a=None)  # unknown: no grid charging
 
     async def _battery_write(  # noqa: PLR0911, PLR0912, PLR0915 - one return per verdict
         self,
@@ -1223,6 +1400,7 @@ class SafetyGate:
                             "baseline_ts": now,
                             "identity": config.identity,
                             "attempted": (),
+                            "adapter_memory": actuator.memory(),
                         }
                     )
                     took_over = True
@@ -1291,7 +1469,7 @@ class SafetyGate:
                     observed=observed,
                 )
             base = runtime.baseline if isinstance(runtime.baseline, BatteryAction) else None
-            target = quantise(resolve_battery_action(requested, base), actuator.ranges())
+            target = quantise(resolve_battery_action(requested, base), actuator.ranges(), base)
             if not same_state(target, observed, readable_fields(actuator.capabilities)):
                 mismatch = True
                 runtime = runtime.model_copy(
@@ -1368,8 +1546,11 @@ class SafetyGate:
             reason = actuator.refusal()
         if reason is None:
             ctx = self._battery_context(held, actuator, runtime.baseline, now)
-            if (ctx.band is None or not ctx.plan_fresh) and not (
-                ctx.ev_lock and is_discharge_lock(ctx)
+            granted = manual_grant(ctx) is not None and grid_charge_w(ctx) > 0
+            if (
+                (ctx.band is None or not ctx.plan_fresh)
+                and not (ctx.ev_lock and is_discharge_lock(ctx))
+                and not granted
             ):
                 # ADR-0013 5B: every held state - also one that cannot cause import - is held
                 # only while a fresh plan interval covers it (review 4-G, minor 8). PR 6-I: a
@@ -1412,18 +1593,60 @@ class SafetyGate:
         held = runtime.last_written
         assert isinstance(held, BatteryAction)
         base = runtime.baseline if isinstance(runtime.baseline, BatteryAction) else None
-        target = quantise(resolve_battery_action(held, base), actuator.ranges())
+        target = quantise(resolve_battery_action(held, base), actuator.ranges(), base)
         observed = await actuator.read_back()
         fields = readable_fields(actuator.capabilities)
         if observed is None or same_state(target, observed, fields):
             return None
-        if not user_changed_fields(observed, runtime.baseline, self._own_targets(runtime), fields):
+        # A confirmed charge that reads 0 was stopped by the user or the integration. 0 is also
+        # the baseline, but it is no late write of SunCore: never start the charge again.
+        charging = (held.grid_charge_w or 0.0) > 0
+        stopped = charging and isinstance(observed, BatteryAction) and observed.grid_charge_w == 0
+        own = self._own_targets(runtime)
+        if not stopped and not user_changed_fields(observed, runtime.baseline, own, fields):
             # Only SunCore's own earlier values (a late-landing write): no override. The battery
             # runs a state the lease does not judge, so the held state is written again through
             # the evaluated write path (B1-B9 on the current inputs, read-back); if that is not
             # accepted, the battery is released (review 4-G approval, minor 2).
             log.info("safety.battery_own_state_late", observed=observed.model_dump())
             return await self._restore_held(actuator, held, now)
+        return await self._battery_let_go(actuator, runtime, observed, now, charging=charging)
+
+    @staticmethod
+    def _charge_stopped(
+        actuator: BatteryActuator, runtime: DeviceRuntime, observed: Action, now: datetime
+    ) -> bool:
+        """A charge whose start went through completely reads 0 although its settle time is over
+        (adapters that hold state in Home Assistant; polled registers may simply lag)."""
+        last = runtime.last_write_ts
+        return (
+            BatteryCapability.HARDWARE_FALLBACK not in actuator.capabilities
+            and actuator.charging()
+            and isinstance(observed, BatteryAction)
+            and observed.grid_charge_w == 0
+            and last is not None
+            and (now - last).total_seconds() >= 2 * actuator.settle_s
+        )
+
+    async def _battery_let_go(
+        self,
+        actuator: BatteryActuator,
+        runtime: DeviceRuntime,
+        observed: Action,
+        now: datetime,
+        *,
+        charging: bool,
+    ) -> Decision:
+        """Someone else changed the battery: SunCore holds off and stops controlling it."""
+        if charging and BatteryCapability.HARDWARE_FALLBACK not in actuator.capabilities:
+            # ADR-0024: the integration holds SunCore's power and target SoC. They must not stay
+            # behind (a low target would keep PV out of the battery), so this override is a
+            # release; the fields the user changed are kept.
+            async with self._lock(BATTERY_ASSET_ID):
+                until = overrides.resume_at(_DEFAULT_POLICY, now, self._tz)
+                await self._save(overrides.hold_until(runtime, until))
+            log.info("safety.battery_override", until=until)
+            return await self.release_device(BATTERY_ASSET_ID, REASON_BATTERY_OVERRIDE)
         async with self._lock(BATTERY_ASSET_ID):
             until = overrides.resume_at(_DEFAULT_POLICY, now, self._tz)
             released = overrides.hold_until(runtime, until).model_copy(
@@ -1437,6 +1660,7 @@ class SafetyGate:
                 }
             )
             await self._save(released)
+            actuator.forget()
         self._battery_beat = None
         log.info("safety.battery_override", until=until)
         return await self._decide(
@@ -1464,7 +1688,10 @@ class SafetyGate:
             return None
         now = self._now()
         capacity = None if config.model is None else config.model.capacity_wh
-        reason = self._battery_watch.check(now, BatteryLive.of(flows), capacity)
+        held = self._runtimes.get(BATTERY_ASSET_ID)
+        action = None if held is None or not held.under_control else held.last_written
+        commanded = action.grid_charge_w if isinstance(action, BatteryAction) else None
+        reason = self._battery_watch.check(now, BatteryLive.of(flows), capacity, commanded)
         faults = self._watchdog.report(BATTERY_SCOPE, () if reason is None else (reason,), now)
         if faults:
             runtime = self._runtimes.get(BATTERY_ASSET_ID)
@@ -2160,7 +2387,7 @@ class SafetyGate:
         if ts is not None and ts == self._claims_ts:
             self._claims.pop(intent_id, None)
 
-    async def _write(  # noqa: PLR0911, PLR0912 - one return per verdict
+    async def _write(  # noqa: PLR0911, PLR0912, PLR0915 - one return per verdict
         self,
         intent: Intent,
         device: DeviceConfig,
@@ -2195,6 +2422,13 @@ class SafetyGate:
                     return await self._decide(
                         intent, DecisionKind.REJECTED, now, (REASON_STATE_UNKNOWN,), mode
                     )
+                if isinstance(device.control, SetpointControl) and overrides.release_unconfirmed(
+                    runtime, baseline, now, self._settle_s(device)
+                ):
+                    self._limiter.release_slot(device_id, previous_slot)
+                    return await self._decide(
+                        intent, DecisionKind.REJECTED, now, (REASON_STATE_UNKNOWN,), mode
+                    )
                 # The read-back awaited: anything may have changed in between.
                 current = self._runtimes.get(device_id, runtime)
                 blocked = self._blocked(intent, current, now) or self._grace_blocked(
@@ -2215,6 +2449,9 @@ class SafetyGate:
                         "base_setpoint_c": baseline.setpoint_c
                         if isinstance(baseline, SetpointAction)
                         else None,
+                        "superseded": (),
+                        "released_action": None,
+                        "released_ts": None,
                     }
                 )
                 await self._save(runtime)
@@ -2233,9 +2470,11 @@ class SafetyGate:
             self._writing[device_id] = intent.action
             try:
                 context_id = await actuator.apply(intent)
+                self._sent_ts[device_id] = now
             except Exception as exc:
                 log.warning("safety.write_failed", device_id=device_id, error=str(exc)[:200])
                 failed_write = True
+            runtime = overrides.supersede(runtime, intent.action, now, self._settle_s(device))
             runtime = runtime.model_copy(update={"last_write_ts": now})
             target = action_turns_on(intent.action, device) if switched else None
             if _changes_phases(intent.action, self._states(device_id)):
@@ -2281,6 +2520,25 @@ class SafetyGate:
             if runtime is None or not runtime.under_control:
                 # Released (emergency stop, watchdog, mode change) during the settle wait:
                 # the release restored the baseline; do not take the device over again.
+                return await self._decide(
+                    intent,
+                    DecisionKind.FAILED,
+                    after,
+                    (REASON_SUPERSEDED,),
+                    mode,
+                    observed=observed,
+                )
+            if (
+                isinstance(intent.action, SetpointAction)
+                and self._sent_ts.get(device_id, now) > now
+            ):
+                # A newer write went out during the settle wait: this one is a replaced write,
+                # its echo may still come, and the pending state belongs to the newer one.
+                if not any(s.ts == now for s in runtime.superseded):
+                    sent = SentAction(action=intent.action, ts=now)
+                    await self._save(
+                        runtime.model_copy(update={"superseded": (*runtime.superseded, sent)})
+                    )
                 return await self._decide(
                     intent,
                     DecisionKind.FAILED,
@@ -2338,7 +2596,7 @@ class SafetyGate:
         pause = self._watchdog.pause_reason(intent.asset_id, now)
         if pause is not None:
             return pause
-        if runtime.release_pending:
+        if runtime.release_pending or runtime.owed_action is not None:
             return REASON_RELEASE_PENDING
         if runtime.under_control and self._is_orphan(intent.asset_id, runtime):
             return REASON_ORPHANED
@@ -2369,6 +2627,8 @@ class SafetyGate:
                     "baseline_ts": before.baseline_ts,
                     "identity": before.identity,
                     "base_setpoint_c": before.base_setpoint_c,
+                    "released_action": before.released_action,
+                    "released_ts": before.released_ts,
                 }
             )
         )
@@ -2386,7 +2646,7 @@ class SafetyGate:
 
     # --- release -------------------------------------------------------------------------
 
-    async def release_device(  # noqa: PLR0911, PLR0912 - one return per verdict
+    async def release_device(  # noqa: PLR0911, PLR0912, PLR0915 - one return per verdict
         self,
         device_id: str,
         reason: Reason,
@@ -2459,8 +2719,9 @@ class SafetyGate:
                         mode,
                         held_until=due,
                     )
+            restored = self._release_baseline(device, runtime, now, orphan)
             try:
-                await actuator.release(self._release_baseline(device, runtime, now, orphan))
+                await actuator.release(restored)
             except Exception as exc:
                 log.warning("safety.release_failed", device_id=device_id, error=str(exc)[:200])
                 reasons = (REASON_RELEASE_FAILED, reason)
@@ -2500,8 +2761,22 @@ class SafetyGate:
                     "release_due_reason": None,
                     # The user's set-point is theirs again; the record would go stale (B1).
                     "base_setpoint_c": None,
+                    "superseded": (),
                 }
             )
+            if device is not None and isinstance(device.control, SetpointControl):
+                owed, left = _owed_setpoint(
+                    device, runtime, observed, restored, self._writing.get(device_id)
+                )
+                released = released.model_copy(
+                    update={
+                        "released_action": restored,
+                        "released_ts": now,
+                        "owed_action": owed,
+                        "owed_from": left,
+                        "owed_retry_ts": None,
+                    }
+                )
             current = observed if observed is not None else runtime.last_written
             if device is not None and current is not None and runtime.baseline is not None:
                 before = action_turns_on(current, device)
@@ -2543,7 +2818,16 @@ class SafetyGate:
         fallback = BatteryCapability.HARDWARE_FALLBACK in caps
         observed = await actuator.read_back()
         checking = runtime.release_due_reason == REASON_BATTERY_RELEASE_CHECK.key
-        if observed is not None and same_state(baseline, observed, fields):
+        # Polled registers may still show the baseline just after a write (ADR-0024): an adapter
+        # with a hardware fallback that sent anything always gets its release written. So does a
+        # charge from the grid on any adapter: a start that is not visible yet must be switched
+        # off, and the integration's own charge power goes back. The check afterwards is a read.
+        charged = any(
+            isinstance(a, BatteryAction) and (a.grid_charge_w or 0.0) > 0
+            for a in (runtime.last_written, runtime.pending_action, *runtime.attempted)
+        )
+        unsure = (fallback and bool(runtime.attempted)) or (charged and not checking)
+        if observed is not None and not unsure and same_state(baseline, observed, fields):
             return await self._battery_released(
                 intent,
                 runtime,
@@ -2565,12 +2849,17 @@ class SafetyGate:
                         update={"baseline": baseline}
                     )
                     log.info("safety.battery_override", until=until, fields=user)
-                if same_state(baseline, observed, fields):
+                if not unsure and same_state(baseline, observed, fields):
                     return await self._battery_released(
                         intent, runtime, now, mode, (REASON_RELEASED, REASON_BATTERY_OVERRIDE)
                     )
                 await self._save(runtime)
         attempt = self._release_attempts.get(BATTERY_ASSET_ID, 0)
+        if isinstance(actuator, BatteryActuator):
+            held = runtime.last_written or runtime.pending_action
+            actuator.recall(
+                runtime.adapter_memory, held if isinstance(held, BatteryAction) else None
+            )
         try:
             await actuator.release(baseline)
         except Exception as exc:
@@ -2634,6 +2923,9 @@ class SafetyGate:
         reasons: tuple[Reason, ...],
     ) -> Decision:
         self._release_attempts.pop(BATTERY_ASSET_ID, None)
+        actuator = self._battery_actuator()
+        if actuator is not None:
+            actuator.forget()  # what the entities show from now on is the user's
         released = runtime.model_copy(
             update={
                 "baseline": None,
@@ -2682,7 +2974,9 @@ class SafetyGate:
             if isinstance(held, BatteryAction):
                 own.append(resolve_battery_action(held, base))
                 if actuator is not None:
-                    own.append(quantise(resolve_battery_action(held, base), actuator.ranges()))
+                    own.append(
+                        quantise(resolve_battery_action(held, base), actuator.ranges(), base)
+                    )
         return tuple(own)
 
     def _identity_of(self, asset_id: str) -> str | None:
@@ -2694,6 +2988,19 @@ class SafetyGate:
         device = self._devices(asset_id)
         return None if device is None else identity_token(device)
 
+    def _current_identity(self, runtime: DeviceRuntime) -> DeviceRuntime:
+        """Start-up: a token from before ``allow_forced`` was part of it names the same device.
+
+        Without this, a device with state 4 allowed that was under control across the update
+        would count as orphaned, and its contacts would never be given back.
+        """
+        device = self._devices(runtime.device_id)
+        if device is None or runtime.identity is None:
+            return runtime
+        if runtime.identity != identity_token_before_allow_forced(device):
+            return runtime
+        return runtime.model_copy(update={"identity": identity_token(device)})
+
     def _is_orphan(self, device_id: str, runtime: DeviceRuntime) -> bool:
         """The runtime belongs to an asset that is no longer configured as it was taken over."""
         if runtime.identity is None:
@@ -2704,8 +3011,21 @@ class SafetyGate:
         """Writing waits for a release: of another device's runtime, or a deferred one."""
         if runtime.under_control and self._is_orphan(intent.asset_id, runtime):
             return REASON_ORPHANED
-        if runtime.release_pending and not isinstance(intent.action, ReleaseAction):
+        if isinstance(intent.action, ReleaseAction):
+            return None
+        if runtime.release_pending or runtime.owed_action is not None:
             return REASON_RELEASE_PENDING
+        if (
+            intent.asset_id in self._undecided
+            and runtime.under_control
+            and intent.origin is Origin.CONTROLLER
+            and isinstance(intent.action, SetpointAction)
+            and isinstance(runtime.baseline, SetpointAction)
+            and not action_matches(runtime.baseline, intent.action)
+        ):
+            # Perhaps the user's change: no new lift over it until that is decided. Going back
+            # to the user's own value stays possible.
+            return REASON_STATE_UNKNOWN
         return None
 
     async def _own_runtime(self, device_id: str, runtime: DeviceRuntime) -> DeviceRuntime:
@@ -3396,6 +3716,49 @@ def _protection_due(
         return None
     due = since + timedelta(seconds=limit)
     return due if due > now else None
+
+
+def _owed_setpoint(
+    device: DeviceConfig,
+    runtime: DeviceRuntime,
+    observed: Action | None,
+    restored: Action | None,
+    writing: Action | None,
+) -> tuple[SetpointAction | None, SetpointAction | None]:
+    """``(the user's set-point, SunCore's)`` when a release may not have reached the device.
+
+    * A set-point SunCore sent is not reported yet: an integration may drop the release because
+      it still believes the old value (``lg_thinq`` does), and the lift appears afterwards.
+    * A heat pump is switched off: the driver sends nothing, so the lift would be what the user
+      finds after switching it on again. Heat pumps only: an air conditioner is often off, its
+      set-point belongs to a mode, and waiting for it would block a permitted switch-on.
+    """
+    unreported = writing or runtime.pending_action
+    if isinstance(observed, SetpointAction):
+        # A *confirmed* write that no longer shows is the user's change: nothing is owed then.
+        left = unreported
+        if (
+            isinstance(left, SetpointAction)
+            and isinstance(restored, SetpointAction)
+            and not action_matches(left, observed)
+            and not action_matches(left, restored)
+        ):
+            return restored, left
+        return None, None
+    left = unreported or runtime.last_written
+    if (
+        device.kind is not DeviceKind.HEAT_PUMP
+        or observed != SwitchAction(on=False)
+        or not isinstance(left, SetpointAction)
+    ):
+        return None, None
+    if isinstance(restored, SetpointAction):
+        user = restored
+    elif runtime.base_setpoint_c is not None:  # switching off made "off" the baseline
+        user = SetpointAction(setpoint_c=runtime.base_setpoint_c, base_c=runtime.base_setpoint_c)
+    else:
+        return None, None
+    return (None, None) if action_matches(left, user) else (user, left)
 
 
 def _was_transition(action: Action, device: DeviceConfig, runtime: DeviceRuntime) -> bool:

@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import { api } from '../../api/client';
   import type {
+    BatteryAdapterSuggestion,
     BatteryStrategy,
     BatteryTemplate,
     RiskLevel,
@@ -22,6 +23,8 @@
   import { validateSiteForm } from '../../wizard/siteForm';
   import { emptyRef } from '../../wizard/forms';
   import {
+    PHASE_ROLES,
+    applySuggestion,
     fallbackStillMeasured,
     hasModel,
     validateBatteryForm,
@@ -29,7 +32,7 @@
   } from '../../wizard/batteryForm';
 
   const save = new SaveState();
-  const UNIT = { kwh: 'kWh', pct: '%', w: 'W', s: 's' } as const;
+  const UNIT = { kwh: 'kWh', pct: '%', w: 'W', s: 's', a: 'A' } as const;
 
   const b = $derived(wizard.site.battery);
   const at = (...p: (string | number)[]) => issuesAt(save.issues, 'battery', ...p);
@@ -61,18 +64,28 @@
   const FORM_ERROR: Record<BatteryFormError, MessageKey> = {
     grid_charge_needs_rule: 'gc.needs_rule',
     adapter_entities_missing: 'bat.error.roles',
+    phase_currents_missing: 'battery.error.phase_currents',
     modbus_incomplete: 'bat.error.modbus',
     heartbeat_too_slow: 'bat.error.heartbeat',
   };
 
   let adapters = $state.raw<TemplateSummary[]>([]);
   let detail = $state.raw<BatteryTemplate | null>(null);
+  let suggested = $state.raw<BatteryAdapterSuggestion[]>([]);
+  /** Only adapters that are not chosen yet are worth proposing. */
+  const proposals = $derived(
+    suggested.filter((s) => s.template_id !== wizard.battery.adapterTemplateId),
+  );
 
   onMount(() => {
     void api
       .templates('battery')
       .then((res) => (adapters = res.templates))
       .catch(() => (adapters = []));
+    void api
+      .batteryAdapters()
+      .then((res) => (suggested = res))
+      .catch(() => (suggested = []));
   });
 
   // The chosen adapter's roles get a field each; its driver decides whether a modbus link is stored.
@@ -226,6 +239,31 @@
     <fieldset class="card" data-testid="battery-control">
       <legend>{t('bat.control')}</legend>
       <p class="hint">{t('bat.control_hint')}</p>
+      {#if proposals.length > 0}
+        <div class="notice info" data-testid="battery-suggestions">
+          <strong>{t('bat.suggested')}</strong>
+          <ul class="suggestions">
+            {#each proposals as s (s.template_id)}
+              <li>
+                <span>
+                  {t('bat.suggested_text', {
+                    name: tDynamic(s.name, undefined, 'reason.unknown'),
+                    count: Object.keys(s.entities).length,
+                  })}
+                  {#if s.grid_charge}{t('bat.suggested_grid')}{/if}
+                </span>
+                <button
+                  type="button"
+                  class="btn small secondary"
+                  data-testid="battery-suggestion-{s.template_id}"
+                  onclick={() => applySuggestion(wizard.battery, s)}
+                  >{t('bat.suggested_apply')}</button
+                >
+              </li>
+            {/each}
+          </ul>
+        </div>
+      {/if}
       <div class="field">
         <label for="{uid}-adapter">{t('bat.adapter')}</label>
         <select id="{uid}-adapter" class="input" bind:value={wizard.battery.adapterTemplateId}>
@@ -240,6 +278,11 @@
       {:else}
         {#if f.adapterTemplateId === 'kostal.plenticore'}
           <p class="notice info" data-testid="hint-kostal-rest">{t('bat.hint_kostal_rest')}</p>
+        {/if}
+        {#if f.adapterTemplateId === 'kostal.plenticore_battery_control'}
+          <p class="notice info" data-testid="hint-kostal-control">
+            {t('bat.hint_kostal_control')}
+          </p>
         {/if}
         {#if driver === 'kostal_modbus'}
           <p class="notice info" data-testid="hint-kostal-modbus">{t('bat.hint_kostal_modbus')}</p>
@@ -263,6 +306,17 @@
               />
             {/if}
           {/each}
+          {#if PHASE_ROLES.every((r) => r in (detail?.roles ?? {}))}
+            <NumberField
+              label={t('bat.phase_limit')}
+              bind:value={wizard.battery.phaseLimitA}
+              unit={UNIT.a}
+              min={1}
+              max={250}
+              hint={t('bat.phase_limit_hint')}
+              issues={bat('phase_limit_a')}
+            />
+          {/if}
         {/if}
         {#if driver === 'kostal_modbus'}
           <h4>{t('bat.modbus')}</h4>
@@ -307,6 +361,15 @@
               min={30}
               max={10800}
               step={1}
+            />
+            <NumberField
+              label={t('bat.setpoint_timeout')}
+              bind:value={wizard.battery.modbus.setpointTimeoutS}
+              unit={UNIT.s}
+              min={30}
+              max={600}
+              step={1}
+              hint={t('bat.setpoint_timeout_hint')}
             />
           </div>
           <p class="hint" data-testid="fallback-state">
@@ -466,3 +529,20 @@
 
   <InverterVerify />
 </WizardShell>
+
+<style>
+  .suggestions {
+    display: grid;
+    gap: var(--sc-space-2);
+    margin: var(--sc-space-2) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .suggestions li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sc-space-2);
+  }
+</style>

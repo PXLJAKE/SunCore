@@ -12,6 +12,50 @@ because no PV surplus, wallbox, heat pump, §14a box or backup switch was availa
 sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
 **Branch:** none open for Phase 8; the next plan PR is 8-D
 
+## Heat pumps by manufacturer (2026-12-23, maintainer request)
+
+- 19 new templates: seven `<vendor>.sg_ready` (Wolf, Vaillant, Stiebel Eltron, NIBE, Mitsubishi, Bosch,
+  alpha innotec) and twelve hot-water set-points (list in [`user/en/heat-pump.md`](user/en/heat-pump.md)).
+- New driver `devices/drivers/number_setpoint.py`: the heat-pump lift on a `number` entity (ADR-0017
+  decision 5), °C only, heat pumps only; same gate rules (comfort band, H4, H5) as the `water_heater`
+  lift. Scenario `heat_pump_dhw_number_lift`.
+- Template field `setup` (i18n key) for settings on the device itself; `allow_forced` (SG state 4)
+  is a checkbox in the device editor, off by default.
+- `control-safety` review, round 1 rejected `95296cf`; fixed: a write or release skipped because the
+  integration still reported the old target (now a release is always sent, in both set-point drivers;
+  tested with a 240 s late read-back), a lift clamped below the user's base, `allow_forced` missing in
+  the device identity (allowing or withdrawing state 4 puts the device back to shadow), and the
+  Luxtronik utility lock when only contact B opens (documented, not repairable by SunCore).
+- Round 2 rejected `4789a27`; fixed in `safety/`: a takeover inside the late-echo window
+  (`pending_window_s`) needs to read the released value back (else SunCore's own lift became the user's
+  base), taking a lift back no longer waits for the echo (`check_change`), the late echo of a replaced
+  write is no manual change, and stored runtimes keep their device across the `allow_forced` marker.
+- Round 3 rejected `6aaff0a`; fixed: replaced writes are remembered each with its own send time, so a
+  user who later sets the same value is always recognised.
+- Round 4 approved `cb12502` with notes; the follow-ups are done as separate commits: a set-point
+  seen inside the echo window is judged again by `poll` (no new lift over it meanwhile);
+  overlapping set-point writes keep the newer one pending; `ClimateDriver` and `SgReadyDriver`
+  send a take-back or release although the old state is still reported (SG contacts in an order
+  that never passes state 1); a release is sent again when SunCore's own set-point is reported
+  only afterwards (`lg_thinq` drops a set-point equal to the one it still reports); a heat pump
+  released while switched off gets the user's set-point once it is on (both
+  `DeviceRuntime.owed_action`).
+- Known limit: when the newest of several quick set-point writes is lost without an error, the echo
+  of the one before it counts as a manual change once the window is over (hold, and it becomes the
+  base); by value it cannot be told from a user who sets the same.
+- Rounds 5 and 6: round 5 rejected `ae83524` (a failed newer write counted as a replacement, a
+  user's later choice was written over), round 6 approved `5403606`. Follow-ups, none blocking: a
+  write that raises but is executed anyway counts as a manual change; an air conditioner switched
+  off before a dropped release is repeated keeps the lift; user commands are rejected too while a
+  set-point is owed; a mode the user picks right before SunCore's switch-off leaves the unit off.
+- Known limit: a slow integration that needs longer than `pending_window_s` (6 x `settle_s`, at least
+  120 s) to report a release can still make the lift the base; `settle_s` must match the integration.
+- `UNVERIFIED`: everything on hardware. Read from READMEs or third-party guides only: `mypyllant`,
+  `luxtronik2`, `stiebel_eltron_isg`, HeatWrite, the Vaillant and Stiebel Eltron contact tables. Not
+  offered for lack of a readable source: Daikin (reports say the tank target is sometimes ignored),
+  Panasonic, Viessmann contacts (the documents disagree on which terminal is A); BSB-LAN on purpose
+  (it writes whichever set-point is active, so a release could restore the wrong one).
+
 ## Economic grid charging (ADR-0023, 2026-12-23)
 
 Maintainer request, outside the Phase 8 package list. Planner only; the execution on the Kostal is
@@ -208,6 +252,20 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
   - New template `energy_dashboard.pv`: any integration the Energy dashboard knows as a
     forecast (Volcast, Solar Forecast ML, ...), without integration-specific assumptions.
   - Wizard: the entries are check boxes; one ticked is stored as `config_entry_id`.
+
+## Charging from the grid (ADR-0024, one draft PR)
+
+Asked for by the maintainer on 2026-12-22/23. Simulator only; nothing was written on hardware.
+
+- Battery adapter `kostal.plenticore_battery_control` (power, target and start switch of an installed
+  integration), the same controls in `generic.battery`, and register 1034 in `kostal_modbus`.
+- "Charge now" on the battery card and `POST`/`DELETE /api/v1/battery/charge`: power, target, end time.
+  The permission replaces only the plan and price rules of B3. Optional limit per phase.
+- The wizard suggests adapter and entities from any installed integration.
+- A planned charge hands over the plan's `grid_charge_target_soc_pct` (ADR-0023) as `max_soc_pct`.
+- `UNVERIFIED`: whether the handed-over maximum SoC (1044) ends a forced charge, the inverter's timeout,
+  the first charge started by SunCore. Test steps: `docs/user/*/planning-and-battery.md`, "First test".
+- Follow-ups: MQTT entities or a Home Assistant action for the manual charge.
 
 ## 1.0 candidate (7-P, branch `phase-7/p-release`)
 

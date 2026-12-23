@@ -321,8 +321,8 @@ Programmsteuerung, Netzgrenzen und Entitäten in Home Assistant, aber **nichts d
 echter Hardware gelaufen**: Dafür ist dein Schattenlauf da. Jedes Gerät startet im
 Schattenmodus. Ein Kostal-Modbus-Akku bleibt auf assistiert begrenzt, bis der Rückfall-Timer des
 Wechselrichters gemessen ist, und das Wechselrichter-Limit bleibt aus, bis es geprüft ist (das
-Panel hat noch keinen Prüfdialog). Kostal Plenticore lässt sich nicht zum Laden aus dem Netz
-auffordern. Home Assistant zeigt die Werte von E-Auto, Wärmepumpe und Programmen nur lesend
+Panel hat noch keinen Prüfdialog). Laden aus dem Netz lief bisher nur im
+Simulator. Home Assistant zeigt die Werte von E-Auto, Wärmepumpe und Programmen nur lesend
 (Befehle dafür gibt es noch nicht), und es gibt keine Begleit-Integration und keine eigene
 Lovelace-Karte (ein [Dashboard-Rezept](dashboard-recipe.md) mit eingebauten Karten ist geplant).
 

@@ -101,6 +101,37 @@ async def test_unknown_patterns_are_reported_as_a_mode() -> None:
         await driver.apply(intent(StepAction(step=1), "hp"))
 
 
+@pytest.mark.parametrize("start", [0, 1, 2])
+@pytest.mark.parametrize("target", [0, 1, 2])
+async def test_unreported_contacts_are_sent_in_an_order_that_never_blocks(
+    start: int, target: int
+) -> None:
+    """The cache still shows the normal state although SunCore has sent ``start``."""
+    driver, ha = make()
+    steps = driver._control.steps
+    ha.on_call = None  # nothing is reported back
+    await driver.apply(intent(StepAction(step=start), "hp"))
+    real, seen = steps[start], []
+    sent = len(ha.calls)
+    await driver.release(StepAction(step=target))
+    for call in ha.calls[sent:]:
+        value = call.service == "turn_on"
+        update = {"a": value} if call.target["entity_id"] == A else {"b": value}
+        real = real.model_copy(update=update)
+        seen.append(real)
+    assert real == steps[target]
+    assert all(p in steps for p in seen)
+
+
+async def test_a_restarted_driver_sends_the_release_although_it_looks_done() -> None:
+    driver, ha = make()
+    await driver.release(StepAction(step=0))
+    assert [(c.service, c.target["entity_id"]) for c in ha.calls] == [
+        ("turn_off", A),
+        ("turn_off", B),
+    ]
+
+
 async def test_release_restores_the_baseline_but_never_lifts_a_foreign_lock() -> None:
     driver, ha = make(contacts=FORCED)
     await driver.release(StepAction(step=1))
@@ -174,6 +205,23 @@ async def test_lift_writes_water_heater_set_temperature() -> None:
             {"temperature": 55.0},
         )
     ]
+
+
+async def test_a_stale_water_heater_target_never_suppresses_the_way_back() -> None:
+    driver, ha = make_lift()
+    back = SetpointAction(setpoint_c=50.0, base_c=50.0)
+    await driver.apply(intent(SetpointAction(setpoint_c=55.0, base_c=50.0), "dhw"))
+    await driver.apply(intent(back, "dhw"))  # Home Assistant still reports 50
+    await driver.release(back)
+    assert [c[3]["temperature"] for c in ha.sent] == [55.0, 50.0, 50.0]
+
+
+@pytest.mark.parametrize("attrs", [{"min_temp": None}, {"max_temp": None}, {"max_temp": 49.0}])
+async def test_no_lift_without_a_range_that_holds_the_base(attrs: dict[str, object]) -> None:
+    driver, ha = make_lift(**attrs)
+    with pytest.raises(WriteRefusedError):
+        await driver.apply(intent(SetpointAction(setpoint_c=55.0, base_c=50.0), "dhw"))
+    assert ha.sent == []
 
 
 async def test_lift_clamps_to_the_entity_range_and_never_writes_while_off() -> None:

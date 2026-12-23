@@ -220,6 +220,9 @@ class BatteryAction(_FrozenModel):
     max_discharge_w: float | None = Field(default=None, ge=0, le=1_000_000, allow_inf_nan=False)
     min_soc_pct: float | None = Field(default=None, ge=0, le=100, allow_inf_nan=False)
     grid_charge_w: float | None = Field(default=None, ge=0, le=1_000_000, allow_inf_nan=False)
+    max_soc_pct: float | None = Field(default=None, ge=0, le=100, allow_inf_nan=False)
+    """Where the inverter side stops charging by itself (ADR-0024): the target SoC handed to an
+    integration, so a forced charge ends there also when SunCore no longer runs."""
 
     @model_validator(mode="after")
     def _not_empty(self) -> Self:
@@ -228,6 +231,7 @@ class BatteryAction(_FrozenModel):
             and self.max_discharge_w is None
             and self.min_soc_pct is None
             and self.grid_charge_w is None
+            and self.max_soc_pct is None
         ):
             raise invalid("battery_action_empty", "battery action: at least one limit must be set")
         if (

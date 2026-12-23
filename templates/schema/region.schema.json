@@ -19,6 +19,7 @@
         "negative_price_rule",
         "battery_soc",
         "min_soc_limit",
+        "max_soc_limit",
         "charge_limit",
         "discharge_limit",
         "grid_charge",

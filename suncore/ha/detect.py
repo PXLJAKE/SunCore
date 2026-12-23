@@ -44,6 +44,7 @@ from suncore.templates import (
     rank_entities,
 )
 from suncore.templates.matcher import WEIGHTS
+from suncore.templates.models import compile_pattern
 
 NAME_WEIGHT: Final = 15
 NAME_AFFINITY_WEIGHT: Final = 25
@@ -348,10 +349,23 @@ def detect_template_role(
         if hint and _shares_name(meta, hint, device_name_of):
             bonus = NAME_AFFINITY_WEIGHT
             criteria = (*criteria, "name_affinity")
+        if role.prefer is not None and prefers(role.prefer, meta):
+            bonus += WEIGHTS["entity_id_pattern"]
+            criteria = (*criteria, "name")
         malus = HIDDEN_MALUS if is_hidden(meta) else 0
         matches.append(Match(meta, score + bonus - malus, criteria))
     matches.sort(key=lambda m: (-m.score, m.meta.entity_id))
     return matches
+
+
+def prefers(pattern: str, meta: EntityMeta) -> bool:
+    """Whether a role's ``prefer`` pattern occurs in the entity's name or object id."""
+    regex = compile_pattern(f"(?i:{pattern})")
+    object_id = meta.entity_id.partition(".")[2]
+    return any(
+        regex.search(re.sub(r"[\s_\-]+", " ", text)) is not None
+        for text in (meta.name or "", object_id)
+    )
 
 
 def _shares_name(

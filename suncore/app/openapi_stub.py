@@ -24,11 +24,21 @@ from suncore.api.services import (
 from suncore.app.diagnostics import DiagnosticsInputs, build_diagnostics
 from suncore.app.planning import LiveReading, PlanningService, PlanningSnapshot
 from suncore.core.balance import FlowSnapshot
-from suncore.core.battery import BatterySettings
+from suncore.core.battery import BatterySettings, ManualChargeRequest
 from suncore.core.config import OperationConfig
-from suncore.core.controlstate import ControlState, DeviceControlState, OverrideCommand
+from suncore.core.controlstate import (
+    BatteryControlState,
+    BatteryNotControllableError,
+    ControlState,
+    DeviceControlState,
+    OverrideCommand,
+)
 from suncore.core.decisions import Decision, DecisionKind, OperatingMode
-from suncore.core.detection import DetectedEntity, EnergySuggestions
+from suncore.core.detection import (
+    BatteryAdapterSuggestion,
+    DetectedEntity,
+    EnergySuggestions,
+)
 from suncore.core.flex import EvMode, EvState, EvTarget, ProgramJob
 from suncore.core.haentities import BrokerState, HaEntitiesStatus
 from suncore.core.site import SiteConfig
@@ -78,6 +88,9 @@ class StubServices:
 
     async def restore_section(self, name: str, entry_id: int) -> BaseModel:
         raise NotImplementedError
+
+    async def battery_adapters(self) -> Sequence[BatteryAdapterSuggestion]:
+        return []
 
     async def energy_suggestions(self) -> EnergySuggestions:
         return EnergySuggestions(configured=False)
@@ -193,6 +206,12 @@ class StubServices:
         identity: str | None,  # noqa: ARG002
     ) -> OperationConfig:
         return OperationConfig()
+
+    async def start_battery_charge(self, request: ManualChargeRequest) -> BatteryControlState:  # noqa: ARG002
+        raise BatteryNotControllableError("battery")
+
+    async def cancel_battery_charge(self) -> BatteryControlState:
+        raise BatteryNotControllableError("battery")
 
     async def set_inverter_mode(
         self,

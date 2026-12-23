@@ -91,6 +91,18 @@ class FakeBattery:
     def refusal(self) -> Any:
         return self.refuse
 
+    def charging(self) -> bool:
+        return self.held is not None and (self.held.grid_charge_w or 0.0) > 0
+
+    def memory(self) -> dict[str, float]:
+        return {}
+
+    def recall(self, memory: Any, held: BatteryAction | None) -> None:
+        pass
+
+    def forget(self) -> None:
+        self.held = None
+
     def prepared(self) -> bool:
         return BatteryCapability.HARDWARE_FALLBACK not in self.caps or self.armed
 

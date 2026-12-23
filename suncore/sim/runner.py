@@ -567,6 +567,7 @@ class ScenarioRunner:
             "generic": "generic.battery",
             "kostal_plenticore": "kostal.plenticore",
             "kostal_modbus": "kostal.plenticore_g3_modbus",
+            "battery_control": "kostal.plenticore_battery_control",
         }[inverter.adapter]
         sim = self.inverter
         assert sim is not None
@@ -584,12 +585,14 @@ class ScenarioRunner:
                 ),
                 "grid_charge": control.grid_charge,
                 "fallback_measured": control.fallback_measured,
+                "setpoint_measured": control.setpoint_measured,
                 "modbus": ModbusLink(
                     hub=MODBUS_HUB,
                     slave=MODBUS_SLAVE,
                     byte_order=inverter.byte_order,
                     heartbeat_s=control.heartbeat_s,
                     fallback_timeout_s=control.fallback_timeout_s,
+                    setpoint_timeout_s=control.setpoint_timeout_s,
                 )
                 if inverter.adapter == "kostal_modbus"
                 else None,

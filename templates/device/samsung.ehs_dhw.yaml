@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=../schema/device.schema.json
+# Samsung EHS through the core integration `smartthings` (the water heater entity exists only for
+# devices with the EHS thermostat capability). While the unit is off the target cannot be set.
+id: samsung.ehs_dhw
+kind: device
+schema_version: 1
+name: template.samsung.ehs_dhw.name
+source:
+  - title: "home-assistant/core 2026.12.3 (PyPI wheel) smartthings/water_heater.py (EHS: target temperature only while switched on, operation modes)"
+    url: "https://github.com/home-assistant/core/blob/2026.12.3/homeassistant/components/smartthings/water_heater.py"
+    date: 2026-12-23
+tested_with: []
+capabilities: [temperature_setpoint, power_measured]
+unverified:
+  - "Never run against hardware."
+  - "The entity's range is the wider of HA's default and the device's: the device may refuse a value inside it."
+  - "One lift of 5 K, the comfort band 45-55 °C, settle_s and the run and pause times are SunCore's design defaults."
+device_kind: heat_pump
+roles:
+  water_heater:
+    matcher:
+      domain: water_heater
+      platforms: [smartthings]
+      translation_key: water_heater
+    description: template.generic.heat_pump_dhw_setpoint.role.water_heater
+  power:
+    required: false
+    matcher:
+      domain: sensor
+      device_class: power
+      units: [W, kW]
+    description: template.generic.heat_pump_dhw_setpoint.role.power
+defaults:
+  power_model:
+    kind: nominal
+  # One step: few writes (cloud quotas, controllers that store set-points in an EEPROM).
+  control:
+    kind: setpoint
+    role: water_heater
+    shift_max_c: 5
+    step_c: 5
+  settle_s: 60
+  min_run_s: 1200
+  min_pause_s: 600
+  max_switches_per_hour: 3
+  hysteresis_w: 200
+  hysteresis_delay_s: 120
+  comfort:
+    min_c: 45
+    max_c: 55
+  thermal: {}

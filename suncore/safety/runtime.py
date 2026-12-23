@@ -17,10 +17,19 @@ from typing import Protocol
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
-from suncore.core.decisions import Action
+from suncore.core.decisions import Action, SetpointAction
 
 SWITCH_WINDOW = timedelta(hours=1)
 """Sliding window of the max-switches-per-hour invariant."""
+
+
+class SentAction(BaseModel):
+    """A write and when it was sent."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    action: Action
+    ts: AwareDatetime
 
 
 class DeviceRuntime(BaseModel):
@@ -56,6 +65,25 @@ class DeviceRuntime(BaseModel):
     """Battery: the resolved targets of every write SunCore sent or attempted while under
     control (deduplicated). A release never takes one of these values for the user's own
     (a late-landing or partly applied write); cleared when control ends."""
+    adapter_memory: dict[str, float] = Field(default_factory=dict)
+    """Battery: user settings found at takeover that the baseline action cannot express (the
+    integration's own charge power), so that a release after a restart restores them too."""
+    superseded: tuple[SentAction, ...] = ()
+    """Set-point devices: unconfirmed writes newer ones replaced. Their echo may still arrive and is
+    SunCore's own value, not a manual change - but only within the late-echo window of each
+    write itself (``overrides.judge``)."""
+    released_action: Action | None = None
+    """Set-point devices: the baseline the last release wrote back. While the integration may
+    still report SunCore's own lift, a takeover needs to see this value again
+    (``overrides.release_unconfirmed``); cleared at takeover."""
+    released_ts: AwareDatetime | None = None
+    owed_action: SetpointAction | None = None
+    """The user's set-point a release may not have brought to the device: the device was off, or
+    the integration had not reported SunCore's last write. ``SafetyGate.poll`` writes it once the
+    device shows ``owed_from``; no new takeover before that is settled."""
+    owed_from: SetpointAction | None = None
+    """SunCore's own set-point the device was left with."""
+    owed_retry_ts: AwareDatetime | None = None
     release_due_ts: AwareDatetime | None = None
     """A deferred release (min run/pause) is executed by ``SafetyGate.poll`` at this time."""
     release_due_reason: str | None = None

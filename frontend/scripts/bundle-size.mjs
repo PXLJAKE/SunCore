@@ -3,7 +3,8 @@
 //   * standard user path, everything except ECharts and the expert extras: 270 kB (Phase 1
 //     budget 250 kB; raised by the maintainer to 260 kB on 2026-11-25, plan question 34, and to
 //     270 kB on 2026-12-23 for the PV system and battery texts); only the
-//     larger main language catalogue (`catalogue-en|de`) counts,
+//     larger main language catalogue (`catalogue-en|de`) counts, and the larger of their
+//     lazy role texts (`catalogue-roles-en|de`),
 //     because the app loads just the active language,
 //   * expert extras: 30 kB. These are the lazy chunks that only expert mode loads: the
 //     `ExpertArea` and `WhatIf` entries, the parameter catalogue (`catalogue-params`, both
@@ -40,6 +41,7 @@ function* walk(dir) {
 const gz = (file) => gzipSync(readFileSync(file), { level: 9 }).length;
 const isEcharts = (file) => /(^|\/)echarts-[^/]*\.js$/.test(file);
 const isCatalogue = (file) => /(^|\/)catalogue-(en|de)-[^/]*\.js$/.test(file);
+const isRoleTexts = (file) => /(^|\/)catalogue-roles-(en|de)-[^/]*\.js$/.test(file);
 
 const manifest = JSON.parse(readFileSync(join(dist, '.vite/manifest.json'), 'utf8'));
 const expertSet = new Set([...expertFiles(manifest)].map((f) => join(dist, f)));
@@ -51,6 +53,7 @@ if (expertSet.size === 0) {
 let total = 0;
 let expertTotal = 0;
 const catalogues = [];
+const roleTexts = [];
 const chunks = new Map();
 for (const file of walk(dist)) {
     if (!/\.(js|css|html|json|svg)$/.test(file) || file.includes('/.vite/')) continue;
@@ -59,12 +62,13 @@ for (const file of walk(dist)) {
         chunks.set(file.replace(/^.*\/echarts-([^./-]+).*$/, '$1'), size);
     } else if (expertSet.has(file)) expertTotal += size;
     else if (isCatalogue(file)) catalogues.push(size);
+    else if (isRoleTexts(file)) roleTexts.push(size);
     else total += size;
     console.log(
-        `${(size / 1000).toFixed(1).padStart(8)} kB  ${relative(dist, file)}${isEcharts(file) ? '  (on demand)' : ''}${expertSet.has(file) ? '  (expert extras)' : ''}${isCatalogue(file) ? '  (one language counts)' : ''}`,
+        `${(size / 1000).toFixed(1).padStart(8)} kB  ${relative(dist, file)}${isEcharts(file) ? '  (on demand)' : ''}${expertSet.has(file) ? '  (expert extras)' : ''}${isCatalogue(file) || isRoleTexts(file) ? '  (one language counts)' : ''}`,
     );
 }
-total += Math.max(0, ...catalogues);
+total += Math.max(0, ...catalogues) + Math.max(0, ...roleTexts);
 
 // First paint: the files index.html loads and their static imports (dynamic import() excluded).
 const firstPaint = new Set();

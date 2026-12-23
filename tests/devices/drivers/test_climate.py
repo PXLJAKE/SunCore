@@ -220,6 +220,33 @@ async def test_release_restores_the_users_setpoint() -> None:
     assert len(ha.calls) == 1
 
 
+async def test_a_stale_reported_value_never_suppresses_the_way_back() -> None:
+    driver, ha = make()
+    on(ha)
+    back = SetpointAction(setpoint_c=24, base_c=24)
+    await driver.apply(intent(SetpointAction(setpoint_c=22, base_c=24)))
+    await driver.apply(intent(back))  # Home Assistant still reports 24
+    await driver.apply(intent(back))  # now both agree: nothing to do
+    await driver.release(back)
+    assert [c[3] for c in ha.sent] == [{"temperature": 22.0}, {"temperature": 24.0}]
+    await driver.apply(intent(SetpointAction(setpoint_c=22, base_c=24)))
+    await driver.release(back)
+    assert ha.sent[-1][3] == {"temperature": 24.0}
+    fresh = ClimateDriver(climate_device(), write=ha.write, states=ha.lookup)
+    await fresh.release(back)  # after a crash nothing is known: sent although 24 is reported
+    assert len(ha.sent) == 5
+
+
+async def test_a_switch_off_not_reported_yet_is_still_undone() -> None:
+    driver, ha = make()
+    on(ha, "heat", temperature=21)
+    await driver.read_back()
+    await driver.apply(intent(SwitchAction(on=False)))
+    await driver.read_back()  # still "heat": older than our own switch
+    await driver.release(SetpointAction(setpoint_c=21, base_c=21))
+    assert [c[3] for c in ha.sent[1:]] == [{"hvac_mode": "heat"}, {"temperature": 21.0}]
+
+
 async def test_release_never_sends_a_setpoint_to_an_off_unit() -> None:
     driver, ha = make(allow_switch_on=False)
     on(ha, "off", temperature=None)
@@ -294,3 +321,22 @@ def test_snap_setpoint_clamps_and_validates() -> None:
     assert snap_setpoint(10.0, base=24, step=1, minimum=18) == 18
     with pytest.raises(ValueError, match="step"):
         snap_setpoint(1, base=1, step=0)
+
+
+async def test_a_redundant_switch_off_does_not_make_the_unit_ours_to_switch_on() -> None:
+    driver, ha = make()
+    on(ha, "off", temperature=None)
+    await driver.release(SwitchAction(on=False))  # fresh driver: sent to be sure
+    await driver.release(SetpointAction(setpoint_c=24, base_c=24))
+    assert [c.service for c in ha.calls] == ["turn_off"]
+
+
+async def test_a_mode_the_user_chose_after_a_lost_switch_off_is_kept() -> None:
+    driver, ha = make()
+    on(ha, "cool")
+    await driver.read_back()
+    await driver.apply(intent(SwitchAction(on=False)))
+    on(ha, "auto", temperature=22)
+    await driver.release(SetpointAction(setpoint_c=24, base_c=24))
+    assert ha.calls[-1].service == "set_temperature"
+    assert "set_hvac_mode" not in [c.service for c in ha.calls]

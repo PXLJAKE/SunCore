@@ -6,7 +6,9 @@ intensified, 2 = state 4 forced, only with ``allow_forced``). The contacts are s
 a time along :func:`suncore.core.sgready.contact_path`, so a change of both contacts passes
 only through a writable state - **never through the utility block (state 1)** or a pattern the
 template does not name; a change without such a path is refused before any service call. Only
-contacts whose cached state differs are written (``switch.turn_on`` / ``switch.turn_off``,
+contacts whose cached state differs are written, unless a write is still unreported or a restart
+lost track of it: then both are sent in an order that is safe from every writable state
+(``switch.turn_on`` / ``switch.turn_off``,
 verified in research/ha-websocket-api.md "Services and fields").
 
 Read-back maps the contact pair to its ``StepAction``; any other pair (state 1, an unmapped
@@ -54,6 +56,9 @@ class SgReadyDriver(EntityDriver):
         self._control = control
         self._a = self.entity_id(control.contact_a)
         self._b = self.entity_id(control.contact_b)
+        self._unechoed: SgContacts | None = None
+        """The pair last sent while the cache has not shown it yet."""
+        self._wrote = False
         for entity in (self._a, self._b):
             if domain_of(entity) not in SWITCH_DOMAINS:
                 msg = f"SG-Ready contact {entity} must be a switch"
@@ -101,18 +106,45 @@ class SgReadyDriver(EntityDriver):
         if not 0 <= action.step < len(self._control.steps):
             raise WriteRefusedError(f"SG-Ready step {action.step} is not writable")
         self.begin_apply()
-        return await self._select(self._control.steps[action.step])
+        return await self._select(self._control.steps[action.step], certain=self._echoed())
 
-    async def _select(self, target: SgContacts) -> str | None:
+    def _echoed(self) -> bool:
+        """Whether the cached contacts can be trusted: nothing sent is still unreported."""
+        if self._unechoed is not None and self.contacts() == self._unechoed:
+            self._unechoed = None
+        return self._unechoed is None
+
+    def _blind_order(self, target: SgContacts) -> tuple[str, str] | None:
+        """Contact order that reaches ``target`` from *every* writable state without passing any
+        other pair (never the utility block); ``None`` if there is none."""
+        steps = self._control.steps
+        if all(SgContacts(a=target.a, b=s.b) in steps for s in steps):
+            return self._a, self._b
+        if all(SgContacts(a=s.a, b=target.b) in steps for s in steps):
+            return self._b, self._a
+        return None
+
+    async def _select(self, target: SgContacts, *, certain: bool) -> str | None:
+        """``certain=False``: the cache may be older than SunCore's last write, so both contacts
+        are sent, in an order that is safe from every state SunCore can have left."""
         current = self.contacts()
         if current is None:
             raise WriteRefusedError("an SG-Ready contact is unavailable")
+        order = None if certain or current not in self._control.steps else self._blind_order(target)
+        self._wrote = True
+        if order is not None:
+            self._unechoed = target
+            for entity in order:
+                await self._set(entity, on=target.a if entity == self._a else target.b)
+            return self.last_context_id()
         path = contact_path(self._control, current, target)
         if path is None:
             raise WriteRefusedError(
                 f"no safe contact order from {sg_contacts_label(current)} "
                 f"to {sg_contacts_label(target)}"
             )
+        if path:
+            self._unechoed = target
         for pair in path:
             if pair.a != current.a:
                 await self._set(self._a, on=pair.a)
@@ -128,7 +160,11 @@ class SgReadyDriver(EntityDriver):
         self.begin_apply()
         if not (isinstance(baseline, StepAction) and 0 <= baseline.step < len(self._control.steps)):
             return  # none, or a pair SunCore may not write: leave it as it is (A1)
-        await self._select(self._control.steps[baseline.step])
+        # A driver that has not written yet releases what an earlier process left (crash): the
+        # cache may still show the state from before that write.
+        await self._select(
+            self._control.steps[baseline.step], certain=self._echoed() and self._wrote
+        )
 
 
 __all__ = ["SgReadyDriver"]

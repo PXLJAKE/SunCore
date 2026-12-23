@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
-  import { i18n, t, type MessageKey } from './lib/i18n/index.svelte';
+  import { i18n, loadRoleTexts, t, type MessageKey } from './lib/i18n/index.svelte';
   import type { OperatingMode } from './lib/api/types';
   import { destinationOf, router, type Destination } from './lib/router.svelte';
   import { app } from './lib/stores/app.svelte';
@@ -16,6 +16,14 @@
   import Loading from './lib/ui/Loading.svelte';
   import type { IconName } from './lib/ui/icons';
   import Now from './lib/views/Now.svelte';
+
+  /** Setup and settings show the template roles: their texts come with the view. Without them
+   * (load failed) the view still opens. */
+  function withRoleTexts<T>(view: Promise<T>): Promise<T> {
+    // untrack: a language change loads its texts itself and must not mount the view again.
+    const texts = untrack(loadRoleTexts).catch(() => undefined);
+    return Promise.all([view, texts]).then(([module]) => module);
+  }
 
   let main: HTMLElement | undefined = $state();
   let firstRoute = true;
@@ -166,13 +174,13 @@
     </nav>
   {/if}
   {#if router.route === 'setup'}
-    {#await import('./lib/views/Setup.svelte')}
+    {#await withRoleTexts(import('./lib/views/Setup.svelte'))}
       <Loading />
     {:then view}
       <view.default />
     {/await}
   {:else if router.route === 'settings'}
-    {#await import('./lib/views/Settings.svelte')}
+    {#await withRoleTexts(import('./lib/views/Settings.svelte'))}
       <Loading />
     {:then view}
       <view.default />

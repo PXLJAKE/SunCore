@@ -34,6 +34,7 @@ from suncore.api.flex import register_flex
 from suncore.api.history import register_decisions, register_history
 from suncore.api.limits import BodyLimitMiddleware
 from suncore.api.models import (
+    BatteryAdapterSuggestionOut,
     CheckOut,
     CheckRequest,
     ConfigHistoryEntryOut,
@@ -83,6 +84,7 @@ from suncore.api.services import (
     UnknownTemplateError,
 )
 from suncore.api.validation import validation_exception_handler
+from suncore.core.battery import ManualChargeRequest
 from suncore.core.config import (
     SECTION_MODELS,
     MqttPasswordIsMaskError,
@@ -94,6 +96,7 @@ from suncore.core.config import (
     mqtt_password_is_mask,
 )
 from suncore.core.controlstate import (
+    BatteryControlState,
     BatteryModeRequest,
     BatteryNotControllableError,
     ControlState,
@@ -101,11 +104,14 @@ from suncore.core.controlstate import (
     DeviceIdentityChangedError,
     InverterModeRequest,
     InverterNotControllableError,
+    ManualChargeRefusedError,
+    ManualChargeWindowError,
     ModeRaiseRejectedError,
     OverrideCommand,
     OverrideUntilPastError,
     UnknownDeviceError,
     UnknownProposalError,
+    manual_charge_window,
     override_until_past,
 )
 from suncore.core.decisions import Decision
@@ -181,6 +187,7 @@ BODY_LIMITS: Final = [
     ("PUT", re.compile(rf"{re.escape(API_PREFIX)}/operation/devices/[^/]+"), BODY_MAX_BYTES),
     ("PUT", re.compile(rf"{re.escape(API_PREFIX)}/operation/battery"), BODY_MAX_BYTES),
     ("PUT", re.compile(rf"{re.escape(API_PREFIX)}/operation/inverter"), BODY_MAX_BYTES),
+    ("POST", re.compile(rf"{re.escape(API_PREFIX)}/battery/charge"), BODY_MAX_BYTES),
     ("POST", re.compile(rf"{re.escape(API_PREFIX)}/backtests"), BODY_MAX_BYTES),
 ]
 SNAPSHOT_DECISIONS: Final = 20
@@ -236,6 +243,7 @@ def _register_http(app: FastAPI, services: Services) -> None:
     _register_sections(app, services)
     _register_history(app, services)
     _register_control(app, services)
+    _register_battery_charge(app, services)
     _register_inverter_mode(app, services)
     _register_inverter_verification(app, services)
     _register_forecast(app, services)
@@ -518,6 +526,52 @@ def _register_notifications(app: FastAPI, services: Services) -> None:
     async def test() -> NotificationTestOut:
         """Send a test message to every push target (at most one every five seconds)."""
         return NotificationTestOut.from_core(await services.notifications_test())
+
+
+def _register_battery_charge(app: FastAPI, services: Services) -> None:
+    """The user's manual charge from the grid (ADR-0024)."""
+
+    @app.post(
+        f"{API_PREFIX}/battery/charge",
+        response_model=BatteryControlState,
+        responses={
+            404: {"model": ErrorOut, "description": "No battery adapter (observe-only)"},
+            409: {"model": ErrorOut, "description": "Cannot start now (the reason's key)"},
+        },
+    )
+    async def start_battery_charge(body: ManualChargeRequest) -> BatteryControlState:
+        """Charge the battery from the grid now, with a fixed power up to a target state of
+        charge and at most until ``until`` (ADR-0024). Every write passes the safety gate."""
+        try:
+            return await services.start_battery_charge(body)
+        except BatteryNotControllableError as exc:
+            raise HTTPException(status_code=404, detail=ERR_BATTERY_NOT_CONTROLLABLE) from exc
+        except ManualChargeRefusedError as exc:
+            raise HTTPException(status_code=409, detail=exc.reason.key) from exc
+        except ManualChargeWindowError as exc:
+            error = manual_charge_window()
+            raise RequestValidationError(
+                [
+                    {
+                        "type": error.type,
+                        "loc": ("body", "until"),
+                        "msg": error.message(),
+                        "ctx": error.context or {},
+                    }
+                ]
+            ) from exc
+
+    @app.delete(
+        f"{API_PREFIX}/battery/charge",
+        response_model=BatteryControlState,
+        responses={404: {"model": ErrorOut, "description": "No battery adapter (observe-only)"}},
+    )
+    async def cancel_battery_charge() -> BatteryControlState:
+        """End the manual charge and give the battery back; nothing happens without one."""
+        try:
+            return await services.cancel_battery_charge()
+        except BatteryNotControllableError as exc:
+            raise HTTPException(status_code=404, detail=ERR_BATTERY_NOT_CONTROLLABLE) from exc
 
 
 def _register_control(app: FastAPI, services: Services) -> None:
@@ -881,6 +935,19 @@ def _register_wizard(app: FastAPI, services: Services) -> None:
             raise HTTPException(status_code=503, detail=ERR_HA_UNAVAILABLE) from exc
         except EnergyPrefsFailedError as exc:
             raise HTTPException(status_code=502, detail=ERR_ENERGY_PREFS_FAILED) from exc
+
+    @app.get(
+        f"{API_PREFIX}/wizard/battery-adapters",
+        response_model=list[BatteryAdapterSuggestionOut],
+        responses={503: {"model": ErrorOut, "description": "Home Assistant not reachable"}},
+    )
+    async def battery_adapters() -> list[BatteryAdapterSuggestionOut]:
+        """Battery adapters that fit the installed entities, best first (never applied here)."""
+        try:
+            found = await services.battery_adapters()
+        except HAUnavailableError as exc:
+            raise HTTPException(status_code=503, detail=ERR_HA_UNAVAILABLE) from exc
+        return [BatteryAdapterSuggestionOut.from_core(s) for s in found]
 
     @app.post(
         f"{API_PREFIX}/wizard/check",

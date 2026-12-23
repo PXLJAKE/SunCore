@@ -222,6 +222,8 @@ class SimBatteryControl(BaseModel):
     fallback_measured: bool = False
     heartbeat_s: float = Field(default=20.0, ge=5, le=3600)
     fallback_timeout_s: int = Field(default=60, ge=30, le=10_800)
+    setpoint_timeout_s: int = Field(default=60, ge=30, le=600)
+    setpoint_measured: bool = False
 
 
 class SimInverterControl(BaseModel):

@@ -6,10 +6,22 @@ extra_entities:
   - { entity_id: number.battery_max_charge, platform: acme_battery, unit: W, state: "5000" }
   - { entity_id: number.battery_max_discharge, platform: acme_battery, unit: W, state: "5000" }
   - { entity_id: number.battery_grid_charge, platform: acme_battery, unit: W, state: "0" }
+  - { entity_id: number.battery_max_soc, platform: acme_battery, unit: "%", state: "100" }
+  - { entity_id: switch.battery_force_charge, platform: acme_battery, state: "off" }
+  - { entity_id: switch.battery_block_discharge, platform: acme_battery, state: "off" }
 roles:
   min_soc_number:
-    entity: number.battery_min_soc
-    criteria: [domain, units]
+    tied: [number.battery_min_soc, number.battery_max_soc]
+    pick: number.battery_min_soc
+  max_soc_number:
+    tied: [number.battery_min_soc, number.battery_max_soc]
+    pick: number.battery_max_soc
+  force_charge_switch:
+    tied: [switch.battery_block_discharge, switch.battery_force_charge, switch.sim_pool_pump, switch.sim_water_heater_relay_1, switch.sim_water_heater_relay_2, switch.sim_water_heater_relay_3]
+    pick: switch.battery_force_charge
+  block_discharge_switch:
+    tied: [switch.battery_block_discharge, switch.battery_force_charge, switch.sim_pool_pump, switch.sim_water_heater_relay_1, switch.sim_water_heater_relay_2, switch.sim_water_heater_relay_3]
+    pick: switch.battery_block_discharge
   max_charge_number:
     tied: [number.battery_max_charge, number.battery_max_discharge, number.battery_grid_charge, number.sim_heating_rod_limit]
     pick: number.battery_max_charge
@@ -19,4 +31,4 @@ roles:
   grid_charge_number:
     tied: [number.battery_max_charge, number.battery_max_discharge, number.battery_grid_charge, number.sim_heating_rod_limit]
     pick: number.battery_grid_charge
-capabilities: [charge_limit, discharge_limit, grid_charge, min_soc]
+capabilities: [charge_limit, discharge_limit, grid_charge, max_soc, min_soc]

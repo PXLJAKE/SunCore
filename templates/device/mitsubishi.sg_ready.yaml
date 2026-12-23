@@ -1,0 +1,64 @@
+# yaml-language-server: $schema=../schema/device.schema.json
+# Mitsubishi Electric Ecodan (FTC): IN12 = contact A (short alone: switch-off command), IN11 =
+# contact B (short alone: switch-on recommendation), both short: switch-on command.
+id: mitsubishi.sg_ready
+kind: device
+schema_version: 1
+name: template.mitsubishi.sg_ready.name
+setup: template.mitsubishi.sg_ready.setup
+source:
+  - title: "Mitsubishi Electric installation manual Hydrobox EHSC/EHSD/EHPX/ERSC/ERSD, section 5.6 Smart grid ready (IN11/IN12)"
+    url: "https://library.mitsubishielectric.co.uk/pdf/download_full/2366"
+    date: 2026-12-23
+tested_with: []
+capabilities: [sg_ready, power_measured]
+unverified:
+  - "Never run against hardware; the contact mapping comes from the source above."
+  - "Read for the hydrobox series named in the manual; other Ecodan indoor units are assumed to match."
+  - "Dwell, run and pause times and the comfort band 45-55 °C are SunCore's design defaults, not the manufacturer's."
+device_kind: heat_pump
+roles:
+  contact_a:
+    matcher:
+      domain: switch
+    description: template.generic.heat_pump_sg_ready.role.contact_a
+  contact_b:
+    matcher:
+      domain: switch
+    description: template.generic.heat_pump_sg_ready.role.contact_b
+  temperature:
+    required: false
+    matcher:
+      domain: sensor
+      device_class: temperature
+      units: ["°C"]
+    description: template.generic.heat_pump_sg_ready.role.temperature
+  power:
+    required: false
+    matcher:
+      domain: sensor
+      device_class: power
+      units: [W, kW]
+    description: template.generic.heat_pump_sg_ready.role.power
+defaults:
+  power_model:
+    kind: nominal
+  control:
+    kind: sg_ready
+    contact_a: contact_a
+    contact_b: contact_b
+    normal: { a: false, b: false }
+    intensified: { a: false, b: true }
+    forced: { a: true, b: true }
+    allow_forced: false
+    min_dwell_s: 600
+  settle_s: 30
+  min_run_s: 1200
+  min_pause_s: 600
+  max_switches_per_hour: 3
+  hysteresis_w: 200
+  hysteresis_delay_s: 120
+  comfort:
+    min_c: 45
+    max_c: 55
+  thermal: {}

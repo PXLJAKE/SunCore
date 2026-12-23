@@ -18,7 +18,7 @@ from typing import Final, Literal
 BatteryDriverKind = Literal["generic", "kostal_plenticore", "kostal_modbus"]
 """Which adapter executes a battery template."""
 
-LimitKind = Literal["min_soc", "max_charge", "max_discharge", "grid_charge_power"]
+LimitKind = Literal["min_soc", "max_soc", "max_charge", "max_discharge", "grid_charge_power"]
 LimitUnit = Literal["W", "kW", "%"]
 
 
@@ -50,6 +50,10 @@ KOSTAL_MODBUS_ROLES: Final = (
 """Read-back roles the ``kostal_modbus`` driver needs: modbus sensors of the registers of the
 register map (5 byte order, 1080, 1280, 1282, 1284, 1286, 1288) and of the battery's own limits
 (1076, 1078)."""
+CHARGE_SETPOINT_ROLE: Final = "charge_setpoint"
+"""Optional ``kostal_modbus`` role: the modbus sensor of the §3.4 set-point (1034, ADR-0024)."""
+PHASE_CURRENT_ROLES: Final = ("phase_current_l1", "phase_current_l2", "phase_current_l3")
+"""Optional roles: the grid connection's phase currents (A) for ``battery.phase_limit_a``."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +94,8 @@ class ModbusRegisterSpec:
     fallback_timeout_max_s: int
     external_control_register: int
     external_control_value: int
+    charge_setpoint: int | None = None
+    """§3.4 DC charge power set-point (W float, negative = charge); ``None`` = not offered."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,6 +108,12 @@ class BatteryAdapterSpec:
     numbers: tuple[NumberLimitSpec, ...] = ()
     mode: ModeSelectSpec | None = None
     force_switch_role: str | None = None
+    """Starts forced charging: at the power of the ``grid_charge_power`` number if one is mapped,
+    else at the battery's full power."""
+    block_switch_role: str | None = None
+    """On = the battery does not discharge."""
+    foreign_switch_roles: tuple[str, ...] = ()
+    """Other controls of the same integration: while one is on, SunCore does not write."""
     modbus: ModbusRegisterSpec | None = None
 
     def control_kinds(self) -> frozenset[str]:
@@ -110,11 +122,17 @@ class BatteryAdapterSpec:
             kinds.add("mode")
         if self.force_switch_role is not None:
             kinds.add("force_charge")
+        if self.block_switch_role is not None:
+            kinds.add("block_discharge")
+        if self.foreign_switch_roles:
+            kinds.add("foreign_control")
         return frozenset(kinds)
 
 
 __all__ = [
+    "CHARGE_SETPOINT_ROLE",
     "KOSTAL_MODBUS_ROLES",
+    "PHASE_CURRENT_ROLES",
     "BatteryAdapterSpec",
     "BatteryDriverKind",
     "BatteryModeMeaning",

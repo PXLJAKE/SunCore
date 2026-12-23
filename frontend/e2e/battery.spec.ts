@@ -41,6 +41,8 @@ test.describe('battery card on the Now view', () => {
     await expect(page.getByTestId('now-plan-outdated')).toBeVisible();
     await expect(page.getByTestId('now-plan-current')).toHaveCount(0);
     await expect(page.getByTestId('now-planned-actions')).toHaveCount(0);
+    // A later poll may still be inside the handler when the page closes.
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
   });
 
   test('switches to assisted after a confirmation with the battery identity', async ({

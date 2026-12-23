@@ -851,6 +851,16 @@ class FakeHAConnection:
             inverter.write_register(now, dict(fields))
             return True
         if (
+            domain == "switch"
+            and service in ("turn_on", "turn_off")
+            and entity_ids
+            and all(inverter.handles(e) for e in entity_ids)
+        ):
+            for entity_id in entity_ids:
+                if entity_id not in self._unavailable:
+                    inverter.set_switch(now, entity_id, on=service == "turn_on")
+            return True
+        if (
             domain == "number"
             and service == "set_value"
             and entity_ids

@@ -77,6 +77,82 @@
  },
  {
   "lang": "en",
+  "key": "controller.battery.manual_cancelled",
+  "args": {},
+  "expected": "You ended the charging."
+ },
+ {
+  "lang": "en",
+  "key": "controller.battery.manual_charge",
+  "args": {
+   "power_w": "abc",
+   "target_soc_pct": "abc"
+  },
+  "expected": "You asked for it: the battery charges with abc W from the grid up to abc %."
+ },
+ {
+  "lang": "en",
+  "key": "controller.battery.manual_charge",
+  "args": {
+   "power_w": 42,
+   "target_soc_pct": 42
+  },
+  "expected": "You asked for it: the battery charges with 42 W from the grid up to 42 %."
+ },
+ {
+  "lang": "en",
+  "key": "controller.battery.manual_done",
+  "args": {},
+  "expected": "The battery reached the target you set."
+ },
+ {
+  "lang": "en",
+  "key": "controller.battery.manual_limited",
+  "args": {
+   "wanted_w": "abc"
+  },
+  "expected": "Less than the abc W you asked for, because the house connection has no more to spare."
+ },
+ {
+  "lang": "en",
+  "key": "controller.battery.manual_limited",
+  "args": {
+   "wanted_w": 42
+  },
+  "expected": "Less than the 42 W you asked for, because the house connection has no more to spare."
+ },
+ {
+  "lang": "en",
+  "key": "controller.battery.manual_no_room",
+  "args": {},
+  "expected": "Your battery charge waits: the house connection has no power to spare right now."
+ },
+ {
+  "lang": "en",
+  "key": "controller.battery.manual_overridden",
+  "args": {},
+  "expected": "The battery was changed outside of SunCore: the charging was ended."
+ },
+ {
+  "lang": "en",
+  "key": "controller.battery.manual_stopped",
+  "args": {},
+  "expected": "Emergency stop or observe mode: the charging was ended."
+ },
+ {
+  "lang": "en",
+  "key": "controller.battery.manual_time",
+  "args": {},
+  "expected": "The end time you set was reached."
+ },
+ {
+  "lang": "en",
+  "key": "controller.battery.manual_unsupported",
+  "args": {},
+  "expected": "The battery adapter cannot charge from the grid. Choose a suitable one in the battery setup."
+ },
+ {
+  "lang": "en",
   "key": "controller.battery.no_plan",
   "args": {},
   "expected": "No current plan: the battery follows its own settings."
@@ -1736,6 +1812,24 @@
   "key": "device.save",
   "args": {},
   "expected": "Save device"
+ },
+ {
+  "lang": "en",
+  "key": "device.setup",
+  "args": {},
+  "expected": "Before you start"
+ },
+ {
+  "lang": "en",
+  "key": "device.sg_forced",
+  "args": {},
+  "expected": "Allow SG-Ready state 4 (switch-on command)"
+ },
+ {
+  "lang": "en",
+  "key": "device.sg_forced_hint",
+  "args": {},
+  "expected": "The heat pump then raises its set-points by what its own controller is set to. SunCore still stops at your comfort maximum."
  },
  {
   "lang": "en",
@@ -7619,6 +7713,12 @@
  },
  {
   "lang": "en",
+  "key": "safety.battery_foreign_control",
+  "args": {},
+  "expected": "Something else controls the battery through this integration right now (one of its switches is on): SunCore writes nothing."
+ },
+ {
+  "lang": "en",
   "key": "safety.battery_frozen",
   "args": {
    "battery_w": "abc"
@@ -7811,6 +7911,12 @@
  },
  {
   "lang": "en",
+  "key": "safety.battery_phase_unknown",
+  "args": {},
+  "expected": "The current of at least one phase is unknown: no charging from the grid."
+ },
+ {
+  "lang": "en",
   "key": "safety.battery_plan_ended",
   "args": {},
   "expected": "No current plan interval asks for the battery's limits any more: given back."
@@ -7872,6 +7978,12 @@
    "reserve_pct": 42
   },
   "expected": "Not switched on: the battery is discharging at 42 % (reserve 42 %)."
+ },
+ {
+  "lang": "en",
+  "key": "safety.battery_setpoint_settling",
+  "args": {},
+  "expected": "The inverter is returning to its own control after a charge; SunCore writes nothing until then."
  },
  {
   "lang": "en",
@@ -9258,6 +9370,82 @@
    "power_w": 42
   },
   "expected": "Der Plan würde mit 42 W aus dem Netz laden, aber der Akku-Adapter kann kein Zwangsladen: nur angezeigt."
+ },
+ {
+  "lang": "de",
+  "key": "controller.battery.manual_cancelled",
+  "args": {},
+  "expected": "Du hast das Laden beendet."
+ },
+ {
+  "lang": "de",
+  "key": "controller.battery.manual_charge",
+  "args": {
+   "power_w": "abc",
+   "target_soc_pct": "abc"
+  },
+  "expected": "Von dir gestartet: Der Akku lädt mit abc W aus dem Netz bis abc %."
+ },
+ {
+  "lang": "de",
+  "key": "controller.battery.manual_charge",
+  "args": {
+   "power_w": 42,
+   "target_soc_pct": 42
+  },
+  "expected": "Von dir gestartet: Der Akku lädt mit 42 W aus dem Netz bis 42 %."
+ },
+ {
+  "lang": "de",
+  "key": "controller.battery.manual_done",
+  "args": {},
+  "expected": "Der Akku hat das eingestellte Ladeziel erreicht."
+ },
+ {
+  "lang": "de",
+  "key": "controller.battery.manual_limited",
+  "args": {
+   "wanted_w": "abc"
+  },
+  "expected": "Weniger als die gewünschten abc W, weil der Hausanschluss gerade nicht mehr hergibt."
+ },
+ {
+  "lang": "de",
+  "key": "controller.battery.manual_limited",
+  "args": {
+   "wanted_w": 42
+  },
+  "expected": "Weniger als die gewünschten 42 W, weil der Hausanschluss gerade nicht mehr hergibt."
+ },
+ {
+  "lang": "de",
+  "key": "controller.battery.manual_no_room",
+  "args": {},
+  "expected": "Dein Laden wartet: Der Hausanschluss hat gerade keine Leistung frei."
+ },
+ {
+  "lang": "de",
+  "key": "controller.battery.manual_overridden",
+  "args": {},
+  "expected": "Der Akku wurde außerhalb von SunCore verstellt: Das Laden wurde beendet."
+ },
+ {
+  "lang": "de",
+  "key": "controller.battery.manual_stopped",
+  "args": {},
+  "expected": "Not-Aus oder Beobachten-Modus: Das Laden wurde beendet."
+ },
+ {
+  "lang": "de",
+  "key": "controller.battery.manual_time",
+  "args": {},
+  "expected": "Die eingestellte Endzeit ist erreicht."
+ },
+ {
+  "lang": "de",
+  "key": "controller.battery.manual_unsupported",
+  "args": {},
+  "expected": "Der Akku-Adapter kann nicht aus dem Netz laden. Wähle in der Akku-Einrichtung einen passenden."
  },
  {
   "lang": "de",
@@ -10920,6 +11108,24 @@
   "key": "device.save",
   "args": {},
   "expected": "Gerät speichern"
+ },
+ {
+  "lang": "de",
+  "key": "device.setup",
+  "args": {},
+  "expected": "Vor dem Start"
+ },
+ {
+  "lang": "de",
+  "key": "device.sg_forced",
+  "args": {},
+  "expected": "SG-Ready-Zustand 4 (Einschaltbefehl) erlauben"
+ },
+ {
+  "lang": "de",
+  "key": "device.sg_forced_hint",
+  "args": {},
+  "expected": "Die Wärmepumpe hebt dann ihre Sollwerte um den an ihr eingestellten Betrag an. SunCore beendet das weiterhin an deinem Komfortmaximum."
  },
  {
   "lang": "de",
@@ -16803,6 +17009,12 @@
  },
  {
   "lang": "de",
+  "key": "safety.battery_foreign_control",
+  "args": {},
+  "expected": "Der Akku wird gerade anders über diese Integration gesteuert (einer ihrer Schalter ist an): SunCore schreibt nichts."
+ },
+ {
+  "lang": "de",
   "key": "safety.battery_frozen",
   "args": {
    "battery_w": "abc"
@@ -16995,6 +17207,12 @@
  },
  {
   "lang": "de",
+  "key": "safety.battery_phase_unknown",
+  "args": {},
+  "expected": "Der Strom mindestens einer Phase ist unbekannt: kein Netzladen."
+ },
+ {
+  "lang": "de",
   "key": "safety.battery_plan_ended",
   "args": {},
   "expected": "Kein aktuelles Planintervall verlangt die Akku-Grenzen noch: zurückgegeben."
@@ -17056,6 +17274,12 @@
    "reserve_pct": 42
   },
   "expected": "Nicht eingeschaltet: Der Akku entlädt bei 42 % (Reserve 42 %)."
+ },
+ {
+  "lang": "de",
+  "key": "safety.battery_setpoint_settling",
+  "args": {},
+  "expected": "Der Wechselrichter kehrt nach dem Laden zu seiner eigenen Regelung zurück; bis dahin schreibt SunCore nichts."
  },
  {
   "lang": "de",

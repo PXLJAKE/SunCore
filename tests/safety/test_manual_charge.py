@@ -1,0 +1,220 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The user's manual charge in the battery invariants and the gate (ADR-0024): it replaces the
+plan and price conditions of B3 and nothing else."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from suncore.core.battery import (
+    BatteryAction,
+    BatteryCapability,
+    BatteryModel,
+    BatteryRanges,
+    FieldRange,
+    GridChargePolicy,
+    ManualCharge,
+    PhaseGuard,
+)
+from suncore.core.control import BatteryBand
+from suncore.core.decisions import DecisionKind, OperatingMode, Origin, Reason
+from suncore.core.grid import Para14aStatus
+from suncore.safety.battery import BatteryContext, BatteryLive, evaluate_battery, quantise
+from suncore.safety.grid import GridSafety
+from tests.safety.test_battery_gate import FakeBattery, keys, plan, rig
+
+NOW = datetime(2026, 12, 24, 1, 0, tzinfo=UTC)
+MODEL = BatteryModel(capacity_wh=29_600, max_charge_w=13_000, max_discharge_w=13_000)
+MANUAL = ManualCharge(
+    power_w=4000, target_soc_pct=60, until=NOW + timedelta(hours=4), requested_at=NOW
+)
+BASE = BatteryContext(
+    requested=BatteryAction(grid_charge_w=4000),
+    target=BatteryAction(grid_charge_w=4000),
+    capabilities=frozenset(BatteryCapability),
+    ranges=BatteryRanges(grid_charge_w=FieldRange(0, 13_000), max_soc_pct=FieldRange(5, 100, 1)),
+    model=MODEL,
+    reserve_pct=15,
+    live=BatteryLive(soc_pct=20, grid_w=500, battery_w=0),
+    band=None,
+    plan_fresh=False,
+    policy=GridChargePolicy(),
+    import_price=None,
+    tz=UTC,
+    import_limit_w=20_000,
+    reserve_w=100,
+    now=NOW,
+    manual=MANUAL,
+)
+
+
+def verdict(**changes: Any) -> list[str]:
+    return [r.key for r in evaluate_battery(replace(BASE, **changes))]
+
+
+def test_the_users_wish_stands_in_for_plan_and_price() -> None:
+    assert verdict() == []
+    assert verdict(manual=None) == ["safety.battery_grid_charge_unplanned"]
+
+
+@pytest.mark.parametrize(
+    ("changes", "key"),
+    [
+        ({"now": MANUAL.until}, "safety.battery_grid_charge_unplanned"),
+        ({"live": BatteryLive(soc_pct=60, grid_w=0, battery_w=0)}, "safety.battery_full"),
+        ({"live": BatteryLive(soc_pct=None, grid_w=0, battery_w=0)}, "safety.battery_soc_unknown"),
+        ({"live": BatteryLive(soc_pct=20, grid_w=None)}, "safety.battery_grid_unknown"),
+        ({"import_limit_w": None}, "safety.battery_import_limit_unknown"),
+        ({"import_limit_w": 4000}, "safety.battery_grid_charge_bound"),
+        ({"phases": PhaseGuard(35, None)}, "safety.battery_phase_unknown"),
+        ({"phases": PhaseGuard(16, (12, 1, 1))}, "safety.battery_grid_charge_bound"),
+    ],
+)
+def test_every_other_bound_still_holds(changes: dict[str, Any], key: str) -> None:
+    assert key in verdict(**changes)
+
+
+def test_never_more_than_the_user_asked_for() -> None:
+    more = BatteryAction(grid_charge_w=4500)
+    assert verdict(requested=more, target=more) == ["safety.battery_grid_charge_bound"]
+
+
+@pytest.mark.parametrize("status", [Para14aStatus.ACTIVE, Para14aStatus.UNKNOWN])
+def test_no_manual_charge_under_14a(status: Para14aStatus) -> None:
+    grid = GridSafety(para14a_status=status, para14a_budget_w=0, para14a_others_w=0)
+    assert verdict(grid=grid) != []
+
+
+@given(
+    currents=st.tuples(*[st.floats(0, 40)] * 3),
+    limit=st.floats(6, 63),
+    battery_w=st.floats(0, 13_000),
+)
+def test_the_phase_bound_keeps_every_phase_below_the_limit(
+    currents: tuple[float, float, float], limit: float, battery_w: float
+) -> None:
+    bound = PhaseGuard(limit, currents).charge_bound_w(battery_w)
+    assert bound is not None
+    if bound > 0:
+        for current in currents:
+            house = max(0.0, current - battery_w / 690)
+            assert house + bound / 690 <= limit + 1e-6
+
+
+@given(value=st.floats(0, 100), own=st.one_of(st.none(), st.floats(5, 100)))
+def test_a_target_is_rounded_up_but_never_above_the_users_own(
+    value: float, own: float | None
+) -> None:
+    baseline = None if own is None else BatteryAction(max_soc_pct=own)
+    got = quantise(BatteryAction(max_soc_pct=value), BASE.ranges, baseline).max_soc_pct
+    assert got is not None
+    assert got <= 100
+    if own is None:
+        assert value - 1e-6 <= got <= max(5.0, value + 1)
+    else:
+        assert got <= own
+
+
+# --- the gate --------------------------------------------------------------------------------
+
+CHARGE = BatteryAction(grid_charge_w=3000)
+
+
+def with_manual(
+    mode: OperatingMode = OperatingMode.AUTOMATIC, battery: FakeBattery | None = None, **config: Any
+) -> Any:
+    r = rig(battery or FakeBattery(), mode=mode)
+    r.plans["now"] = plan()
+    manual = ManualCharge(
+        power_w=3000,
+        target_soc_pct=80,
+        until=r.clock.now + timedelta(hours=1),
+        requested_at=r.clock.now,
+    )
+    wish = {"now": manual}
+    assert r.gate._battery is not None
+    r.gate._battery = replace(r.gate._battery, manual=lambda _now: wish["now"], **config)
+    return r, wish
+
+
+async def test_assisted_mode_executes_what_the_user_started() -> None:
+    r, _ = with_manual(OperatingMode.ASSISTED)
+    decision = await r.submit(CHARGE, origin=Origin.USER)
+    assert decision.kind is DecisionKind.ACCEPTED, keys(decision)
+    r, _ = with_manual(OperatingMode.SHADOW)
+    decision = await r.submit(CHARGE, origin=Origin.USER)
+    assert decision.kind is not DecisionKind.ACCEPTED
+    assert r.battery.applied == []
+
+
+async def test_the_lease_ends_with_the_wish_and_holds_until_then() -> None:
+    r, wish = with_manual()
+    await r.submit(CHARGE, origin=Origin.USER)
+    for _ in range(6):
+        await r.tick()
+    assert r.battery.released == []
+    wish["now"] = None
+    await r.tick()
+    assert len(r.battery.released) == 1
+
+
+@pytest.mark.parametrize("fallback", [False, True])
+async def test_a_charge_that_someone_stopped_is_not_started_again(fallback: bool) -> None:
+    """Without a hardware fallback the held power and target go back too (an own release)."""
+    dead_man = frozenset() if fallback else {BatteryCapability.HARDWARE_FALLBACK}
+    r, _ = with_manual(battery=FakeBattery(caps=frozenset(BatteryCapability) - dead_man))
+    await r.submit(CHARGE, origin=Origin.USER)
+    assert r.battery.state is not None
+    r.battery.state = r.battery.state.model_copy(update={"grid_charge_w": 0.0})
+    await r.tick(30)
+    assert len(r.battery.applied) == 1
+    assert len(r.battery.released) == (0 if fallback else 1)
+    await r.tick(30)  # the release is proven by the next read-back
+    again = await r.submit(CHARGE, origin=Origin.CONTROLLER)
+    assert again.kind is DecisionKind.HELD
+
+
+async def test_planned_charging_over_an_unmeasured_setpoint_is_only_proposed() -> None:
+    r, _ = with_manual(setpoint_verified=False)
+    r.gate._battery = replace(r.gate._battery, manual=lambda _now: None)
+    r.plans["now"] = plan(grid_charge_max_w=3000)
+    decision = await r.submit(CHARGE)
+    assert decision.kind is DecisionKind.PROPOSED
+    assert r.battery.applied == []
+
+
+def test_the_band_does_not_widen_the_users_power() -> None:
+    band = BatteryBand(grid_charge_max_w=9000)
+    more = BatteryAction(grid_charge_w=6000)
+    assert "safety.battery_grid_charge_bound" in verdict(
+        band=band, plan_fresh=True, requested=more, target=more
+    )
+
+
+async def test_a_start_that_is_not_visible_yet_is_still_switched_off() -> None:
+    """Cancelled at once: the entities show the baseline, the charge may run all the same."""
+    caps = frozenset(BatteryCapability) - {BatteryCapability.HARDWARE_FALLBACK}
+    r, _ = with_manual(battery=FakeBattery(caps=caps, silent_fail=True))
+    await r.submit(CHARGE, origin=Origin.USER)
+    await r.gate.release_device("battery", Reason(key="controller.battery.manual_cancelled"))
+    assert len(r.battery.released) == 1
+    await r.tick(30)
+    assert len(r.battery.released) == 1  # proven by the read-back, not repeated
+    assert not (await r.gate._runtime("battery")).under_control
+
+
+async def test_an_unconfirmed_start_that_reads_0_is_let_go_not_repeated() -> None:
+    caps = frozenset(BatteryCapability) - {BatteryCapability.HARDWARE_FALLBACK}
+    r, _ = with_manual(battery=FakeBattery(caps=caps, silent_fail=True))
+    first = await r.submit(CHARGE, origin=Origin.USER)
+    assert first.kind is DecisionKind.FAILED
+    await r.tick(60)
+    await r.submit(CHARGE, origin=Origin.USER)
+    assert len(r.battery.applied) == 1
+    assert len(r.battery.released) == 1

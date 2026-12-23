@@ -9,14 +9,21 @@ What each mapped writable role expresses comes from the template's ``controls``:
 * ``mode`` select: ``no_discharge`` expresses ``max_discharge_w = 0``, ``no_charge``
   ``max_charge_w = 0``, ``force_charge`` a forced grid charge at the battery's full power;
   ``auto`` is the release baseline (exactly one per select, template validation);
-* ``force_charge`` switch: on = forced grid charging at the battery's full power, off = auto.
+* ``force_charge`` switch: on = forced grid charging, off = auto. With a ``grid_charge_power``
+  number mapped as well, that number is the power and the switch starts it (ADR-0024); without
+  one it charges at the battery's full power;
+* ``block_discharge`` switch: on expresses ``max_discharge_w = 0``;
+* ``max_soc`` number (%): where the integration stops charging by itself (``max_soc_pct``);
+* ``foreign_control`` switches are only read: while one is on - or the start or block switch is
+  on and SunCore did not turn it on - the adapter refuses to write (one writer).
 
 Capabilities follow the **mapped** roles (an optional role the user left out gives nothing).
 Ranges come from the entity's live ``min``/``max``/``step`` attributes intersected with the
 template's; a select or switch can only express the extremes, so its range is a single value
 (the gate rejects anything else, B6). ``min_soc`` is rounded **up** to the entity step by the
 gate (``safety.battery.quantise``). Writes only on change, read-back is mandatory (the gate
-compares after ``settle_s``). Release writes the baseline values of the numbers it holds and
+compares after ``settle_s``). A charge starts with the target SoC and the power and only then
+the switch; it ends with the switch. Release writes the baseline values of the numbers it holds and
 ``auto`` / off for a select / switch.
 
 ``UNVERIFIED``: no real generic battery has been driven; exercised in the simulator only.
@@ -25,10 +32,12 @@ compares after ``settle_s``). Release writes the baseline values of the numbers 
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final
 
 from suncore.core.battery import (
+    SOC_FIELDS,
     BatteryAction,
     BatteryCapability,
     BatteryRanges,
@@ -41,11 +50,14 @@ from suncore.core.battery_adapter import (
     ModeSelectSpec,
     NumberLimitSpec,
 )
-from suncore.core.decisions import Action, Intent
+from suncore.core.decisions import Action, Intent, Reason
 from suncore.devices.battery.base import BatteryDriver
 from suncore.devices.drivers.base import ServiceWriter, StateLookup, WriteRefusedError, as_float
 
 SAME_VALUE: Final = 1e-6
+
+REASON_FOREIGN_CONTROL: Final = Reason(key="safety.battery_foreign_control")
+"""Someone else controls the battery through this integration right now."""
 
 _RESTRICTIVE: Final = frozenset(
     {
@@ -57,6 +69,7 @@ _RESTRICTIVE: Final = frozenset(
 
 _FIELD_OF_KIND: Final = {
     "min_soc": "min_soc_pct",
+    "max_soc": "max_soc_pct",
     "max_charge": "max_charge_w",
     "max_discharge": "max_discharge_w",
     "grid_charge_power": "grid_charge_w",
@@ -69,6 +82,9 @@ class _Number:
     entity_id: str
     control: NumberLimitSpec
     field: str
+
+
+_MEMORY_RATE: Final = "charge_power_w"
 
 
 class GenericBatteryDriver(BatteryDriver):
@@ -98,6 +114,19 @@ class GenericBatteryDriver(BatteryDriver):
                 self._mode = (entity, spec.mode)
         if spec.force_switch_role is not None:
             self._switch = self.entity_id(spec.force_switch_role)
+        self._block: str | None = None
+        if spec.block_switch_role is not None:
+            self._block = self.entity_id(spec.block_switch_role)
+        self._foreign = tuple(
+            entity
+            for role in spec.foreign_switch_roles
+            if (entity := self.entity_id(role)) is not None
+        )
+        self._user_rate_w: float | None = None
+        self._sent: dict[str, bool] = {}
+        """The last position SunCore wrote per switch since the takeover."""
+        self._sent_values: dict[str, float] = {}
+        """The same for numbers (in the entity's unit)."""
         self._capabilities = self._derive_capabilities()
         self._user_option: str | None = None
         self._user_switch_on: bool | None = None
@@ -117,9 +146,15 @@ class GenericBatteryDriver(BatteryDriver):
         caps: set[BatteryCapability] = set()
         if "min_soc_pct" in self._numbers:
             caps.add(BatteryCapability.MIN_SOC)
+        if "max_soc_pct" in self._numbers:
+            caps.add(BatteryCapability.MAX_SOC)
         if "max_charge_w" in self._numbers or BatteryModeMeaning.NO_CHARGE in meanings:
             caps.add(BatteryCapability.CHARGE_LIMIT)
-        if "max_discharge_w" in self._numbers or BatteryModeMeaning.NO_DISCHARGE in meanings:
+        if (
+            "max_discharge_w" in self._numbers
+            or self._block is not None
+            or BatteryModeMeaning.NO_DISCHARGE in meanings
+        ):
             caps.add(BatteryCapability.DISCHARGE_LIMIT)
         if (
             "grid_charge_w" in self._numbers
@@ -133,10 +168,32 @@ class GenericBatteryDriver(BatteryDriver):
     def capabilities(self) -> frozenset[BatteryCapability]:
         return self._capabilities
 
+    @property
+    def _started_rate(self) -> _Number | None:
+        """The charge power number of a power + start switch pair (ADR-0024)."""
+        return None if self._switch is None else self._numbers.get("grid_charge_w")
+
+    def _own_switches(self) -> tuple[str, ...]:
+        """The switches that say who controls the battery. A lone ``force_charge`` switch keeps
+        its older meaning: the user's position is remembered and restored."""
+        started = (self._switch,) if self._started_rate is not None else ()
+        return tuple(e for e in (*started, self._block) if e is not None)
+
+    def _is_on(self, entity_id: str) -> bool:
+        view = self.lookup(entity_id)
+        return view is not None and view.state == "on"
+
+    def refusal(self) -> Reason | None:
+        if any(self._is_on(e) for e in self._foreign):
+            return REASON_FOREIGN_CONTROL
+        if not self._attempted and any(self._is_on(e) for e in self._own_switches()):
+            return REASON_FOREIGN_CONTROL
+        return None
+
     def _factor(self, number: _Number) -> float | None:
         """Entity value x factor = W (or % for ``min_soc``); ``None`` if not convertible."""
         unit = number.control.unit
-        if number.field == "min_soc_pct":
+        if number.field in SOC_FIELDS:
             return 1.0
         if unit == "W":
             return 1.0
@@ -167,8 +224,13 @@ class GenericBatteryDriver(BatteryDriver):
         values: dict[str, FieldRange | None] = {
             field: self._number_range(number) for field, number in self._numbers.items()
         }
+        if self._started_rate is not None and self.lookup(self._switch) is None:
+            values["grid_charge_w"] = None
         meanings = self._mode_meanings()
         mode_ok = self._mode is not None and self.lookup(self._mode[0]) is not None
+        if "max_discharge_w" not in values and self._block is not None:
+            block_ok = self.lookup(self._block) is not None
+            values["max_discharge_w"] = FieldRange(0.0, 0.0) if block_ok else None
         if "max_discharge_w" not in values and BatteryModeMeaning.NO_DISCHARGE in meanings:
             values["max_discharge_w"] = FieldRange(0.0, 0.0) if mode_ok else None
         if "max_charge_w" not in values and BatteryModeMeaning.NO_CHARGE in meanings:
@@ -201,14 +263,28 @@ class GenericBatteryDriver(BatteryDriver):
                 return option.meaning
         return BatteryModeMeaning.OTHER
 
-    async def read_back(self) -> Action | None:
-        """The readable limits; ``None`` when an entity the adapter holds is unavailable."""
+    def _direct_values(self) -> dict[str, float | None] | None:
+        """What the numbers and the start/block switches show (``None`` = one is unavailable)."""
         values: dict[str, float | None] = {}
         for field, number in self._numbers.items():
             value = self._number_value(number)
             if value is None:
                 return None
             values[field] = value
+        if any(self.lookup(e) is None for e in self._own_switches()):
+            return None
+        if self._started_rate is not None and self._switch is not None:
+            values["grid_charge_w"] = values["grid_charge_w"] if self._is_on(self._switch) else 0.0
+        if self._block is not None and "max_discharge_w" not in values:
+            blocked = self._is_on(self._block)
+            values["max_discharge_w"] = 0.0 if blocked else self._model.max_discharge_w
+        return values
+
+    async def read_back(self) -> Action | None:
+        """The readable limits; ``None`` when an entity the adapter holds is unavailable."""
+        values = self._direct_values()
+        if values is None:
+            return None
         meaning = self._mode_meaning()
         if self._mode is not None and meaning is None:
             return None
@@ -261,14 +337,29 @@ class GenericBatteryDriver(BatteryDriver):
             view = self.lookup(self._switch)
             if view is not None and view.state in ("on", "off"):
                 self._user_switch_on = view.state == "on"
+        if self._started_rate is not None:
+            self._user_rate_w = self._number_value(self._started_rate)
 
     async def _write_state(self, action: BatteryAction) -> None:
+        rate = self._started_rate
+        charge_w = action.grid_charge_w or 0.0
+        if rate is not None and charge_w <= 0:
+            await self._write_switch(on=False)  # before anything else: end the charge
+        if self._block is not None and "max_discharge_w" not in self._numbers:
+            cap = action.max_discharge_w
+            await self._write_toggle(self._block, on=cap is not None and cap <= 0 >= charge_w)
         for field, number in self._numbers.items():
+            if number is rate:
+                continue
             value = getattr(action, field)
             if value is not None:
                 await self._write_number(number, value)
         if self._mode is not None:
             await self._write_mode(action)
+        if rate is not None and charge_w > 0:
+            # Every call waits for the integration: the switch follows only accepted values.
+            await self._write_number(rate, charge_w)
+            await self._write_switch(on=True)
         if self._switch is not None and "grid_charge_w" not in self._numbers:
             grid = action.grid_charge_w
             if grid is not None:
@@ -283,11 +374,17 @@ class GenericBatteryDriver(BatteryDriver):
             raise WriteRefusedError(f"{number.field} is not finite")
         target = round(value / factor, 6)
         current = as_float(view.state)
-        if current is not None and math.isclose(current, target, abs_tol=SAME_VALUE):
-            return  # write only on change
+        sent = self._sent_values.get(number.entity_id, target)
+        if (
+            current is not None
+            and math.isclose(current, target, abs_tol=SAME_VALUE)
+            and math.isclose(sent, target, abs_tol=SAME_VALUE)
+        ):
+            return  # write only on change; the state may still show the value before the last write
         await self.service(
             "number", "set_value", data={"value": target}, entity_id=number.entity_id
         )
+        self._sent_values[number.entity_id] = target
 
     def _wanted_meaning(self, action: BatteryAction) -> BatteryModeMeaning:
         meanings = self._mode_meanings()
@@ -300,6 +397,7 @@ class GenericBatteryDriver(BatteryDriver):
             return BatteryModeMeaning.FORCE_CHARGE
         if (
             "max_discharge_w" not in self._numbers
+            and self._block is None
             and BatteryModeMeaning.NO_DISCHARGE in meanings
             and action.max_discharge_w is not None
             and action.max_discharge_w <= 0
@@ -330,12 +428,19 @@ class GenericBatteryDriver(BatteryDriver):
 
     async def _write_switch(self, *, on: bool) -> None:
         assert self._switch is not None
-        view = self.lookup(self._switch)
+        await self._write_toggle(self._switch, on=on)
+
+    async def _write_toggle(self, entity_id: str, *, on: bool) -> None:
+        view = self.lookup(entity_id)
         if view is None:
-            raise WriteRefusedError(f"{self._switch} is unavailable")
-        if (view.state == "on") == on:
+            raise WriteRefusedError(f"{entity_id} is unavailable")
+        shown = view.state == "on"
+        if shown == on == self._sent.get(entity_id, on):
             return
-        await self.service("switch", "turn_on" if on else "turn_off", entity_id=self._switch)
+        # The cached state may still show the position before SunCore's last write: a charge
+        # that was just started is switched off even while the cache says "off".
+        await self.service("switch", "turn_on" if on else "turn_off", entity_id=entity_id)
+        self._sent[entity_id] = on
 
     async def release(self, baseline: Action | None) -> None:
         """Back to the baseline: the numbers SunCore holds, the user's own select option and
@@ -346,9 +451,22 @@ class GenericBatteryDriver(BatteryDriver):
         baseline and retries), never a silent success (review 4-G, B1).
         """
         self.begin()
+        rate = self._started_rate
+        sent = None if self._applied is None else self._applied.grid_charge_w
         self._applied = None
+        for entity in self._own_switches():
+            await self._write_toggle(entity, on=False)  # first: end the charge or the lock
+        if (
+            rate is not None
+            and self._user_rate_w is not None
+            # else the user changed it since (the old value: the state lags behind the write)
+            and (not sent or self._rate_is(rate, sent, self._user_rate_w))
+        ):
+            await self._write_number(rate, self._user_rate_w)
         if isinstance(baseline, BatteryAction):
             for field, number in self._numbers.items():
+                if number is rate:
+                    continue
                 value = getattr(baseline, field)
                 if value is None:
                     continue
@@ -371,8 +489,30 @@ class GenericBatteryDriver(BatteryDriver):
             if self.lookup(self._switch) is None:
                 raise WriteRefusedError(f"{self._switch} is unavailable")
             await self._write_switch(on=bool(self._user_switch_on))
+        self.forget()
+
+    def _rate_is(self, rate: _Number, *values: float) -> bool:
+        """The integration may round the power to its own step."""
+        shown, factor = self._number_value(rate), self._factor(rate) or 1.0
+        margin = (rate.control.step or 1.0) * factor
+        return shown is not None and any(abs(shown - v) < margin for v in values)
+
+    def memory(self) -> dict[str, float]:
+        rate = None if self._started_rate is None else self._number_value(self._started_rate)
+        return {} if rate is None else {_MEMORY_RATE: rate}
+
+    def recall(self, memory: Mapping[str, float], held: BatteryAction | None) -> None:
+        if self._user_rate_w is None:
+            self._user_rate_w = memory.get(_MEMORY_RATE)
+        if self._applied is None:
+            self._applied = held
+
+    def forget(self) -> None:
+        self._applied = None
         self._user_option = None
         self._user_switch_on = None
+        self._user_rate_w = None
+        self._sent, self._sent_values = {}, {}
         self._attempted = False
 
 
