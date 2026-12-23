@@ -622,9 +622,18 @@ def check_write_rate(ctx: InvariantContext) -> Reason | None:
 
 
 def check_change(ctx: InvariantContext) -> Reason | None:
-    """Write only on change: the observed state must differ from the target."""
+    """Write only on change: the observed state must differ from the target.
+
+    A set-point SunCore sent last that differs from the target counts as a change too: a slow
+    integration may still report the value from before that write, and taking a lift back must
+    not wait for its echo.
+    """
     if isinstance(ctx.action, ReleaseAction):
         return None
+    if isinstance(ctx.action, SetpointAction) and ctx.runtime.under_control:
+        sent = ctx.runtime.pending_action or ctx.runtime.last_written
+        if isinstance(sent, SetpointAction) and not action_matches(ctx.action, sent):
+            return None
     if ctx.state is not None and action_matches_state(ctx.action, ctx.state, ctx.device):
         return Reason(key="safety.write_no_change")
     return None

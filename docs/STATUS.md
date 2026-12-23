@@ -26,7 +26,14 @@ sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
   tested with a 240 s late read-back), a lift clamped below the user's base, `allow_forced` missing in
   the device identity (allowing or withdrawing state 4 puts the device back to shadow), and the
   Luxtronik utility lock when only contact B opens (documented, not repairable by SunCore).
-- Open: `ClimateDriver` still skips a release when the reported set-point equals the baseline.
+- Round 2 rejected `4789a27`; fixed in `safety/`: a takeover inside the late-echo window
+  (`pending_window_s`) needs to read the released value back (else SunCore's own lift became the user's
+  base), taking a lift back no longer waits for the echo (`check_change`), the late echo of a replaced
+  write is no manual change, and stored runtimes keep their device across the `allow_forced` marker.
+- Open (older than this work, same root cause, owner `control-safety`): `ClimateDriver` and
+  `SgReadyDriver` skip a release write when the reported state already equals the baseline;
+  `WaterHeaterDriver` gives nothing back while the heater is off, so the lifted target is still there
+  when the user switches it on again.
 - `UNVERIFIED`: everything on hardware. Read from READMEs or third-party guides only: `mypyllant`,
   `luxtronik2`, `stiebel_eltron_isg`, HeatWrite, the Vaillant and Stiebel Eltron contact tables. Not
   offered for lack of a readable source: Daikin (reports say the tank target is sometimes ignored),

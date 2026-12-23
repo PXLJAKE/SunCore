@@ -100,6 +100,7 @@ from suncore.core.devices import (
     DeviceConfig,
     LoadpointControl,
     OverridePolicy,
+    SetpointControl,
     behaviour_mode_capped,
 )
 from suncore.core.flex import (
@@ -117,7 +118,7 @@ from suncore.core.grid import (
     merge_grid_memory,
     para14a_hold_s,
 )
-from suncore.core.identity import identity_token
+from suncore.core.identity import identity_token, identity_token_before_allow_forced
 from suncore.core.inverter import INVERTER_ASSET_ID, same_limit
 from suncore.core.signals import Quality, Sample
 from suncore.core.site import SiteConfig
@@ -536,7 +537,8 @@ class SafetyGate:
         """
         self._end_window("recover")
         self._emergency_stop = await self._store.load_emergency_stop()
-        for runtime in await self._store.all_runtimes():
+        for stored in await self._store.all_runtimes():
+            runtime = self._current_identity(stored)
             self._runtimes[runtime.device_id] = runtime
             self._limiter.prime(runtime.device_id, runtime.last_write_ts)
         only: list[str] | None = None
@@ -2160,7 +2162,7 @@ class SafetyGate:
         if ts is not None and ts == self._claims_ts:
             self._claims.pop(intent_id, None)
 
-    async def _write(  # noqa: PLR0911, PLR0912 - one return per verdict
+    async def _write(  # noqa: PLR0911, PLR0912, PLR0915 - one return per verdict
         self,
         intent: Intent,
         device: DeviceConfig,
@@ -2195,6 +2197,13 @@ class SafetyGate:
                     return await self._decide(
                         intent, DecisionKind.REJECTED, now, (REASON_STATE_UNKNOWN,), mode
                     )
+                if isinstance(device.control, SetpointControl) and overrides.release_unconfirmed(
+                    runtime, baseline, now, self._settle_s(device)
+                ):
+                    self._limiter.release_slot(device_id, previous_slot)
+                    return await self._decide(
+                        intent, DecisionKind.REJECTED, now, (REASON_STATE_UNKNOWN,), mode
+                    )
                 # The read-back awaited: anything may have changed in between.
                 current = self._runtimes.get(device_id, runtime)
                 blocked = self._blocked(intent, current, now) or self._grace_blocked(
@@ -2215,6 +2224,9 @@ class SafetyGate:
                         "base_setpoint_c": baseline.setpoint_c
                         if isinstance(baseline, SetpointAction)
                         else None,
+                        "superseded_action": None,
+                        "released_action": None,
+                        "released_ts": None,
                     }
                 )
                 await self._save(runtime)
@@ -2236,6 +2248,12 @@ class SafetyGate:
             except Exception as exc:
                 log.warning("safety.write_failed", device_id=device_id, error=str(exc)[:200])
                 failed_write = True
+            if (
+                isinstance(intent.action, SetpointAction)
+                and runtime.pending_action is not None
+                and not action_matches(runtime.pending_action, intent.action)
+            ):
+                runtime = runtime.model_copy(update={"superseded_action": runtime.pending_action})
             runtime = runtime.model_copy(update={"last_write_ts": now})
             target = action_turns_on(intent.action, device) if switched else None
             if _changes_phases(intent.action, self._states(device_id)):
@@ -2369,6 +2387,8 @@ class SafetyGate:
                     "baseline_ts": before.baseline_ts,
                     "identity": before.identity,
                     "base_setpoint_c": before.base_setpoint_c,
+                    "released_action": before.released_action,
+                    "released_ts": before.released_ts,
                 }
             )
         )
@@ -2386,7 +2406,7 @@ class SafetyGate:
 
     # --- release -------------------------------------------------------------------------
 
-    async def release_device(  # noqa: PLR0911, PLR0912 - one return per verdict
+    async def release_device(  # noqa: PLR0911, PLR0912, PLR0915 - one return per verdict
         self,
         device_id: str,
         reason: Reason,
@@ -2459,8 +2479,9 @@ class SafetyGate:
                         mode,
                         held_until=due,
                     )
+            restored = self._release_baseline(device, runtime, now, orphan)
             try:
-                await actuator.release(self._release_baseline(device, runtime, now, orphan))
+                await actuator.release(restored)
             except Exception as exc:
                 log.warning("safety.release_failed", device_id=device_id, error=str(exc)[:200])
                 reasons = (REASON_RELEASE_FAILED, reason)
@@ -2500,8 +2521,13 @@ class SafetyGate:
                     "release_due_reason": None,
                     # The user's set-point is theirs again; the record would go stale (B1).
                     "base_setpoint_c": None,
+                    "superseded_action": None,
                 }
             )
+            if device is not None and isinstance(device.control, SetpointControl):
+                released = released.model_copy(
+                    update={"released_action": restored, "released_ts": now}
+                )
             current = observed if observed is not None else runtime.last_written
             if device is not None and current is not None and runtime.baseline is not None:
                 before = action_turns_on(current, device)
@@ -2693,6 +2719,19 @@ class SafetyGate:
             return None if self._inverter is None else self._inverter.identity
         device = self._devices(asset_id)
         return None if device is None else identity_token(device)
+
+    def _current_identity(self, runtime: DeviceRuntime) -> DeviceRuntime:
+        """Start-up: a token from before ``allow_forced`` was part of it names the same device.
+
+        Without this, a device with state 4 allowed that was under control across the update
+        would count as orphaned, and its contacts would never be given back.
+        """
+        device = self._devices(runtime.device_id)
+        if device is None or runtime.identity is None:
+            return runtime
+        if runtime.identity != identity_token_before_allow_forced(device):
+            return runtime
+        return runtime.model_copy(update={"identity": identity_token(device)})
 
     def _is_orphan(self, device_id: str, runtime: DeviceRuntime) -> bool:
         """The runtime belongs to an asset that is no longer configured as it was taken over."""

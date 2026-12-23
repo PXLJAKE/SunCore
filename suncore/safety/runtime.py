@@ -56,6 +56,14 @@ class DeviceRuntime(BaseModel):
     """Battery: the resolved targets of every write SunCore sent or attempted while under
     control (deduplicated). A release never takes one of these values for the user's own
     (a late-landing or partly applied write); cleared when control ends."""
+    superseded_action: Action | None = None
+    """Set-point devices: an unconfirmed write a newer one replaced. Its echo may still arrive and
+    is SunCore's own value, not a manual change (``overrides.judge``)."""
+    released_action: Action | None = None
+    """Set-point devices: the baseline the last release wrote back. While the integration may
+    still report SunCore's own lift, a takeover needs to see this value again
+    (``overrides.release_unconfirmed``); cleared at takeover."""
+    released_ts: AwareDatetime | None = None
     release_due_ts: AwareDatetime | None = None
     """A deferred release (min run/pause) is executed by ``SafetyGate.poll`` at this time."""
     release_due_reason: str | None = None

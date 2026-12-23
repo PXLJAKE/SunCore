@@ -12,7 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from suncore.core.battery import BATTERY_ASSET_ID, BatterySettings
 from suncore.core.devices import DeviceConfig, SgReadyControl
@@ -65,7 +65,15 @@ def identity_token(device: DeviceConfig) -> str:
     The control state carries it; a request that raises a device's operating mode must send it
     back, so a stale UI cannot grant a mode to a device that was re-mapped meanwhile.
     """
-    identity = device_identity(device)
+    return _token(device_identity(device))
+
+
+def identity_token_before_allow_forced(device: DeviceConfig) -> str:
+    """The token this device had while ``allow_forced`` was a mere setting (stored runtimes)."""
+    return _token(replace(device_identity(device), allow_forced=False))
+
+
+def _token(identity: DeviceIdentity) -> str:
     payload = json.dumps([identity.id, *identity_parts(identity)], separators=(",", ":"))
     return hashlib.sha256(payload.encode()).hexdigest()[:16]
 

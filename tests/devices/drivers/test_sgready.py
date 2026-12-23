@@ -176,6 +176,23 @@ async def test_lift_writes_water_heater_set_temperature() -> None:
     ]
 
 
+async def test_a_stale_water_heater_target_never_suppresses_the_way_back() -> None:
+    driver, ha = make_lift()
+    back = SetpointAction(setpoint_c=50.0, base_c=50.0)
+    await driver.apply(intent(SetpointAction(setpoint_c=55.0, base_c=50.0), "dhw"))
+    await driver.apply(intent(back, "dhw"))  # Home Assistant still reports 50
+    await driver.release(back)
+    assert [c[3]["temperature"] for c in ha.sent] == [55.0, 50.0, 50.0]
+
+
+@pytest.mark.parametrize("attrs", [{"min_temp": None}, {"max_temp": None}, {"max_temp": 49.0}])
+async def test_no_lift_without_a_range_that_holds_the_base(attrs: dict[str, object]) -> None:
+    driver, ha = make_lift(**attrs)
+    with pytest.raises(WriteRefusedError):
+        await driver.apply(intent(SetpointAction(setpoint_c=55.0, base_c=50.0), "dhw"))
+    assert ha.sent == []
+
+
 async def test_lift_clamps_to_the_entity_range_and_never_writes_while_off() -> None:
     driver, ha = make_lift(max_temp=53.0)
     await driver.apply(intent(SetpointAction(setpoint_c=58.0, base_c=50.0), "dhw"))

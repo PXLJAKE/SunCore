@@ -54,6 +54,23 @@ def pending_expired(runtime: DeviceRuntime, now: datetime, settle_s: float) -> b
     return now - runtime.pending_ts > timedelta(seconds=pending_window_s(settle_s))
 
 
+def release_unconfirmed(
+    runtime: DeviceRuntime, observed: Action, now: datetime, settle_s: float
+) -> bool:
+    """Whether the reported state may still be SunCore's own from before the last release.
+
+    A slow integration reports the old lift for minutes after the baseline was written back.
+    Taking the device over on that value would make SunCore's lift the user's base for good.
+    Within the late-echo window only the released value itself is accepted as a baseline; a
+    change the user makes in that window is respected too, just taken over later.
+    """
+    if runtime.released_action is None or runtime.released_ts is None:
+        return False
+    if now - runtime.released_ts > timedelta(seconds=pending_window_s(settle_s)):
+        return False
+    return not action_matches(runtime.released_action, observed)
+
+
 def resume_at(policy: OverridePolicy, now: datetime, tz: tzinfo) -> datetime:
     """When SunCore takes over again after an override detected at ``now``.
 
@@ -99,6 +116,8 @@ def judge(  # noqa: PLR0911 - one return per rule
       confirmation (``late_confirm``), never an override - the LG cloud echoes our own
       writes later than the settle time (research/device-integrations.md);
     * within the settle time after the write: pending, no verdict;
+    * a value equal to an unconfirmed set-point a newer write replaced, inside the same window:
+      the late echo of our own older write, no verdict;
     * nothing written yet, or a value equal to the last written action: no override;
     * otherwise the value differs from what SunCore wrote: a manual override.
     """
@@ -114,6 +133,13 @@ def judge(  # noqa: PLR0911 - one return per rule
         return LATE_CONFIRM
     if runtime.last_write_ts is not None and now - runtime.last_write_ts < timedelta(
         seconds=settle_s
+    ):
+        return NO_OVERRIDE
+    if (
+        runtime.superseded_action is not None
+        and runtime.last_write_ts is not None
+        and now - runtime.last_write_ts <= timedelta(seconds=pending_window_s(settle_s))
+        and action_matches(runtime.superseded_action, observed)
     ):
         return NO_OVERRIDE
     if runtime.last_written is None or action_matches(runtime.last_written, observed):
@@ -205,6 +231,7 @@ __all__ = [
     "judge",
     "pending_expired",
     "pending_window_s",
+    "release_unconfirmed",
     "resume",
     "resume_at",
 ]

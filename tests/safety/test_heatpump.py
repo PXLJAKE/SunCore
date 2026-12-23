@@ -37,6 +37,7 @@ from suncore.core.devices import (
     behaviour_mode_capped,
 )
 from suncore.core.grid import GridState, Para14aStatus
+from suncore.core.identity import identity_token, identity_token_before_allow_forced
 from suncore.core.sgready import (
     FailsafeCause,
     contact_path,
@@ -46,7 +47,8 @@ from suncore.core.sgready import (
 from suncore.core.signals import Quality
 from suncore.core.site import EntityRef
 from suncore.safety.grid import GridSafety
-from suncore.safety.invariants import InvariantContext, evaluate, expected_power_w
+from suncore.safety.invariants import InvariantContext, check_change, evaluate, expected_power_w
+from suncore.safety.overrides import judge, release_unconfirmed
 from suncore.safety.runtime import DeviceRuntime
 from tests.safety.helpers import SETTINGS, T0, flows, make_intent, surplus
 from tests.safety.test_gate import make_harness
@@ -441,3 +443,71 @@ def test_a_lift_never_switches_the_heat_pump_on() -> None:
     }
     with pytest.raises(ValidationError, match="allow_switch_on"):
         DeviceConfig.model_validate(payload)
+
+
+# --- slow read-back (safety review of the manufacturer templates, N1, N2, N4) ---------------------
+
+BASE_50 = SetpointAction(setpoint_c=50.0, base_c=50.0)
+LIFT_55 = SetpointAction(setpoint_c=55.0, base_c=50.0)
+
+
+def test_taking_a_lift_back_does_not_wait_for_its_echo() -> None:
+    """N2: Home Assistant still reports 50 after 55 was sent; writing 50 is a change."""
+    device = lift_device()
+    pending = DeviceRuntime(device_id="dhw", baseline=BASE_50, pending_action=LIFT_55)
+    confirmed = DeviceRuntime(device_id="dhw", baseline=BASE_50, last_written=LIFT_55)
+    same = DeviceRuntime(device_id="dhw", baseline=BASE_50, last_written=BASE_50)
+    for rt, rejected in ((pending, False), (confirmed, False), (same, True)):
+        verdict = check_change(ctx(BASE_50, device, rt=rt))
+        assert (verdict is not None) is rejected
+    # a device SunCore does not control: only the observed state counts
+    assert check_change(ctx(BASE_50, device)) is not None
+
+
+def test_the_late_echo_of_a_replaced_write_is_no_manual_change() -> None:
+    rt = DeviceRuntime(
+        device_id="dhw",
+        baseline=BASE_50,
+        last_written=BASE_50,
+        superseded_action=LIFT_55,
+        last_write_ts=T0,
+    )
+    echo = SetpointAction(setpoint_c=55.0, base_c=55.0)
+    user = SetpointAction(setpoint_c=52.0, base_c=52.0)
+    soon, later = T0 + timedelta(seconds=240), T0 + timedelta(seconds=361)
+    assert not judge(echo, rt, soon, settle_s=60).override
+    assert judge(user, rt, soon, settle_s=60).override
+    assert judge(echo, rt, later, settle_s=60).override
+
+
+def test_release_is_unconfirmed_until_its_value_is_reported_or_the_window_ends() -> None:
+    rt = DeviceRuntime(device_id="dhw", released_action=BASE_50, released_ts=T0)
+    soon, later = T0 + timedelta(seconds=240), T0 + timedelta(seconds=361)
+    assert release_unconfirmed(rt, LIFT_55, soon, 60)
+    assert not release_unconfirmed(rt, BASE_50, soon, 60)
+    assert not release_unconfirmed(rt, LIFT_55, later, 60)
+    assert not release_unconfirmed(DeviceRuntime(device_id="dhw"), LIFT_55, soon, 60)
+
+
+def test_a_device_controlled_across_the_update_is_still_given_back() -> None:
+    """N4: the stored token predates the ``allow_forced`` marker."""
+    device = sg_device(allow_forced=True)
+    old = identity_token_before_allow_forced(device)
+    assert old != identity_token(device)
+    h = make_harness(devices=(device,), observed={device.id: StepAction(step=1)})
+    stored = DeviceRuntime(
+        device_id=device.id,
+        baseline=StepAction(step=0),
+        last_written=StepAction(step=1),
+        identity=old,
+    )
+
+    async def go() -> DeviceRuntime | None:
+        await h.store.save_runtime(stored)
+        await h.gate.recover()
+        return h.gate.runtime_of(device.id)
+
+    after = asyncio.run(go())
+    assert after is not None
+    assert not after.under_control
+    assert h.actuators[device.id].released == [StepAction(step=0)]

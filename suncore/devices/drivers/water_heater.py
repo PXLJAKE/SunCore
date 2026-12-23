@@ -114,12 +114,19 @@ class WaterHeaterDriver(EntityDriver):
             raise WriteRefusedError(f"{self._entity} is unavailable")
         if view.state == OPERATION_OFF:
             raise WriteRefusedError(f"{self._entity} is off: SunCore never switches it on")
+        minimum = as_float(view.attributes.get("min_temp"))
+        maximum = as_float(view.attributes.get("max_temp"))
+        if minimum is None or maximum is None or not minimum <= action.base_c <= maximum:
+            # Clamping could land on the wrong side of the user's base, or not happen at all.
+            raise WriteRefusedError(
+                f"{self._entity}: base {action.base_c} is not within {minimum} to {maximum}"
+            )
         target = snap_setpoint(
             action.setpoint_c,
             base=action.base_c,
             step=self.effective_step_c(view),
-            minimum=as_float(view.attributes.get("min_temp")),
-            maximum=as_float(view.attributes.get("max_temp")),
+            minimum=minimum,
+            maximum=maximum,
         )
         current = as_float(view.attributes.get("temperature"))
         if (

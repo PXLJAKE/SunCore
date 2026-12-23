@@ -201,6 +201,48 @@ def test_a_slow_read_back_never_leaves_the_lift_standing(scenario: str, path: st
     assert seen["after"] == 50.0
 
 
+@pytest.mark.parametrize("scenario", ["heat_pump_dhw_lift", "heat_pump_dhw_number_lift"])
+def test_a_takeover_never_adopts_suncores_own_lift_as_the_users_base(scenario: str) -> None:
+    """Safety review N1: stop and clear while Home Assistant still reports the lift. The next
+    takeover waits for the released value; every later stop gives back the user's 48 °C."""
+    base = load_scenario(scenario)
+    device = base.devices[0]
+    physics = device.physics.model_copy(update={"push_delay_s": 240.0, "initial_target_c": 48.0})
+    slow = device.model_copy(update={"physics": physics})
+    seen: list[float] = []
+    bases: set[float | None] = set()
+
+    async def go(r: ScenarioRunner) -> None:
+        sim = r.sim_devices["dhw"]
+        assert isinstance(sim, SimHeatPump)
+        assert r.stack is not None
+        while sim.target_c == 48.0:
+            await r.vt.sleep(1.0)
+        await r.vt.sleep(270.0)  # the lift is reported by now
+        await r.stack.gate.emergency_stop()
+        await r.vt.sleep(10.0)
+        seen.append(sim.target_c)
+        await r.stack.gate.clear_emergency_stop()
+        while (runtime := r.stack.gate.runtime_of("dhw")) is None or not runtime.under_control:
+            await r.vt.sleep(5.0)
+        await r.vt.sleep(400.0)
+        runtime = r.stack.gate.runtime_of("dhw")
+        assert runtime is not None
+        assert isinstance(runtime.baseline, SetpointAction)
+        bases.update({runtime.baseline.setpoint_c, runtime.base_setpoint_c})
+        await r.stack.gate.emergency_stop()
+        await r.vt.sleep(10.0)
+        seen.append(sim.target_c)
+
+    run_scenario(
+        base.model_copy(update={"devices": (slow,), "clouds": ()}),
+        duration_s=3600,
+        setup=lambda r: r.at(5, go),
+    )
+    assert seen == [48.0, 48.0]
+    assert bases == {48.0}
+
+
 # --- the thermal pipeline: history -> fit -> plan ------------------------------------------------
 
 SIM_COP = CopCurve(points=(CopPoint(outdoor_c=-12.0, cop=1.48), CopPoint(outdoor_c=40.0, cop=5.64)))

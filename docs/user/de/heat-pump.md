@@ -61,8 +61,10 @@ eine Entität `number` in °C.
   Normalbetrieb braucht Kontakt B geschlossen: Schließe ihn vor dem Start und nimm nicht die
   allgemeine Vorlage. **A geschlossen und B offen ist die EVU-Sperre:** Fällt im erhöhten Betrieb nur
   Relais B aus, bleiben Heizung und Warmwasser aus, bis B wieder schließt, und SunCore kann das nicht
-  beheben. Nimm für beide Kontakte dasselbe Relaismodul. Sicherer ist B am Öffner (NC) des Relais mit
-  invertierter Schalter-Entität: Ohne Strom läuft die Wärmepumpe dann normal weiter.
+  beheben. Nimm für beide Kontakte dasselbe Relaismodul. Sicherer ist B am Öffner (NC) des Relais:
+  Ohne Strom läuft die Wärmepumpe dann normal weiter. Das geht **nur** mit invertierter Schalter-Entität
+  (in der Relais-Firmware oder als Template-Schalter), sonst wird aus jeder Anhebung die Sperre. Prüfe
+  beide Zustände am Display der Luxtronik, bevor du den Schattenmodus verlässt.
 - **Bosch, Vaillant, alpha innotec:** Diese Vorlagen bieten keinen Zustand 4. Vaillant unterstützt ihn
   nicht, bei der Compress AWEi sind dieselben Kontakte die EVU-Sperre, und bei der Luxtronik ist der
   erhöhte Betrieb schon der höchste Zustand.
