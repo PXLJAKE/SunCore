@@ -200,6 +200,30 @@ Verlauf: der Median der bekannten Preise) und als geschätzt gekennzeichnet, und
 Das alles stellst du in Schritt 5 (**Batterie**: Abschnitte **Akkumodell für den Planer** und
 **Strategie**) und Schritt 8 (**Prioritäten und Ziele**) ein.
 
+### Schnelleinstellung
+
+Oben in Schritt 8 stellt eine Auswahl die einzelnen Regler auf einmal ein. Sie gilt, sobald du
+speicherst, und nichts ändert sich, solange du nichts auswählst.
+
+| Profil | Strategie | Netzladen | Autarkie-Gewicht | Reserve |
+| --- | --- | --- | --- | --- |
+| **Wirtschaftlich** (empfohlen) | Eigenverbrauch | automatisch, wenn es sich lohnt | 0,01 | unverändert |
+| **Eigenverbrauch** | Eigenverbrauch | aus | 0,5 | unverändert |
+| **Reserve** | Akku möglichst voll halten | automatisch, wenn es sich lohnt | 0,01 | mindestens 30 % |
+
+**Wirtschaftlich** und **Eigenverbrauch** schalten das eigene Akkuziel zu einer Uhrzeit aus.
+Preisgrenze und Wochenplan des Netzladens werden bei **Wirtschaftlich** und **Reserve** geleert, damit
+allein die Preise entscheiden. Verlässt du **Reserve**, geht eine Reserve von 30 % auf den vorherigen
+Wert zurück, nach dem Speichern auf den Standard (den Mindest-Ladestand des Akkus oder 10 %).
+Reihenfolge der Geräte, Ladeleistung und Risikostufe bleiben. Änderst du danach einen dieser Regler,
+steht dort **Eigene Einstellung**.
+
+**Einspeisen oder speichern?** Der Plan vergleicht beides. Liegt die Einspeisevergütung unter dem
+Bezugspreis abzüglich Verlusten und Verschleiß, lohnt sich Speichern. Ist Einspeisen mehr wert, plant
+**Wirtschaftlich** das Einspeisen, **Eigenverbrauch** speichert trotzdem. Bisher steht das nur im Plan:
+SunCore hält den Akku noch nicht vom Laden ab. Haus und Geräte bekommen Solarstrom immer vor dem Netz,
+und der Akku speist nie ins Netz ein.
+
 ### Risikostufe
 
 Prognosen liegen manchmal daneben, und der Akku soll deshalb nicht leerlaufen. Die
@@ -321,6 +345,10 @@ Schattenmodus, nach einem Neustart und sobald jemand den Akku anderswo verstellt
 6. Nur wenn du daneben stehst: Starte noch einmal mit einem Ladeziel 2 % über dem Ladestand und stoppe
    die SunCore-App. Beobachte, ob der Wechselrichter am Ladeziel aufhört. Tut er es nicht, schalte
    `Charge Start` in der Integration aus.
+7. Hat der Wechselrichter in Schritt 6 selbst aufgehört, setze unter **Einstellungen > Batterie** das
+   Häkchen **Ich habe geprüft, dass ein Netzladen auch ohne SunCore endet**. Ohne das Häkchen schlägt
+   SunCore geplantes Netzladen nur vor, auch im Automatikmodus. „Jetzt laden“ geht immer. Nach dem
+   Ändern steht der Akku wieder auf Schattenmodus; stelle den Modus neu ein.
 
 ## 5. Steuerung: Schatten, assistiert, Automatik
 
@@ -538,7 +566,8 @@ laufend neu; bleibt SunCore stehen, beendet der Wechselrichter das Laden nach se
 selbst. Trage diesen Timeout unter **Im Webserver des Wechselrichters eingestellter Timeout**
 genau so
 ein, wie er dort steht. Nach jedem Laden wartet SunCore ihn ab, bevor es wieder schreibt. Geplantes
-Laden wird nur vorgeschlagen, bis `battery.setpoint_measured` gesetzt ist. Nur **ein** System darf
+Laden wird nur vorgeschlagen, bis du das Häkchen aus dem [ersten Test](#erster-test-etwa-15-minuten-du-bist-dabei)
+gesetzt hast. Nur **ein** System darf
 diese Register schreiben: SunCore kann ein fremdes Beenden sonst überschreiben. Greifen mehrere
 Systeme lesend zu, nimm einen Modbus-Proxy und trage dessen Adresse im `modbus`-Hub ein.
 

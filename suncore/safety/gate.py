@@ -1257,8 +1257,8 @@ class SafetyGate:
         return await self._battery_write(intent, action, actuator, now, mode)
 
     def _setpoint_unverified(self, action: Action) -> bool:
-        """ADR-0024 decision 7: a charge set-point whose timeout nobody measured is not written
-        on the plan's word alone, whatever the mode."""
+        """ADR-0024 decision 7: until the user saw a charge end without SunCore (inverter timeout
+        or charge target), none is started on the plan's word alone, whatever the mode."""
         return (
             isinstance(action, BatteryAction)
             and (action.grid_charge_w or 0.0) > 0
@@ -1680,10 +1680,14 @@ class SafetyGate:
         charging: bool,
     ) -> Decision:
         """Someone else changed the battery: SunCore holds off and stops controlling it."""
-        if charging and BatteryCapability.HARDWARE_FALLBACK not in actuator.capabilities:
-            # ADR-0024: the integration holds SunCore's power and target SoC. They must not stay
-            # behind (a low target would keep PV out of the battery), so this override is a
-            # release; the fields the user changed are kept.
+        fields = readable_fields(actuator.capabilities)
+        users = user_changed_fields(observed, runtime.baseline, self._own_targets(runtime), fields)
+        wanted = restore_target(runtime.baseline, observed, users)
+        leftover = charging or not same_state(wanted, observed, fields)
+        if leftover and BatteryCapability.HARDWARE_FALLBACK not in actuator.capabilities:
+            # ADR-0024: the entities keep what SunCore wrote (power, target SoC, a discharge
+            # lock). It must not stay behind when only another field was changed, so this
+            # override is a release; the fields the user changed are kept.
             async with self._lock(BATTERY_ASSET_ID):
                 until = overrides.resume_at(_DEFAULT_POLICY, now, self._tz)
                 await self._save(overrides.hold_until(runtime, until))
@@ -2877,12 +2881,22 @@ class SafetyGate:
                 mode,
                 (REASON_RELEASED, REASON_BATTERY_RELEASE_CONFIRMED if checking else reason),
             )
+        ends_charge = False
+        if isinstance(actuator, BatteryActuator):
+            held = (runtime.last_written, runtime.pending_action, *reversed(runtime.attempted))
+            sent = [a for a in held if isinstance(a, BatteryAction)]
+            charge = next((a for a in sent if (a.grid_charge_w or 0.0) > 0), None)
+            actuator.recall(runtime.adapter_memory, charge or (sent[0] if sent else None))
+            ends_charge = actuator.ends_own_charge()
         if observed is not None and not fallback:
             # A field is the user's only if it differs from the baseline *and* from every value
             # SunCore wrote or attempted for it; everything else goes back to the baseline and
             # is proven by read-back (review 4-G re-check: a late-landing or partly applied
             # write of SunCore's never passes for a user value).
-            user = user_changed_fields(observed, baseline, self._own_targets(runtime), fields)
+            # The power of a charge this release switches off is no state to restore: it would
+            # never read back. The adapter leaves the user's power number alone.
+            theirs = tuple(f for f in fields if not (ends_charge and f == "grid_charge_w"))
+            user = user_changed_fields(observed, baseline, self._own_targets(runtime), theirs)
             if user:
                 baseline = restore_target(baseline, observed, user)
                 if baseline != runtime.baseline:
@@ -2897,11 +2911,6 @@ class SafetyGate:
                     )
                 await self._save(runtime)
         attempt = self._release_attempts.get(BATTERY_ASSET_ID, 0)
-        if isinstance(actuator, BatteryActuator):
-            held = runtime.last_written or runtime.pending_action
-            actuator.recall(
-                runtime.adapter_memory, held if isinstance(held, BatteryAction) else None
-            )
         try:
             await actuator.release(baseline)
         except Exception as exc:

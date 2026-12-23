@@ -15,6 +15,7 @@ control:
   import_limit_w: 8000
 battery:
   mode: automatic
+  setpoint_measured: true
   grid_charge:
     enabled: true
     max_price: 0.2

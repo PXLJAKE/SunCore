@@ -98,6 +98,10 @@ class BatteryDriver:
     def charging(self) -> bool:
         return self._applied is not None and (self._applied.grid_charge_w or 0.0) > 0
 
+    def ends_own_charge(self) -> bool:
+        """A release switches SunCore's own charge off (adapters with a start switch)."""
+        return False
+
     def memory(self) -> dict[str, float]:
         """User settings at takeover beyond the baseline action (none by default)."""
         return {}
@@ -113,7 +117,7 @@ class BatteryDriver:
 
     def charge_power_assumed(self) -> bool:
         """A forced charge runs at a power SunCore neither sets nor reads; it only assumes the
-        battery's maximum. Planned charges are then at most proposed (ADR-0024 decision 7)."""
+        battery's maximum. Planned charges are then always only proposed (ADR-0024 decision 7)."""
         return False
 
     async def arm_fallback(self) -> None:

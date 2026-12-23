@@ -57,8 +57,8 @@ template: `generic.heat_pump_sg_ready` for contacts, `generic.heat_pump_dhw_setp
 - **alpha innotec / Luxtronik:** both contacts open is *lowered* operation there. Normal operation
   needs contact B closed, so close it before you start and do not use the generic template.
   **A closed with B open is the utility lock:** if relay B alone fails during raised operation, heating
-  and hot water stay off until B closes again, and SunCore cannot repair that. Use one relay module for
-  both contacts. Safer still is B on the normally closed (NC) side of its relay: without power
+  and hot water stay off until B closes again, and SunCore cannot repair that. Use one relay module
+  for both contacts. Safer still is B on the normally closed (NC) side of its relay: without power
   the heat pump then runs normally. That works **only** with an inverted switch entity (in the relay
   firmware or as a template switch), otherwise every lift becomes the lock. Check both states on the
   Luxtronik display before you leave shadow mode.

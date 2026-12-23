@@ -577,6 +577,11 @@ async def test_release_restores_the_users_own_select_option_and_switch_state() -
     ha.set("select.mode", "Hold")
     await driver.release(None)
     assert ha.sent[-1][3] == {"option": "Eco"}
+    await driver.apply(battery_intent(max_discharge_w=0))
+    ha.set("select.mode", "Auto")  # the user picks a third option while SunCore holds the lock
+    ha.calls.clear()
+    await driver.release(None)
+    assert ha.sent == []
 
     switch_role = {"matcher": {"domain": "switch"}, "description": "template.acme.battery.role.f"}
     tpl2 = _with_controls({"force": {"kind": "force_charge"}}, {"force": switch_role})
@@ -682,7 +687,6 @@ async def test_a_fine_entity_step_is_coarsened_to_the_templates() -> None:
     ha.set(entity, "5", min=0, max=100, step=0.01, unit_of_measurement="%")
     driver = one_control(ha, "sigenergy.battery", "min_soc_number", entity)
     assert driver.ranges().min_soc_pct == FieldRange(0, 100, 1)
-    assert not driver.charge_power_assumed()
 
 
 async def test_a_negative_limit_is_not_read_as_a_limit() -> None:

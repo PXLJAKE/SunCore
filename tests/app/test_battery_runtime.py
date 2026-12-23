@@ -75,9 +75,9 @@ async def test_the_devices_reserve_guard_uses_the_effective_reserve(demo_runtime
 
 @pytest.mark.parametrize(
     ("power_number", "measured", "verified"),
-    [(False, False, False), (False, True, True), (True, False, True)],
+    [(False, False, False), (False, True, False), (True, False, False), (True, True, True)],
 )
-async def test_a_charge_at_an_assumed_power_is_only_proposed_when_planned(
+async def test_a_charge_at_an_assumed_power_is_never_started_by_the_plan(
     demo_runtime: Runtime, power_number: bool, measured: bool, verified: bool
 ) -> None:
     entities = {"force_charge_switch": EntityRef(entity_id="switch.force_charge")}

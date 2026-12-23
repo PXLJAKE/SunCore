@@ -12,6 +12,16 @@ because no PV surplus, wallbox, heat pump, §14a box or backup switch was availa
 sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
 **Branch:** none open for Phase 8; the next plan PR is 8-D
 
+## Trial run on the maintainer's system (2026-12-23)
+
+`main` at `9c75429` (PRs #111 to #114 together) was reviewed by `control-safety` and installed as
+`0.3.0-beta.284`: devices assisted, battery in shadow with the `kostal.plenticore_battery_control`
+adapter. Found on the way and fixed here: after the update the settings view stayed blank, because
+the page was served without `Cache-Control`, the browser kept the old one and asked for chunks of
+the previous build, and a missing chunk was answered with the page (200). The page is now sent
+with `no-cache`, files under `assets/` as immutable, and a missing file under `assets/` is a 404.
+A tab that stays open across an update still needs one reload.
+
 ## Heat pumps by manufacturer (2026-12-23, maintainer request)
 
 - 19 new templates: seven `<vendor>.sg_ready` (Wolf, Vaillant, Stiebel Eltron, NIBE, Mitsubishi, Bosch,
@@ -23,15 +33,15 @@ sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
   is a checkbox in the device editor, off by default.
 - `control-safety` review, round 1 rejected `95296cf`; fixed: a write or release skipped because the
   integration still reported the old target (now a release is always sent, in both set-point drivers;
-  tested with a 240 s late read-back), a lift clamped below the user's base, `allow_forced` missing in
-  the device identity (allowing or withdrawing state 4 puts the device back to shadow), and the
+  tested with a 240 s late read-back), a lift clamped below the user's base, `allow_forced` missing
+  in the device identity (allowing or withdrawing state 4 puts the device back to shadow), and the
   Luxtronik utility lock when only contact B opens (documented, not repairable by SunCore).
 - Round 2 rejected `4789a27`; fixed in `safety/`: a takeover inside the late-echo window
   (`pending_window_s`) needs to read the released value back (else SunCore's own lift became the user's
   base), taking a lift back no longer waits for the echo (`check_change`), the late echo of a replaced
   write is no manual change, and stored runtimes keep their device across the `allow_forced` marker.
-- Round 3 rejected `6aaff0a`; fixed: replaced writes are remembered each with its own send time, so a
-  user who later sets the same value is always recognised.
+- Round 3 rejected `6aaff0a`; fixed: replaced writes are remembered each with its own send time, so
+  a user who later sets the same value is always recognised.
 - Round 4 approved `cb12502` with notes; the follow-ups are done as separate commits: a set-point
   seen inside the echo window is judged again by `poll` (no new lift over it meanwhile);
   overlapping set-point writes keep the newer one pending; `ClimateDriver` and `SgReadyDriver`
@@ -67,6 +77,16 @@ a separate ADR (in preparation).
   `planner/blocks.py` (contiguous charging), derived evening target capped while prices vary.
 - Open: the rule-based fallback still charges only for a target; the constants are reasoned, a replay
   over a month of recorded prices is the follow-up. `UNVERIFIED` on hardware.
+
+## Quick profiles in step 8 (2026-12-23)
+
+Maintainer request. "Economical", "Self-consumption" and "Reserve" set the existing controls
+(`frontend/src/lib/wizard/profiles.ts`); the active one is derived, nothing new is stored and no
+stored configuration changes. `tests/planner/test_profiles.py` pins what the plans do.
+
+- Open: the plan prefers feeding in where that pays more than storing, but `BatteryBand` has no
+  charge limit for it, so the inverter still charges. Only matters with a feed-in price near or above
+  the import price.
 
 ## Phase 8 (running)
 
@@ -252,8 +272,9 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
   them; before, only integrations without a category were ever suggested.
 - The `generic` driver reads a negative limit (Victron `-1` = none) as unknown, so nothing is written.
 - A forced charge whose power SunCore only assumes (a start switch or mode without a power number) is
-  at most proposed when planned, unless `setpoint_measured` is set (ADR-0024 decision 7). A manual
-  charge at such a power ends with its permission, it never goes on as a planned one.
+  always only proposed when planned, also with `setpoint_measured` (ADR-0024 decision 7). A manual
+  charge ends with its permission: on an adapter that is not confirmed it never goes on as a planned
+  one unasked.
 - `control-safety` review: approved with notes; its major finding (GoodWe's real power is unknown)
   led to the rule above. Open: a user who sets a negative "no limit" while SunCore holds a
   hand-mapped number is not recognised as an override, the baseline comes back at the release.
@@ -277,6 +298,9 @@ Asked for by the maintainer on 2026-12-22/23. Simulator only; nothing was writte
 - A planned charge hands over the plan's `grid_charge_target_soc_pct` (ADR-0023) as `max_soc_pct`.
 - `UNVERIFIED`: whether the handed-over maximum SoC (1044) ends a forced charge, the inverter's timeout,
   the first charge started by SunCore. Test steps: `docs/user/*/planning-and-battery.md`, "First test".
+- After the review of PR 114: planned charging ends at the plan's target on every adapter, is only
+  proposed until `battery.setpoint_measured` is confirmed (check box in the battery step), and letting
+  go of the battery never leaves a value SunCore wrote behind.
 - Follow-ups: MQTT entities or a Home Assistant action for the manual charge.
 
 ## 1.0 candidate (7-P, branch `phase-7/p-release`)
