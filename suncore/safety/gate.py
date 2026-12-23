@@ -310,9 +310,9 @@ REASON_BATTERY_PLAN_ENDED: Final = Reason(key="safety.battery_plan_ended")
 REASON_BATTERY_INPUTS_STALE: Final = Reason(key="safety.battery_inputs_stale")
 """The controller's inputs are too old to renew the battery's lease."""
 BATTERY_SCOPE: Final = BATTERY_ASSET_ID
+"""The watchdog scope of the battery (its own faults; site faults pause it too)."""
 _LATE_START: Final = timedelta(minutes=2)
 """A charge whose write was not read back may still start this long after it was sent."""
-"""The watchdog scope of the battery (its own faults; site faults pause it too)."""
 
 MAX_CONSECUTIVE_FAILURES: Final = 3
 """After this many failed writes in a row the device scope trips (watchdog)."""
