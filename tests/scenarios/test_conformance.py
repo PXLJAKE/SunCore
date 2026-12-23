@@ -38,7 +38,13 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from suncore.core.balance import compute_flows
-from suncore.core.battery import BatteryModel, BatterySettings, ModbusByteOrder, ModbusLink
+from suncore.core.battery import (
+    BATTERY_ACTION_FIELDS,
+    BatteryModel,
+    BatterySettings,
+    ModbusByteOrder,
+    ModbusLink,
+)
 from suncore.core.config import InverterConfig, InverterModbusLink
 from suncore.core.detection import EnergySuggestions
 from suncore.core.devices import DeviceConfig, control_roles
@@ -390,12 +396,13 @@ async def _check_battery(
     assert sorted(c.value for c in driver.capabilities) == sorted(scenario.capabilities)
     assert await driver.read_back() is not None
     ranges = driver.ranges()
-    for field in ("max_charge_w", "max_discharge_w", "min_soc_pct", "grid_charge_w"):
+    for field in BATTERY_ACTION_FIELDS:
         capability = {
             "max_charge_w": "charge_limit",
             "max_discharge_w": "discharge_limit",
             "min_soc_pct": "min_soc",
             "grid_charge_w": "grid_charge",
+            "max_soc_pct": "max_soc",
         }[field]
         assert (ranges.of(field) is not None) == (capability in scenario.capabilities), field
 

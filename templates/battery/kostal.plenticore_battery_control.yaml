@@ -1,0 +1,109 @@
+# yaml-language-server: $schema=../schema/battery.schema.json
+# KOSTAL PLENTICORE through the custom integration "Kostal Plenticore Battery Control"
+# (domain kostal_modbus_control). SunCore sets the charge power and the SoC to stop at, then turns
+# "Charge Start" on; the integration writes the registers and keeps its own fuse protection
+# (EMS Grid Protection). ADR-0024.
+# Prerequisites (all done by the user, see the documentation):
+#   * "External battery management via Modbus" enabled in the inverter (register 1080 = 2);
+#   * the timeout in the integration equals the one in the inverter's web server;
+#   * House Fuse Size and EMS Grid Protection set in the integration;
+#   * no automation switches the same entities while SunCore is above shadow mode.
+# The integration sets no translation keys, hence the entity id patterns.
+id: kostal.plenticore_battery_control
+kind: battery
+schema_version: 1
+name: template.kostal.plenticore_battery_control.name
+source:
+  - title: "mbuhansen/kostal_plenticore_battery_control 4.4.0: number.py, switch.py, README (charge rate, Charge Start, SOC limits, EMS Grid Protection)"
+    url: "https://github.com/mbuhansen/kostal_plenticore_battery_control"
+    date: 2026-12-23
+  - title: "ADR-0024 Charging from the grid through integration entities"
+    url: "https://github.com/pxljake/SunCore/blob/main/docs/adr/0024-battery-control-through-integration-entities.md"
+    date: 2026-12-23
+tested_with: []
+capabilities: [grid_charge, max_soc_limit, discharge_limit, power_measured]
+unverified:
+  - "Exercised in the simulator only; SunCore has not switched this integration on hardware yet."
+  - "The integration goes on charging when SunCore stops: only its maximum SoC and its fuse protection end or lower the charge then."
+  - "Whether the maximum SoC (register 1044) ends a charge that is forced through register 1034 has not been measured."
+  - "After a stop the integration waits for the inverter's timeout before it charges again; the switch already shows on meanwhile."
+driver: generic
+settle_s: 10
+roles:
+  charge_start_switch:
+    matcher:
+      domain: switch
+      platforms: [kostal_modbus_control]
+      entity_id_pattern: 'switch\..*_charge_start(_\d+)?'
+    description: template.kostal.plenticore_battery_control.role.charge_start_switch
+  charge_rate_number:
+    matcher:
+      domain: number
+      platforms: [kostal_modbus_control]
+      units: [W]
+      device_class: power
+      entity_id_pattern: 'number\..*_set_charge_rate(_\d+)?'
+    description: template.kostal.plenticore_battery_control.role.charge_rate_number
+  max_soc_number:
+    required: false
+    matcher:
+      domain: number
+      platforms: [kostal_modbus_control]
+      units: ["%"]
+      entity_id_pattern: 'number\..*_battery_maximum_soc_limit(_\d+)?'
+    description: template.kostal.plenticore_battery_control.role.max_soc_number
+  block_discharge_switch:
+    required: false
+    matcher:
+      domain: switch
+      platforms: [kostal_modbus_control]
+      entity_id_pattern: 'switch\..*_block_discharge(_\d+)?'
+    description: template.kostal.plenticore_battery_control.role.block_discharge_switch
+  discharge_start_switch:
+    required: false
+    matcher:
+      domain: switch
+      platforms: [kostal_modbus_control]
+      entity_id_pattern: 'switch\..*_discharge_start(_\d+)?'
+    description: template.kostal.plenticore_battery_control.role.discharge_start_switch
+  block_charge_switch:
+    required: false
+    matcher:
+      domain: switch
+      platforms: [kostal_modbus_control]
+      entity_id_pattern: 'switch\..*_block_charge(_\d+)?'
+    description: template.kostal.plenticore_battery_control.role.block_charge_switch
+  phase_current_l1:
+    required: false
+    matcher:
+      domain: sensor
+      platforms: [kostal_modbus_control]
+      units: [A]
+      device_class: current
+      entity_id_pattern: 'sensor\..*_grid_current_phase_1(_\d+)?'
+    description: template.kostal.plenticore_battery_control.role.phase_current_l1
+  phase_current_l2:
+    required: false
+    matcher:
+      domain: sensor
+      platforms: [kostal_modbus_control]
+      units: [A]
+      device_class: current
+      entity_id_pattern: 'sensor\..*_grid_current_phase_2(_\d+)?'
+    description: template.kostal.plenticore_battery_control.role.phase_current_l2
+  phase_current_l3:
+    required: false
+    matcher:
+      domain: sensor
+      platforms: [kostal_modbus_control]
+      units: [A]
+      device_class: current
+      entity_id_pattern: 'sensor\..*_grid_current_phase_3(_\d+)?'
+    description: template.kostal.plenticore_battery_control.role.phase_current_l3
+controls:
+  charge_start_switch: { kind: force_charge }
+  charge_rate_number: { kind: grid_charge_power, unit: W, min: 0, max: 30000, step: 100 }
+  max_soc_number: { kind: max_soc, unit: "%", min: 5, max: 100, step: 1 }
+  block_discharge_switch: { kind: block_discharge }
+  discharge_start_switch: { kind: foreign_control }
+  block_charge_switch: { kind: foreign_control }

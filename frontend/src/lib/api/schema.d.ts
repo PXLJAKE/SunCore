@@ -56,6 +56,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/battery/charge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Battery Charge
+         * @description Charge the battery from the grid now, with a fixed power up to a target state of
+         *     charge and at most until ``until`` (ADR-0024). Every write passes the safety gate.
+         */
+        post: operations["start_battery_charge_api_v1_battery_charge_post"];
+        /**
+         * Cancel Battery Charge
+         * @description End the manual charge and give the battery back; nothing happens without one.
+         */
+        delete: operations["cancel_battery_charge_api_v1_battery_charge_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/config/battery": {
         parameters: {
             query?: never;
@@ -1495,6 +1520,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/wizard/battery-adapters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Battery Adapters
+         * @description Battery adapters that fit the installed entities, best first (never applied here).
+         */
+        get: operations["battery_adapters_api_v1_wizard_battery_adapters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/wizard/check": {
         parameters: {
             query?: never;
@@ -1877,8 +1922,26 @@ export interface components {
             max_charge_w?: number | null;
             /** Max Discharge W */
             max_discharge_w?: number | null;
+            /** Max Soc Pct */
+            max_soc_pct?: number | null;
             /** Min Soc Pct */
             min_soc_pct?: number | null;
+        };
+        /**
+         * BatteryAdapterSuggestionOut
+         * @description A battery adapter that fits the installed entities; the user confirms it.
+         */
+        BatteryAdapterSuggestionOut: {
+            /** Entities */
+            entities: {
+                [key: string]: string;
+            };
+            /** Grid Charge */
+            grid_charge: boolean;
+            /** Name */
+            name: string;
+            /** Template Id */
+            template_id: string;
         };
         /**
          * BatteryBand
@@ -1960,6 +2023,9 @@ export interface components {
             identity: string;
             last_decision: components["schemas"]["Decision"] | null;
             limits: components["schemas"]["BatteryAction"] | null;
+            manual_charge?: components["schemas"]["ManualCharge"] | null;
+            manual_charge_ended?: components["schemas"]["Reason"] | null;
+            manual_charge_refusal?: components["schemas"]["Reason"] | null;
             /** Mode Capped */
             mode_capped: boolean;
             paused: components["schemas"]["Reason"] | null;
@@ -2114,6 +2180,8 @@ export interface components {
             model?: components["schemas"]["BatteryModel"] | null;
             /** Morning Buffer Pct */
             morning_buffer_pct?: number | null;
+            /** Phase Limit A */
+            phase_limit_a?: number | null;
             /** @default cautious */
             risk: components["schemas"]["RiskLevel"];
             /**
@@ -2121,6 +2189,11 @@ export interface components {
              * @default 1
              */
             schema_version: number;
+            /**
+             * Setpoint Measured
+             * @default false
+             */
+            setpoint_measured: boolean;
             /** @default self_consumption */
             strategy: components["schemas"]["BatteryStrategy"];
         };
@@ -2154,7 +2227,7 @@ export interface components {
             capabilities: components["schemas"]["Capability"][];
             /** Controls */
             controls?: {
-                [key: string]: components["schemas"]["NumberLimitControl"] | components["schemas"]["ModeSelectControl"] | components["schemas"]["ForceChargeSwitchControl"];
+                [key: string]: components["schemas"]["NumberLimitControl"] | components["schemas"]["ModeSelectControl"] | components["schemas"]["ForceChargeSwitchControl"] | components["schemas"]["BlockDischargeSwitchControl"] | components["schemas"]["ForeignControlSwitchControl"];
             };
             /**
              * Driver
@@ -2254,6 +2327,17 @@ export interface components {
             weights: components["schemas"]["BlendWeightsView"][];
         };
         /**
+         * BlockDischargeSwitchControl
+         * @description A ``switch`` role: on = the battery does not discharge, off = auto.
+         */
+        BlockDischargeSwitchControl: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "block_discharge";
+        };
+        /**
          * BucketOut
          * @description One bar of the period chart: a day (week, month) or a month (year).
          */
@@ -2338,7 +2422,7 @@ export interface components {
          * @description What a template provides.
          * @enum {string}
          */
-        Capability: "power_measured" | "energy_counter" | "on_off" | "power_setpoint" | "temperature_setpoint" | "hvac_modes" | "preset_modes" | "fan_modes" | "price_now" | "price_curve" | "pv_curve" | "pv_quantiles" | "feed_in_tiers" | "negative_price_rule" | "battery_soc" | "min_soc_limit" | "charge_limit" | "discharge_limit" | "grid_charge" | "battery_modes" | "hardware_fallback" | "ev_charging" | "phase_switching" | "sg_ready" | "remote_start" | "export_limit" | "ac_limit" | "backup_state";
+        Capability: "power_measured" | "energy_counter" | "on_off" | "power_setpoint" | "temperature_setpoint" | "hvac_modes" | "preset_modes" | "fan_modes" | "price_now" | "price_curve" | "pv_curve" | "pv_quantiles" | "feed_in_tiers" | "negative_price_rule" | "battery_soc" | "min_soc_limit" | "max_soc_limit" | "charge_limit" | "discharge_limit" | "grid_charge" | "battery_modes" | "hardware_fallback" | "ev_charging" | "phase_switching" | "sg_ready" | "remote_start" | "export_limit" | "ac_limit" | "backup_state";
         /**
          * ChargeAction
          * @description Desired state of an EV charger (ADR-0017 decision 1; judged since PR 6-I, E1-E9).
@@ -3766,6 +3850,8 @@ export interface components {
         /**
          * ForceChargeSwitchControl
          * @description A ``switch`` role: on = force charging (from the grid if PV is short), off = auto.
+         *
+         *     Together with a ``grid_charge_power`` number it charges at that power, else at full power.
          */
         ForceChargeSwitchControl: {
             /**
@@ -3900,6 +3986,18 @@ export interface components {
             tested_with: components["schemas"]["TestedWith"][];
             /** Unverified */
             unverified?: string[];
+        };
+        /**
+         * ForeignControlSwitchControl
+         * @description A ``switch`` role SunCore only reads: another control of the same integration. While it
+         *     is on, SunCore does not write (one writer at a time, ADR-0024). May occur several times.
+         */
+        ForeignControlSwitchControl: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "foreign_control";
         };
         /**
          * GoalsConfig
@@ -4887,6 +4985,41 @@ export interface components {
             voltage_v: number;
         };
         /**
+         * ManualCharge
+         * @description An accepted request. Kept in memory only: a restart ends it.
+         */
+        ManualCharge: {
+            /** Power W */
+            power_w: number;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /** Target Soc Pct */
+            target_soc_pct: number;
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
+        };
+        /**
+         * ManualChargeRequest
+         * @description What the user asks for: charge now with ``power_w`` up to ``target_soc_pct`` (ADR-0024).
+         */
+        ManualChargeRequest: {
+            /** Power W */
+            power_w: number;
+            /** Target Soc Pct */
+            target_soc_pct: number;
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
+        };
+        /**
          * ModbusByteOrder
          * @description Word order of 32-bit values (Kostal register 5: ``0x00`` little, ``0x01`` big).
          * @enum {string}
@@ -4922,6 +5055,11 @@ export interface components {
              * @default modbus_hub
              */
             hub: string;
+            /**
+             * Setpoint Timeout S
+             * @default 60
+             */
+            setpoint_timeout_s: number;
             /** Slave */
             slave: number;
         };
@@ -4936,6 +5074,8 @@ export interface components {
          *     write (Kostal 1080 = ``0x02``: external battery management via Modbus).
          */
         ModbusRegisterMap: {
+            /** Charge Setpoint */
+            charge_setpoint?: number | null;
             /** External Control Register */
             external_control_register: number;
             /** External Control Value */
@@ -5297,7 +5437,8 @@ export interface components {
          * NumberLimitControl
          * @description A ``number`` role that sets a battery limit.
          *
-         *     ``min_soc``: discharge floor in ``%`` (discharge lock / reserve); ``max_charge`` and
+         *     ``min_soc``: discharge floor in ``%`` (discharge lock / reserve); ``max_soc``: the SoC in
+         *     ``%`` at which the inverter side stops charging by itself; ``max_charge`` and
          *     ``max_discharge``: power limits; ``grid_charge_power``: forced charging power from the
          *     grid. ``min``/``max``/``step`` are the entity's range in ``unit`` (``%`` of the
          *     battery's maximum power for the power kinds).
@@ -5307,7 +5448,7 @@ export interface components {
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            kind: "grid_charge_power" | "max_charge" | "max_discharge" | "min_soc";
+            kind: "grid_charge_power" | "max_charge" | "max_discharge" | "max_soc" | "min_soc";
             /** Max */
             max: number;
             /** Min */
@@ -6441,6 +6582,8 @@ export interface components {
             /** Description */
             description: string;
             matcher: components["schemas"]["EntityMatcher"];
+            /** Prefer */
+            prefer?: string | null;
             /**
              * Required
              * @default true
@@ -7602,6 +7745,86 @@ export interface operations {
             };
             /** @description No history */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    start_battery_charge_api_v1_battery_charge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualChargeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatteryControlState"];
+                };
+            };
+            /** @description No battery adapter (observe-only) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Cannot start now (the reason's key) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorOut"];
+                };
+            };
+        };
+    };
+    cancel_battery_charge_api_v1_battery_charge_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatteryControlState"];
+                };
+            };
+            /** @description No battery adapter (observe-only) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10550,6 +10773,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ValidationErrorOut"];
+                };
+            };
+        };
+    };
+    battery_adapters_api_v1_wizard_battery_adapters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatteryAdapterSuggestionOut"][];
+                };
+            };
+            /** @description Home Assistant not reachable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };

@@ -31,6 +31,7 @@ from pydantic import (
 
 from suncore.core.actions import ERR_ACTION_NOT_ALLOWED, is_read_only_action
 from suncore.core.battery_adapter import (
+    CHARGE_SETPOINT_ROLE,
     KOSTAL_MODBUS_ROLES,
     BatteryAdapterSpec,
     BatteryDriverKind,
@@ -173,8 +174,17 @@ class RoleSpec(_Frozen):
     matcher: EntityMatcher
     description: MessageKey
     """i18n key, e.g. ``template.lg.thinq_climate.role.energy_today``."""
+    prefer: RegexText | None = None
+    """Ranks candidates first whose display name or object id contains this (case-insensitive,
+    ``_`` read as a space). Unlike a matcher criterion it never drops a candidate, so the user can
+    still choose any other entity."""
     same_device_as: RoleName | None = None
     """Candidates must belong to the same registry device as the entity of that role."""
+
+    @model_validator(mode="after")
+    def _prefer(self) -> Self:
+        _valid_regex("roles.prefer", self.prefer)
+        return self
 
 
 class TemplateHeader(_Frozen):
@@ -814,13 +824,14 @@ class RegionTemplate(TemplateHeader):
 class NumberLimitControl(_Frozen):
     """A ``number`` role that sets a battery limit.
 
-    ``min_soc``: discharge floor in ``%`` (discharge lock / reserve); ``max_charge`` and
+    ``min_soc``: discharge floor in ``%`` (discharge lock / reserve); ``max_soc``: the SoC in
+    ``%`` at which the inverter side stops charging by itself; ``max_charge`` and
     ``max_discharge``: power limits; ``grid_charge_power``: forced charging power from the
     grid. ``min``/``max``/``step`` are the entity's range in ``unit`` (``%`` of the
     battery's maximum power for the power kinds).
     """
 
-    kind: Literal["min_soc", "max_charge", "max_discharge", "grid_charge_power"]
+    kind: Literal["min_soc", "max_soc", "max_charge", "max_discharge", "grid_charge_power"]
     unit: Literal["W", "kW", "%"]
     min: Annotated[float, Field(ge=0)]
     max: Annotated[float, Field(gt=0)]
@@ -834,8 +845,8 @@ class NumberLimitControl(_Frozen):
         if self.unit == "%" and self.max > 100:
             msg = "controls: a value in % allows at most 100"
             raise ValueError(msg)
-        if self.kind == "min_soc" and self.unit != "%":
-            msg = "controls: `min_soc` is set in %"
+        if self.kind in ("min_soc", "max_soc") and self.unit != "%":
+            msg = f"controls: `{self.kind}` is set in %"
             raise ValueError(msg)
         return self
 
@@ -870,24 +881,47 @@ class ModeSelectControl(_Frozen):
 
 
 class ForceChargeSwitchControl(_Frozen):
-    """A ``switch`` role: on = force charging (from the grid if PV is short), off = auto."""
+    """A ``switch`` role: on = force charging (from the grid if PV is short), off = auto.
+
+    Together with a ``grid_charge_power`` number it charges at that power, else at full power.
+    """
 
     kind: Literal["force_charge"]
 
 
+class BlockDischargeSwitchControl(_Frozen):
+    """A ``switch`` role: on = the battery does not discharge, off = auto."""
+
+    kind: Literal["block_discharge"]
+
+
+class ForeignControlSwitchControl(_Frozen):
+    """A ``switch`` role SunCore only reads: another control of the same integration. While it
+    is on, SunCore does not write (one writer at a time, ADR-0024). May occur several times."""
+
+    kind: Literal["foreign_control"]
+
+
 BatteryControl = Annotated[
-    NumberLimitControl | ModeSelectControl | ForceChargeSwitchControl,
+    NumberLimitControl
+    | ModeSelectControl
+    | ForceChargeSwitchControl
+    | BlockDischargeSwitchControl
+    | ForeignControlSwitchControl,
     Field(discriminator="kind"),
 ]
 """What a writable battery role can express (``controls`` of a battery template)."""
 
 _CONTROL_DOMAINS: Final = {
     "min_soc": "number",
+    "max_soc": "number",
     "max_charge": "number",
     "max_discharge": "number",
     "grid_charge_power": "number",
     "mode": "select",
     "force_charge": "switch",
+    "block_discharge": "switch",
+    "foreign_control": "switch",
 }
 
 
@@ -910,6 +944,8 @@ class ModbusRegisterMap(_Frozen):
     fallback_timeout_max_s: Annotated[int, Field(ge=1)]
     external_control_register: Annotated[int, Field(ge=0, le=65_535)]
     external_control_value: Annotated[int, Field(ge=0, le=65_535)]
+    charge_setpoint: Annotated[int, Field(ge=0, le=65_534)] | None = None
+    """§3.4 DC charge power set-point (W float, negative = charge; ADR-0024)."""
 
     @model_validator(mode="after")
     def _registers(self) -> Self:
@@ -919,6 +955,7 @@ class ModbusRegisterMap(_Frozen):
             self.fallback_max_charge,
             self.fallback_max_discharge,
             self.fallback_timeout,
+            *([] if self.charge_setpoint is None else [self.charge_setpoint]),
         ]
         cells = [w + i for w in words for i in (0, 1)]
         if len(set(cells)) != len(cells):
@@ -970,7 +1007,8 @@ class BatteryTemplate(TemplateHeader):
             if self.roles[role].matcher.domain != domain:
                 msg = f"controls.{role}: kind `{control.kind}` needs a `{domain}` entity"
                 raise ValueError(msg)
-            kinds.append(control.kind)
+            if control.kind != "foreign_control":
+                kinds.append(control.kind)
         if len(set(kinds)) != len(kinds):
             msg = "controls: every control kind at most once"
             raise ValueError(msg)
@@ -986,6 +1024,9 @@ class BatteryTemplate(TemplateHeader):
             missing = [r for r in KOSTAL_MODBUS_ROLES if r not in self.roles]
             if missing:
                 msg = f"driver `kostal_modbus` needs the roles {', '.join(missing)}"
+                raise ValueError(msg)
+            if (self.modbus.charge_setpoint is None) != (CHARGE_SETPOINT_ROLE not in self.roles):
+                msg = f"`modbus.charge_setpoint` and the role `{CHARGE_SETPOINT_ROLE}` go together"
                 raise ValueError(msg)
             if self.controls:
                 msg = "driver `kostal_modbus` writes registers, it takes no `controls`"
@@ -1016,6 +1057,7 @@ class BatteryTemplate(TemplateHeader):
             caps, Capability.POWER_MEASURED, "power" in classes, "no role with device_class power"
         )
         _need(caps, Capability.MIN_SOC_LIMIT, "min_soc" in kinds, "no `min_soc` control")
+        _need(caps, Capability.MAX_SOC_LIMIT, "max_soc" in kinds, "no `max_soc` control")
         _need(
             caps,
             Capability.CHARGE_LIMIT,
@@ -1025,13 +1067,16 @@ class BatteryTemplate(TemplateHeader):
         _need(
             caps,
             Capability.DISCHARGE_LIMIT,
-            modbus or "max_discharge" in kinds or BatteryModeMeaning.NO_DISCHARGE in modes,
+            modbus
+            or bool(kinds & {"max_discharge", "block_discharge"})
+            or BatteryModeMeaning.NO_DISCHARGE in modes,
             "no `max_discharge` control",
         )
         _need(
             caps,
             Capability.GRID_CHARGE,
             bool(kinds & {"grid_charge_power", "force_charge"})
+            or (self.modbus is not None and self.modbus.charge_setpoint is not None)
             or BatteryModeMeaning.FORCE_CHARGE in modes,
             "no grid charge control",
         )
@@ -1046,6 +1091,8 @@ class BatteryTemplate(TemplateHeader):
         numbers: list[NumberLimitSpec] = []
         mode: ModeSelectSpec | None = None
         switch: str | None = None
+        block: str | None = None
+        foreign: list[str] = []
         for role, control in self.controls.items():
             if isinstance(control, NumberLimitControl):
                 numbers.append(
@@ -1063,8 +1110,12 @@ class BatteryTemplate(TemplateHeader):
                     role=role,
                     options=tuple(ModeOptionSpec(o.value, o.meaning) for o in control.options),
                 )
-            else:
+            elif isinstance(control, ForceChargeSwitchControl):
                 switch = role
+            elif isinstance(control, BlockDischargeSwitchControl):
+                block = role
+            else:
+                foreign.append(role)
         registers = None
         if self.modbus is not None:
             registers = ModbusRegisterSpec(**self.modbus.model_dump())
@@ -1075,6 +1126,8 @@ class BatteryTemplate(TemplateHeader):
             numbers=tuple(numbers),
             mode=mode,
             force_switch_role=switch,
+            block_switch_role=block,
+            foreign_switch_roles=tuple(foreign),
             modbus=registers,
         )
 

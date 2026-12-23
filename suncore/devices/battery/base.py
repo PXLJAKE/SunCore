@@ -95,6 +95,19 @@ class BatteryDriver:
     def refusal(self) -> Reason | None:
         return None
 
+    def charging(self) -> bool:
+        return self._applied is not None and (self._applied.grid_charge_w or 0.0) > 0
+
+    def memory(self) -> dict[str, float]:
+        """User settings at takeover beyond the baseline action (none by default)."""
+        return {}
+
+    def recall(self, memory: Mapping[str, float], held: BatteryAction | None) -> None:
+        """Take back what :meth:`memory` returned before a restart (nothing by default)."""
+
+    def forget(self) -> None:
+        """Control ended without a release (nothing to reset by default)."""
+
     def prepared(self) -> bool:
         return True
 

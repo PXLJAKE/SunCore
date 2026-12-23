@@ -86,9 +86,10 @@ a template only tested in the simulator has never run against real hardware.
 
 | Id | Kind | Name | Integration / platforms | Capabilities | Tested with | Unverified |
 | --- | --- | --- | --- | --- | --- | --- |
-| `generic.battery` | battery | Battery with number entities (generic) | any | `charge_limit`, `discharge_limit`, `grid_charge`, `min_soc_limit` | not tested on hardware | 3 |
+| `generic.battery` | battery | Battery with number entities (generic) | any | `charge_limit`, `discharge_limit`, `grid_charge`, `max_soc_limit`, `min_soc_limit` | not tested on hardware | 3 |
 | `kostal.plenticore` | battery | KOSTAL PLENTICORE (Home Assistant integration, minimum SoC) | `kostal_plenticore` | `min_soc_limit` | not tested on hardware | 4 |
-| `kostal.plenticore_g3_modbus` | battery | KOSTAL PLENTICORE G3 battery limits over Modbus (§3.5) | `modbus` | `charge_limit`, `discharge_limit`, `hardware_fallback` | not tested on hardware | 5 |
+| `kostal.plenticore_battery_control` | battery | KOSTAL PLENTICORE through “Kostal Plenticore Battery Control” | `kostal_modbus_control` | `discharge_limit`, `grid_charge`, `max_soc_limit`, `power_measured` | not tested on hardware | 4 |
+| `kostal.plenticore_g3_modbus` | battery | KOSTAL PLENTICORE G3 battery limits over Modbus (§3.5) | `modbus` | `charge_limit`, `discharge_limit`, `grid_charge`, `hardware_fallback` | not tested on hardware | 6 |
 
 ## Inverter limits
 

@@ -17,7 +17,11 @@ from suncore.api.services import HealthReport
 from suncore.core.balance import Flow, FlowSnapshot
 from suncore.core.controlstate import ControlState, DeviceModeRequest, ModeRequest
 from suncore.core.decisions import Decision, Reason
-from suncore.core.detection import DetectedEntity, EnergySuggestions
+from suncore.core.detection import (
+    BatteryAdapterSuggestion,
+    DetectedEntity,
+    EnergySuggestions,
+)
 from suncore.core.haentities import HaEntitiesStatus
 from suncore.core.site import SiteConfig
 from suncore.core.wizard import CheckItem, PreviewItem, worst_severity
@@ -428,6 +432,26 @@ class EnergyPrefsOut(_Model):
             solar_forecast_entries=list(e.solar_forecast_entries),
             solar_forecast_labels=dict(e.solar_forecast_labels),
             systems=list(e.systems),
+        )
+
+
+class BatteryAdapterSuggestionOut(_Model):
+    """A battery adapter that fits the installed entities; the user confirms it."""
+
+    template_id: str
+    name: str
+    """Catalogue key of the template's name."""
+    entities: dict[str, str]
+    """Role -> entity id."""
+    grid_charge: bool
+
+    @classmethod
+    def from_core(cls, s: BatteryAdapterSuggestion) -> BatteryAdapterSuggestionOut:
+        return cls(
+            template_id=s.template_id,
+            name=s.name,
+            entities=dict(s.entities),
+            grid_charge=s.grid_charge,
         )
 
 

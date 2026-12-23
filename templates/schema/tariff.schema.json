@@ -221,6 +221,7 @@
         "negative_price_rule",
         "battery_soc",
         "min_soc_limit",
+        "max_soc_limit",
         "charge_limit",
         "discharge_limit",
         "grid_charge",
@@ -383,6 +384,20 @@
         },
         "matcher": {
           "$ref": "#/$defs/EntityMatcher"
+        },
+        "prefer": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prefer"
         },
         "required": {
           "default": true,

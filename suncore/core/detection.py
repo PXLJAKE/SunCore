@@ -76,3 +76,16 @@ class EnergySuggestions:
     """Readable labels of those entries from the device registry (may lack some entries)."""
     systems: tuple[str, ...] = ()
     """Brand names of the integrations (system templates) that contributed a suggestion."""
+
+
+@dataclass(frozen=True, slots=True)
+class BatteryAdapterSuggestion:
+    """A battery adapter that fits the installed entities (ADR-0024). Never applied silently."""
+
+    template_id: str
+    name: str
+    """Catalogue key of the template's name."""
+    entities: Mapping[str, str]
+    """Role -> entity id."""
+    grid_charge: bool
+    """The mapped entities can charge the battery from the grid."""

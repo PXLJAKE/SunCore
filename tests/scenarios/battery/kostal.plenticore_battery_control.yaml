@@ -1,0 +1,44 @@
+template: kostal.plenticore_battery_control
+sim_scenario: battery_control_manual_charge
+# Entities as kostal_modbus_control 4.4.0 creates them (no translation keys).
+extra_entities:
+  - { entity_id: switch.plenticore_l_g3_charge_start, platform: kostal_modbus_control, state: "off" }
+  - { entity_id: number.plenticore_l_g3_set_charge_rate, platform: kostal_modbus_control, device_class: power, unit: W, state: "4200" }
+  - { entity_id: number.plenticore_l_g3_set_discharge_rate, platform: kostal_modbus_control, device_class: power, unit: W, state: "4200" }
+  - { entity_id: number.plenticore_l_g3_battery_maximum_soc_limit, platform: kostal_modbus_control, unit: "%", state: "100" }
+  - { entity_id: number.plenticore_l_g3_battery_minimum_soc_limit, platform: kostal_modbus_control, unit: "%", state: "10" }
+  - { entity_id: switch.plenticore_l_g3_block_discharge, platform: kostal_modbus_control, state: "off" }
+  - { entity_id: switch.plenticore_l_g3_discharge_start, platform: kostal_modbus_control, state: "off" }
+  - { entity_id: switch.plenticore_l_g3_block_charge, platform: kostal_modbus_control, state: "off" }
+  - { entity_id: sensor.plenticore_l_g3_grid_current_phase_1, platform: kostal_modbus_control, device_class: current, unit: A, state: "3" }
+  - { entity_id: sensor.plenticore_l_g3_grid_current_phase_2, platform: kostal_modbus_control, device_class: current, unit: A, state: "3" }
+  - { entity_id: sensor.plenticore_l_g3_grid_current_phase_3, platform: kostal_modbus_control, device_class: current, unit: A, state: "3" }
+roles:
+  charge_start_switch:
+    entity: switch.plenticore_l_g3_charge_start
+    criteria: [domain, platforms, entity_id_pattern]
+  charge_rate_number:
+    entity: number.plenticore_l_g3_set_charge_rate
+    criteria: [domain, device_class, platforms, entity_id_pattern, units]
+  max_soc_number:
+    entity: number.plenticore_l_g3_battery_maximum_soc_limit
+    criteria: [domain, platforms, entity_id_pattern, units]
+  block_discharge_switch:
+    entity: switch.plenticore_l_g3_block_discharge
+    criteria: [domain, platforms, entity_id_pattern]
+  discharge_start_switch:
+    entity: switch.plenticore_l_g3_discharge_start
+    criteria: [domain, platforms, entity_id_pattern]
+  block_charge_switch:
+    entity: switch.plenticore_l_g3_block_charge
+    criteria: [domain, platforms, entity_id_pattern]
+  phase_current_l1:
+    entity: sensor.plenticore_l_g3_grid_current_phase_1
+    criteria: [domain, device_class, platforms, entity_id_pattern, units]
+  phase_current_l2:
+    entity: sensor.plenticore_l_g3_grid_current_phase_2
+    criteria: [domain, device_class, platforms, entity_id_pattern, units]
+  phase_current_l3:
+    entity: sensor.plenticore_l_g3_grid_current_phase_3
+    criteria: [domain, device_class, platforms, entity_id_pattern, units]
+capabilities: [discharge_limit, grid_charge, max_soc]

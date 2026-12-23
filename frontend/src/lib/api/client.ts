@@ -2,44 +2,48 @@
 // REST client. Every URL is resolved against the current document so the Home Assistant
 // ingress base path (dynamic, unknown at build time) never matters. Never use `/api/...`.
 import type {
+  BatteryAdapterSuggestion,
+  BatteryControlState,
   CheckResult,
-  Diagnostics,
   ConfigHistoryEntry,
   ConfigSectionName,
   ControlState,
   Decision,
   DecisionExplain,
-  DecisionPage,
   DecisionKind,
+  DecisionPage,
   DeviceControlState,
+  Diagnostics,
+  EnergyPrefs,
+  EntityCandidate,
+  EvMode,
+  EvState,
+  EvTarget,
+  FlexView,
+  ForecastAccuracyView,
+  GridEvents,
+  GridStatus,
+  HaEntitiesStatus,
+  HistoryRestore,
+  ImportResult,
+  Info,
+  ManualChargeRequest,
+  NotificationTest,
+  NotificationsConfig,
+  NotificationsStatus,
   OperatingMode,
   OperationConfig,
   OverrideCommand,
   ParamValue,
   ParamsApplied,
   ParamsListing,
-  EnergyPrefs,
-  EvMode,
-  EvState,
-  EvTarget,
-  FlexView,
-  GridEvents,
-  GridStatus,
-  HaEntitiesStatus,
-  NotificationTest,
-  NotificationsConfig,
-  NotificationsStatus,
-  ProgramJob,
-  EntityCandidate,
-  ForecastAccuracyView,
-  HistoryRestore,
-  ImportResult,
-  Info,
   PlanStatus,
   PlanView,
   PreviewResult,
   PriceReport,
+  ProgramJob,
   PvForecastView,
+  Reason,
   ReplanAck,
   RiskView,
   SiteConfig,
@@ -47,7 +51,6 @@ import type {
   TemplateKind,
   TemplateList,
   ValidationIssue,
-  Reason,
   VerificationView,
 } from './types';
 
@@ -194,6 +197,9 @@ export const api = {
   template: (id: string) =>
     request<TemplateDetail>(`${API_PREFIX}templates/${encodeURIComponent(id)}`),
   energyPrefs: () => request<EnergyPrefs>(`${API_PREFIX}wizard/energy-prefs`),
+  /** Battery adapters that fit the installed integrations, best first (ADR-0024). */
+  batteryAdapters: () =>
+    request<BatteryAdapterSuggestion[]>(`${API_PREFIX}wizard/battery-adapters`),
   /** System check of the stored site, or of an unsaved one. */
   check: (site?: SiteConfig) =>
     request<CheckResult>(`${API_PREFIX}wizard/check`, {
@@ -322,6 +328,11 @@ export const controlApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode, identity }),
     }),
+  /** Charge the battery from the grid now (ADR-0024). */
+  startBatteryCharge: (body: ManualChargeRequest) =>
+    send<BatteryControlState>('POST', `${API_PREFIX}battery/charge`, body),
+  cancelBatteryCharge: () =>
+    request<BatteryControlState>(`${API_PREFIX}battery/charge`, { method: 'DELETE' }),
   setDeviceMode: (id: string, mode: OperatingMode, identity: string | null) =>
     request<OperationConfig>(`${API_PREFIX}operation/devices/${encodeURIComponent(id)}`, {
       method: 'PUT',

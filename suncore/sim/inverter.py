@@ -17,6 +17,17 @@ through the same entities and services a real installation offers:
   register 1080 is ``2``. **Fallback timer:** once 1280/1282 were written they must be re-written
   within 1288 seconds, otherwise 1284/1286 apply (Kostal §3.5).
 
+With ``setpoint`` the charge set-point 1034 (§3.4) exists too: while it is in force the battery
+follows it instead of the house. It lapses ``setpoint_timeout_s`` after the last write to *any* of
+1034/1280/1282, so a limit heartbeat keeps an old set-point alive (openHAB reports), and the
+register keeps showing its last value.
+
+* ``battery_control``: an integration with a charge power, a target SoC and control switches (the
+  behaviour of ``kostal_modbus_control``): ``switch.sim_battery_charge_start`` charges at
+  ``number.sim_battery_charge_rate`` until the SoC reaches ``number.sim_battery_max_soc``;
+  turning one control switch on turns the others off. It has **no dead-man**: a started charge
+  goes on without SunCore.
+
 The SoC the integration **reports** sags below the true SoC at night (``bms_drift``): the BMS
 recalibrates by up to ``max_drift_pct`` in the dark hours and catches up while charging (the
 maintainer's BMS drops from 10 % to 6-7 %). A **hang** (``hang_from_s`` .. ``hang_to_s``)
@@ -35,12 +46,18 @@ from pydantic import BaseModel, ConfigDict, Field
 from suncore.core.battery import ModbusByteOrder
 from suncore.devices.battery.modbus_codec import words_float32, words_uint32
 
-AdapterKind = Literal["generic", "kostal_plenticore", "kostal_modbus"]
+AdapterKind = Literal["generic", "kostal_plenticore", "kostal_modbus", "battery_control"]
 
 MIN_SOC_ID: Final = "number.sim_battery_min_soc"
 MAX_CHARGE_ID: Final = "number.sim_battery_max_charge"
 MAX_DISCHARGE_ID: Final = "number.sim_battery_max_discharge"
 GRID_CHARGE_ID: Final = "number.sim_battery_grid_charge"
+CHARGE_RATE_ID: Final = "number.sim_battery_charge_rate"
+MAX_SOC_ID: Final = "number.sim_battery_max_soc"
+CHARGE_START_ID: Final = "switch.sim_battery_charge_start"
+BLOCK_DISCHARGE_ID: Final = "switch.sim_battery_block_discharge"
+DISCHARGE_START_ID: Final = "switch.sim_battery_discharge_start"
+CONTROL_SWITCH_IDS: Final = (CHARGE_START_ID, BLOCK_DISCHARGE_ID, DISCHARGE_START_ID)
 MODBUS_IDS: Final = {
     5: "sensor.sim_modbus_5",
     1080: "sensor.sim_modbus_1080",
@@ -63,6 +80,8 @@ MODBUS_ROLES: Final = {
     "own_charge_limit": MODBUS_IDS[1076],
     "own_discharge_limit": MODBUS_IDS[1078],
 }
+SETPOINT_REGISTER: Final = 1034
+SETPOINT_ID: Final = "sensor.sim_modbus_1034"
 MODBUS_HUB: Final = "sim_kostal"
 MODBUS_SLAVE: Final = 71
 
@@ -86,6 +105,10 @@ class InverterParams(BaseModel):
     byte_order: ModbusByteOrder = ModbusByteOrder.LITTLE
     fallback_timeout_s: int = Field(default=0, ge=0, le=10_800)
     """Register 1288 before SunCore writes it (0 = never written)."""
+    setpoint: bool = False
+    """The installation maps the charge set-point 1034 (§3.4, ADR-0024)."""
+    setpoint_timeout_s: float = Field(default=60.0, gt=0, le=3600)
+    """The time set in the inverter's web server (SunCore cannot read it)."""
     hang_from_s: int | None = None
     hang_to_s: int | None = None
     modbus_scan_s: float = Field(default=0.0, ge=0, le=300)
@@ -133,6 +156,11 @@ class SimInverter:
         self.max_charge_w = max_charge_w
         self.max_discharge_w = max_discharge_w
         self.grid_charge_w = 0.0
+        self.charge_rate_w = max_charge_w
+        """``battery_control``: the user's own charge power before SunCore."""
+        self.limit_soc_pct = 100.0
+        self.control_on: str | None = None
+        """``battery_control``: the one control switch that is on."""
         self.registers: dict[int, float] = {
             1280: max_charge_w,
             1282: max_discharge_w,
@@ -142,6 +170,10 @@ class SimInverter:
         }
         self.registers.update({k: float(v) for k, v in params.stale_limits.items()})
         self.limits_written_at: datetime | None = None
+        if params.setpoint:
+            self.registers[SETPOINT_REGISTER] = 0.0
+        self.setpoint_on = False
+        self.external_written_at: datetime | None = None
         self._scanned: dict[int, float] = {}
         self._scanned_at: datetime | None = None
         self.battery_w = 0.0
@@ -169,6 +201,13 @@ class SimInverter:
         timeout = self.registers[1288]
         return timeout > 0 and (now - self.limits_written_at).total_seconds() > timeout
 
+    def setpoint_active(self, now: datetime) -> bool:
+        """§3.4: a set-point was written and the inverter is still under external control."""
+        at = self.external_written_at
+        if self.setpoint_on and at is not None:
+            self.setpoint_on = (now - at).total_seconds() <= self.params.setpoint_timeout_s
+        return self.setpoint_on
+
     def caps(self, now: datetime) -> tuple[float, float]:
         """Effective charge and discharge caps (W)."""
         if self.params.adapter == "kostal_modbus":
@@ -193,7 +232,19 @@ class SimInverter:
         room_wh = max(0.0, (self.soc_max_pct - self.soc_pct) / 100 * self.capacity_wh)
         avail_wh = max(0.0, (self.reported_soc_pct - floor) / 100 * self.capacity_wh)
         charge_limit = min(charge_cap, self.own_charge_w, room_wh / (hours * self.leg))
-        if self.grid_charge_w > 0 and room_wh > 0:
+        if self.params.adapter == "battery_control":
+            limit_wh = (self.limit_soc_pct - self.soc_pct) / 100 * self.capacity_wh
+            charge_limit = min(charge_limit, max(0.0, limit_wh) / (hours * self.leg))
+            if self.control_on == BLOCK_DISCHARGE_ID:
+                discharge_cap = 0.0
+        if self.control_on == CHARGE_START_ID:
+            power = min(self.charge_rate_w, max(0.0, charge_limit))
+        elif self.control_on == DISCHARGE_START_ID:
+            power = -min(self.own_discharge_w, avail_wh * self.leg / hours)
+        elif self.setpoint_active(now):
+            wanted = -self.registers[SETPOINT_REGISTER]
+            power = min(max(0.0, wanted), self.own_charge_w, room_wh / (hours * self.leg))
+        elif self.grid_charge_w > 0 and room_wh > 0:
             power = min(max(self.grid_charge_w, surplus_w), max(0.0, charge_limit))
         elif surplus_w >= 0:
             power = min(surplus_w, max(0.0, charge_limit))
@@ -225,11 +276,15 @@ class SimInverter:
     # --- Home Assistant side ----------------------------------------------------------------
 
     def entity_ids(self) -> tuple[str, ...]:
+        if self.params.adapter == "battery_control":
+            return (CHARGE_RATE_ID, MAX_SOC_ID, *CONTROL_SWITCH_IDS)
         ids = [MIN_SOC_ID]
         if self.params.adapter == "generic":
             ids += [MAX_CHARGE_ID, MAX_DISCHARGE_ID, GRID_CHARGE_ID]
         if self.params.adapter == "kostal_modbus":
             ids += list(MODBUS_IDS.values())
+            if self.params.setpoint:
+                ids.append(SETPOINT_ID)
         return tuple(ids)
 
     def handles(self, entity_id: str) -> bool:
@@ -237,10 +292,21 @@ class SimInverter:
 
     def roles(self) -> dict[str, str]:
         """Role -> entity of the battery template of ``adapter``."""
+        if self.params.adapter == "battery_control":
+            return {
+                "charge_start_switch": CHARGE_START_ID,
+                "charge_rate_number": CHARGE_RATE_ID,
+                "max_soc_number": MAX_SOC_ID,
+                "block_discharge_switch": BLOCK_DISCHARGE_ID,
+                "discharge_start_switch": DISCHARGE_START_ID,
+            }
         if self.params.adapter == "kostal_plenticore":
             return {"min_soc_number": MIN_SOC_ID}
         if self.params.adapter == "kostal_modbus":
-            return dict(MODBUS_ROLES)
+            return {
+                **MODBUS_ROLES,
+                **({"charge_setpoint": SETPOINT_ID} if self.params.setpoint else {}),
+            }
         return {
             "min_soc_number": MIN_SOC_ID,
             "max_charge_number": MAX_CHARGE_ID,
@@ -267,6 +333,14 @@ class SimInverter:
                 )
             )
 
+        if self.params.adapter == "battery_control":
+            number(CHARGE_RATE_ID, self.charge_rate_w, "W", 17_600, 100)
+            number(MAX_SOC_ID, self.limit_soc_pct, "%", 100, 1)
+            for switch in CONTROL_SWITCH_IDS:
+                name = switch.split(".", 1)[1].replace("_", " ")
+                state = "on" if self.control_on == switch else "off"
+                rows.append((switch, state, {"friendly_name": name}))
+            return rows
         number(MIN_SOC_ID, self._min_soc_shown(now), "%", 100, 5)
         if self.params.adapter == "generic":
             number(MAX_CHARGE_ID, self.max_charge_w, "W", self.own_charge_w, 1)
@@ -274,7 +348,10 @@ class SimInverter:
             number(GRID_CHARGE_ID, self.grid_charge_w, "W", self.own_charge_w, 1)
         if self.params.adapter == "kostal_modbus":
             values = self._scan(now)
-            for register, entity_id in MODBUS_IDS.items():
+            shown = dict(MODBUS_IDS)
+            if self.params.setpoint:
+                shown[SETPOINT_REGISTER] = SETPOINT_ID
+            for register, entity_id in shown.items():
                 unit = "s" if register == 1288 else (None if register in (5, 1080) else "W")
                 attributes: dict[str, Any] = {"friendly_name": f"Kostal register {register}"}
                 if unit is not None:
@@ -328,8 +405,24 @@ class SimInverter:
             self.max_discharge_w = min(self.own_discharge_w, max(0.0, value))
         elif entity_id == GRID_CHARGE_ID:
             self.grid_charge_w = min(self.own_charge_w, max(0.0, value))
+        elif entity_id == CHARGE_RATE_ID:
+            self.charge_rate_w = max(0.0, value)
+        elif entity_id == MAX_SOC_ID:
+            self.limit_soc_pct = min(100.0, max(5.0, value))
 
-    def write_register(self, now: datetime, data: dict[str, Any]) -> None:
+    def set_switch(self, now: datetime, entity_id: str, *, on: bool) -> None:
+        """A control switch of ``battery_control``; at most one is on."""
+        self.log.writes.append((now, entity_id, on))
+        if self.hung(now):
+            return
+        if on:
+            self.control_on = entity_id
+        elif self.control_on == entity_id:
+            self.control_on = None
+
+    def write_register(  # noqa: PLR0911 - one return per ignored write
+        self, now: datetime, data: dict[str, Any]
+    ) -> None:
         """``modbus.write_register``: failures are silent (HA only logs them)."""
         self.log.writes.append((now, "modbus", dict(data)))
         if self.params.adapter != "kostal_modbus" or self.hung(now):
@@ -346,12 +439,18 @@ class SimInverter:
         if address == 1288:
             self.registers[1288] = float(words_uint32(words, order))
             return
+        if address == SETPOINT_REGISTER and self.params.setpoint:
+            self.registers[SETPOINT_REGISTER] = words_float32(words, order)
+            self.setpoint_on = True
+            self.external_written_at = now
+            return
         if address not in (1280, 1282, 1284, 1286):
             return
         value = words_float32(words, order)
         if address in (1280, 1282):
             value = min(self.own_charge_w if address == 1280 else self.own_discharge_w, value)
             self.limits_written_at = now
+            self.external_written_at = now
         self.registers[address] = max(0.0, value)
 
 
@@ -360,14 +459,22 @@ def _text(value: float) -> str:
 
 
 __all__ = [
+    "BLOCK_DISCHARGE_ID",
+    "CHARGE_RATE_ID",
+    "CHARGE_START_ID",
+    "CONTROL_SWITCH_IDS",
+    "DISCHARGE_START_ID",
     "GRID_CHARGE_ID",
     "MAX_CHARGE_ID",
     "MAX_DISCHARGE_ID",
+    "MAX_SOC_ID",
     "MIN_SOC_ID",
     "MODBUS_HUB",
     "MODBUS_IDS",
     "MODBUS_ROLES",
     "MODBUS_SLAVE",
+    "SETPOINT_ID",
+    "SETPOINT_REGISTER",
     "AdapterKind",
     "InverterParams",
     "SimInverter",

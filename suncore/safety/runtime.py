@@ -65,6 +65,9 @@ class DeviceRuntime(BaseModel):
     """Battery: the resolved targets of every write SunCore sent or attempted while under
     control (deduplicated). A release never takes one of these values for the user's own
     (a late-landing or partly applied write); cleared when control ends."""
+    adapter_memory: dict[str, float] = Field(default_factory=dict)
+    """Battery: user settings found at takeover that the baseline action cannot express (the
+    integration's own charge power), so that a release after a restart restores them too."""
     superseded: tuple[SentAction, ...] = ()
     """Set-point devices: unconfirmed writes newer ones replaced. Their echo may still arrive and is
     SunCore's own value, not a manual change - but only within the late-echo window of each

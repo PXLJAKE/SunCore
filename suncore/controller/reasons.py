@@ -50,6 +50,16 @@ BATTERY_GRID_CHARGE_UNSUPPORTED: Final = "controller.battery.grid_charge_unsuppo
 BATTERY_DISCHARGE_LOCK_UNSUPPORTED: Final = "controller.battery.discharge_lock_unsupported"
 BATTERY_NO_PLAN: Final = "controller.battery.no_plan"
 BATTERY_BLOCKED: Final = "controller.battery.blocked"
+# ADR-0024: the user's manual charge.
+BATTERY_MANUAL_CHARGE: Final = "controller.battery.manual_charge"
+BATTERY_MANUAL_LIMITED: Final = "controller.battery.manual_limited"
+BATTERY_MANUAL_NO_ROOM: Final = "controller.battery.manual_no_room"
+BATTERY_MANUAL_DONE: Final = "controller.battery.manual_done"
+BATTERY_MANUAL_TIME: Final = "controller.battery.manual_time"
+BATTERY_MANUAL_CANCELLED: Final = "controller.battery.manual_cancelled"
+BATTERY_MANUAL_STOPPED: Final = "controller.battery.manual_stopped"
+BATTERY_MANUAL_OVERRIDDEN: Final = "controller.battery.manual_overridden"
+BATTERY_MANUAL_UNSUPPORTED: Final = "controller.battery.manual_unsupported"
 # Phase 6 PR 6-F: import side, §14a, island (``controller.grid``).
 GRID_ISLAND_SHED: Final = "controller.grid.island_shed"
 GRID_ISLAND_KEEP: Final = "controller.grid.island_keep"
@@ -191,6 +201,15 @@ ALL_KEYS: Final[tuple[str, ...]] = (
     BATTERY_DISCHARGE_LOCK_UNSUPPORTED,
     BATTERY_NO_PLAN,
     BATTERY_BLOCKED,
+    BATTERY_MANUAL_CHARGE,
+    BATTERY_MANUAL_LIMITED,
+    BATTERY_MANUAL_NO_ROOM,
+    BATTERY_MANUAL_DONE,
+    BATTERY_MANUAL_TIME,
+    BATTERY_MANUAL_CANCELLED,
+    BATTERY_MANUAL_STOPPED,
+    BATTERY_MANUAL_OVERRIDDEN,
+    BATTERY_MANUAL_UNSUPPORTED,
     HEAT_LIMIT,
     HEAT_TEMPERATURE_UNKNOWN,
     SURPLUS_ON,

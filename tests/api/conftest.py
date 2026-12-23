@@ -39,10 +39,11 @@ from suncore.api.services import BacktestService
 from suncore.app.diagnostics import DiagnosticsInputs, build_diagnostics
 from suncore.app.planning import LiveReading, PlanningService, PlanningSnapshot
 from suncore.core.balance import Flow, FlowSnapshot
-from suncore.core.battery import BatterySettings
+from suncore.core.battery import BatterySettings, ManualCharge, ManualChargeRequest
 from suncore.core.config import SECTION_MODELS, MqttConfig, OperationConfig
 from suncore.core.control import DeviceState, PowerEstimate
 from suncore.core.controlstate import (
+    BatteryControlState,
     BatteryNotControllableError,
     ControlState,
     DeviceControlState,
@@ -62,7 +63,11 @@ from suncore.core.decisions import (
     Reason,
     SwitchAction,
 )
-from suncore.core.detection import DetectedEntity, EnergySuggestions
+from suncore.core.detection import (
+    BatteryAdapterSuggestion,
+    DetectedEntity,
+    EnergySuggestions,
+)
 from suncore.core.devices import DeviceKind
 from suncore.core.flex import (
     EvMode,
@@ -94,6 +99,30 @@ from suncore.templates import TemplateCatalog, load_templates
 TEMPLATES_DIR = Path(__file__).resolve().parents[2] / "templates"
 
 NOW = datetime(2026, 6, 21, 12, 0, tzinfo=UTC)
+
+
+def battery_control_state(charge: ManualCharge | None) -> BatteryControlState:
+    """A battery whose adapter can charge from the grid."""
+    return BatteryControlState(
+        identity="battery-1",
+        adapter_template_id="kostal.plenticore_battery_control",
+        capabilities=["grid_charge", "max_soc"],
+        global_mode=OperatingMode.AUTOMATIC,
+        battery_mode=OperatingMode.AUTOMATIC,
+        effective_mode=OperatingMode.AUTOMATIC,
+        mode_capped=False,
+        limits=None,
+        held=None,
+        baseline=None,
+        under_control=charge is not None,
+        wanted=None,
+        reasons=[],
+        paused=None,
+        last_decision=None,
+        manual_charge=charge,
+    )
+
+
 SECTION_NAMES = tuple(SECTION_MODELS)
 
 
@@ -368,6 +397,13 @@ class FakeServices:
         self.sections[name] = model
         return model
 
+    battery_suggestions: tuple[BatteryAdapterSuggestion, ...] = ()
+
+    async def battery_adapters(self) -> Sequence[BatteryAdapterSuggestion]:
+        if self.ha_down:
+            raise HAUnavailableError("down")
+        return self.battery_suggestions
+
     async def energy_suggestions(self) -> EnergySuggestions:
         if self.ha_down:
             raise HAUnavailableError("down")
@@ -519,6 +555,19 @@ class FakeServices:
                 raise DeviceIdentityChangedError("battery")
         self.operation = self.operation.model_copy(update={"battery_mode": mode})
         return self.operation
+
+    battery_charge_error: Exception | None = None
+
+    async def start_battery_charge(self, request: ManualChargeRequest) -> BatteryControlState:
+        if self.battery_charge_error is not None:
+            raise self.battery_charge_error
+        charge = ManualCharge(**request.model_dump(), requested_at=NOW)
+        return battery_control_state(charge)
+
+    async def cancel_battery_charge(self) -> BatteryControlState:
+        if self.battery_charge_error is not None:
+            raise self.battery_charge_error
+        return battery_control_state(None)
 
     inverter_identity: str | None = "inv-current"
 

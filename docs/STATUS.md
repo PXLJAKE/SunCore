@@ -243,6 +243,20 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
     forecast (Volcast, Solar Forecast ML, ...), without integration-specific assumptions.
   - Wizard: the entries are check boxes; one ticked is stored as `config_entry_id`.
 
+## Charging from the grid (ADR-0024, one draft PR)
+
+Asked for by the maintainer on 2026-12-22/23. Simulator only; nothing was written on hardware.
+
+- Battery adapter `kostal.plenticore_battery_control` (power, target and start switch of an installed
+  integration), the same controls in `generic.battery`, and register 1034 in `kostal_modbus`.
+- "Charge now" on the battery card and `POST`/`DELETE /api/v1/battery/charge`: power, target, end time.
+  The permission replaces only the plan and price rules of B3. Optional limit per phase.
+- The wizard suggests adapter and entities from any installed integration.
+- A planned charge hands over the plan's `grid_charge_target_soc_pct` (ADR-0023) as `max_soc_pct`.
+- `UNVERIFIED`: whether the handed-over maximum SoC (1044) ends a forced charge, the inverter's timeout,
+  the first charge started by SunCore. Test steps: `docs/user/*/planning-and-battery.md`, "First test".
+- Follow-ups: MQTT entities or a Home Assistant action for the manual charge.
+
 ## 1.0 candidate (7-P, branch `phase-7/p-release`)
 
 **What is in it.** Everything of Phase 7 on top of the Phase 6 line: 7-A plan and ADRs, 7-B

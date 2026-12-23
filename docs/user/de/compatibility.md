@@ -86,9 +86,10 @@ Schattenmodus, und eine Vorlage, die nur im Simulator getestet wurde, lief nie a
 
 | Id | Art | Name | Integration / Plattformen | Fähigkeiten | Getestet mit | Ungeprüft |
 | --- | --- | --- | --- | --- | --- | --- |
-| `generic.battery` | battery | Akku mit Zahlen-Entitäten (generisch) | beliebig | `charge_limit`, `discharge_limit`, `grid_charge`, `min_soc_limit` | nicht auf Hardware getestet | 3 |
+| `generic.battery` | battery | Akku mit Zahlen-Entitäten (generisch) | beliebig | `charge_limit`, `discharge_limit`, `grid_charge`, `max_soc_limit`, `min_soc_limit` | nicht auf Hardware getestet | 3 |
 | `kostal.plenticore` | battery | KOSTAL PLENTICORE (Home-Assistant-Integration, Mindest-Ladestand) | `kostal_plenticore` | `min_soc_limit` | nicht auf Hardware getestet | 4 |
-| `kostal.plenticore_g3_modbus` | battery | KOSTAL PLENTICORE G3 Akku-Grenzen über Modbus (§3.5) | `modbus` | `charge_limit`, `discharge_limit`, `hardware_fallback` | nicht auf Hardware getestet | 5 |
+| `kostal.plenticore_battery_control` | battery | KOSTAL PLENTICORE über „Kostal Plenticore Battery Control“ | `kostal_modbus_control` | `discharge_limit`, `grid_charge`, `max_soc_limit`, `power_measured` | nicht auf Hardware getestet | 4 |
+| `kostal.plenticore_g3_modbus` | battery | KOSTAL PLENTICORE G3 Akku-Grenzen über Modbus (§3.5) | `modbus` | `charge_limit`, `discharge_limit`, `grid_charge`, `hardware_fallback` | nicht auf Hardware getestet | 6 |
 
 ## Wechselrichter-Grenzen
 

@@ -781,6 +781,19 @@
             ],
             "title": "Max Discharge W"
           },
+          "max_soc_pct": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Soc Pct"
+          },
           "min_soc_pct": {
             "anyOf": [
               {
@@ -796,6 +809,39 @@
           }
         },
         "title": "BatteryAction",
+        "type": "object"
+      },
+      "BatteryAdapterSuggestionOut": {
+        "additionalProperties": false,
+        "description": "A battery adapter that fits the installed entities; the user confirms it.",
+        "properties": {
+          "entities": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Entities",
+            "type": "object"
+          },
+          "grid_charge": {
+            "title": "Grid Charge",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "template_id": {
+            "title": "Template Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template_id",
+          "name",
+          "entities",
+          "grid_charge"
+        ],
+        "title": "BatteryAdapterSuggestionOut",
         "type": "object"
       },
       "BatteryBand": {
@@ -1079,6 +1125,36 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/BatteryAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "manual_charge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ManualCharge"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "manual_charge_ended": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "manual_charge_refusal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reason"
               },
               {
                 "type": "null"
@@ -1464,6 +1540,19 @@
             ],
             "title": "Morning Buffer Pct"
           },
+          "phase_limit_a": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 250.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase Limit A"
+          },
           "risk": {
             "$ref": "#/components/schemas/RiskLevel",
             "default": "cautious"
@@ -1472,6 +1561,11 @@
             "default": 1,
             "title": "Schema Version",
             "type": "integer"
+          },
+          "setpoint_measured": {
+            "default": false,
+            "title": "Setpoint Measured",
+            "type": "boolean"
           },
           "strategy": {
             "$ref": "#/components/schemas/BatteryStrategy",
@@ -1532,10 +1626,13 @@
               "^[a-z][a-z0-9_]{0,31}$": {
                 "discriminator": {
                   "mapping": {
+                    "block_discharge": "#/components/schemas/BlockDischargeSwitchControl",
                     "force_charge": "#/components/schemas/ForceChargeSwitchControl",
+                    "foreign_control": "#/components/schemas/ForeignControlSwitchControl",
                     "grid_charge_power": "#/components/schemas/NumberLimitControl",
                     "max_charge": "#/components/schemas/NumberLimitControl",
                     "max_discharge": "#/components/schemas/NumberLimitControl",
+                    "max_soc": "#/components/schemas/NumberLimitControl",
                     "min_soc": "#/components/schemas/NumberLimitControl",
                     "mode": "#/components/schemas/ModeSelectControl"
                   },
@@ -1550,6 +1647,12 @@
                   },
                   {
                     "$ref": "#/components/schemas/ForceChargeSwitchControl"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BlockDischargeSwitchControl"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ForeignControlSwitchControl"
                   }
                 ]
               }
@@ -1869,6 +1972,22 @@
         "title": "BlendedView",
         "type": "object"
       },
+      "BlockDischargeSwitchControl": {
+        "additionalProperties": false,
+        "description": "A ``switch`` role: on = the battery does not discharge, off = auto.",
+        "properties": {
+          "kind": {
+            "const": "block_discharge",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "BlockDischargeSwitchControl",
+        "type": "object"
+      },
       "BucketOut": {
         "additionalProperties": false,
         "description": "One bar of the period chart: a day (week, month) or a month (year).",
@@ -2039,6 +2158,7 @@
           "negative_price_rule",
           "battery_soc",
           "min_soc_limit",
+          "max_soc_limit",
           "charge_limit",
           "discharge_limit",
           "grid_charge",
@@ -6458,7 +6578,7 @@
       },
       "ForceChargeSwitchControl": {
         "additionalProperties": false,
-        "description": "A ``switch`` role: on = force charging (from the grid if PV is short), off = auto.",
+        "description": "A ``switch`` role: on = force charging (from the grid if PV is short), off = auto.\n\nTogether with a ``grid_charge_power`` number it charges at that power, else at full power.",
         "properties": {
           "kind": {
             "const": "force_charge",
@@ -6773,6 +6893,22 @@
           "resolution_min"
         ],
         "title": "ForecastTemplate",
+        "type": "object"
+      },
+      "ForeignControlSwitchControl": {
+        "additionalProperties": false,
+        "description": "A ``switch`` role SunCore only reads: another control of the same integration. While it\nis on, SunCore does not write (one writer at a time, ADR-0024). May occur several times.",
+        "properties": {
+          "kind": {
+            "const": "foreign_control",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "ForeignControlSwitchControl",
         "type": "object"
       },
       "GoalsConfig": {
@@ -9405,6 +9541,72 @@
         "title": "LoadpointControl",
         "type": "object"
       },
+      "ManualCharge": {
+        "additionalProperties": false,
+        "description": "An accepted request. Kept in memory only: a restart ends it.",
+        "properties": {
+          "power_w": {
+            "maximum": 100000.0,
+            "minimum": 100.0,
+            "title": "Power W",
+            "type": "number"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "target_soc_pct": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 100.0,
+            "title": "Target Soc Pct",
+            "type": "number"
+          },
+          "until": {
+            "format": "date-time",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "power_w",
+          "target_soc_pct",
+          "until",
+          "requested_at"
+        ],
+        "title": "ManualCharge",
+        "type": "object"
+      },
+      "ManualChargeRequest": {
+        "additionalProperties": false,
+        "description": "What the user asks for: charge now with ``power_w`` up to ``target_soc_pct`` (ADR-0024).",
+        "properties": {
+          "power_w": {
+            "maximum": 100000.0,
+            "minimum": 100.0,
+            "title": "Power W",
+            "type": "number"
+          },
+          "target_soc_pct": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 100.0,
+            "title": "Target Soc Pct",
+            "type": "number"
+          },
+          "until": {
+            "format": "date-time",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "power_w",
+          "target_soc_pct",
+          "until"
+        ],
+        "title": "ManualChargeRequest",
+        "type": "object"
+      },
       "ModbusByteOrder": {
         "description": "Word order of 32-bit values (Kostal register 5: ``0x00`` little, ``0x01`` big).",
         "enum": [
@@ -9441,6 +9643,13 @@
             "title": "Hub",
             "type": "string"
           },
+          "setpoint_timeout_s": {
+            "default": 60,
+            "maximum": 600.0,
+            "minimum": 30.0,
+            "title": "Setpoint Timeout S",
+            "type": "integer"
+          },
           "slave": {
             "maximum": 255.0,
             "minimum": 1.0,
@@ -9459,6 +9668,19 @@
         "additionalProperties": false,
         "description": "Registers of a limit-with-fallback battery interface (Kostal §3.5, ``kostal_modbus``).\n\nAddresses as the vendor document gives them (the HA action writes them verbatim). Powers\nare IEEE 754 float32 in two registers, the timeout an unsigned 32-bit value in two\nregisters; the word order comes from the battery configuration (``battery.modbus``).\n``external_control_value`` is what ``external_control_register`` must read before any\nwrite (Kostal 1080 = ``0x02``: external battery management via Modbus).",
         "properties": {
+          "charge_setpoint": {
+            "anyOf": [
+              {
+                "maximum": 65534.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Charge Setpoint"
+          },
           "external_control_register": {
             "maximum": 65535.0,
             "minimum": 0.0,
@@ -10088,11 +10310,12 @@
       },
       "NumberLimitControl": {
         "additionalProperties": false,
-        "description": "A ``number`` role that sets a battery limit.\n\n``min_soc``: discharge floor in ``%`` (discharge lock / reserve); ``max_charge`` and\n``max_discharge``: power limits; ``grid_charge_power``: forced charging power from the\ngrid. ``min``/``max``/``step`` are the entity's range in ``unit`` (``%`` of the\nbattery's maximum power for the power kinds).",
+        "description": "A ``number`` role that sets a battery limit.\n\n``min_soc``: discharge floor in ``%`` (discharge lock / reserve); ``max_soc``: the SoC in\n``%`` at which the inverter side stops charging by itself; ``max_charge`` and\n``max_discharge``: power limits; ``grid_charge_power``: forced charging power from the\ngrid. ``min``/``max``/``step`` are the entity's range in ``unit`` (``%`` of the\nbattery's maximum power for the power kinds).",
         "properties": {
           "kind": {
             "enum": [
               "min_soc",
+              "max_soc",
               "max_charge",
               "max_discharge",
               "grid_charge_power"
@@ -12941,6 +13164,19 @@
           "matcher": {
             "$ref": "#/components/schemas/EntityMatcher"
           },
+          "prefer": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prefer"
+          },
           "required": {
             "default": true,
             "title": "Required",
@@ -15599,6 +15835,92 @@
           }
         },
         "summary": "Get Backtest"
+      }
+    },
+    "/api/v1/battery/charge": {
+      "delete": {
+        "description": "End the manual charge and give the battery back; nothing happens without one.",
+        "operationId": "cancel_battery_charge_api_v1_battery_charge_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatteryControlState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "No battery adapter (observe-only)"
+          }
+        },
+        "summary": "Cancel Battery Charge"
+      },
+      "post": {
+        "description": "Charge the battery from the grid now, with a fixed power up to a target state of\ncharge and at most until ``until`` (ADR-0024). Every write passes the safety gate.",
+        "operationId": "start_battery_charge_api_v1_battery_charge_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualChargeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatteryControlState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "No battery adapter (observe-only)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Cannot start now (the reason's key)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorOut"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Start Battery Charge"
       }
     },
     "/api/v1/config/battery": {
@@ -19669,6 +19991,39 @@
           }
         },
         "summary": "Template"
+      }
+    },
+    "/api/v1/wizard/battery-adapters": {
+      "get": {
+        "description": "Battery adapters that fit the installed entities, best first (never applied here).",
+        "operationId": "battery_adapters_api_v1_wizard_battery_adapters_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BatteryAdapterSuggestionOut"
+                  },
+                  "title": "Response Battery Adapters Api V1 Wizard Battery Adapters Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Home Assistant not reachable"
+          }
+        },
+        "summary": "Battery Adapters"
       }
     },
     "/api/v1/wizard/check": {

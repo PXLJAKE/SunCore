@@ -252,10 +252,13 @@
             "^[a-z][a-z0-9_]{0,31}$": {
               "discriminator": {
                 "mapping": {
+                  "block_discharge": "#/$defs/BlockDischargeSwitchControl",
                   "force_charge": "#/$defs/ForceChargeSwitchControl",
+                  "foreign_control": "#/$defs/ForeignControlSwitchControl",
                   "grid_charge_power": "#/$defs/NumberLimitControl",
                   "max_charge": "#/$defs/NumberLimitControl",
                   "max_discharge": "#/$defs/NumberLimitControl",
+                  "max_soc": "#/$defs/NumberLimitControl",
                   "min_soc": "#/$defs/NumberLimitControl",
                   "mode": "#/$defs/ModeSelectControl"
                 },
@@ -270,6 +273,12 @@
                 },
                 {
                   "$ref": "#/$defs/ForceChargeSwitchControl"
+                },
+                {
+                  "$ref": "#/$defs/BlockDischargeSwitchControl"
+                },
+                {
+                  "$ref": "#/$defs/ForeignControlSwitchControl"
                 }
               ]
             }
@@ -394,6 +403,22 @@
       "title": "BatteryTemplate",
       "type": "object"
     },
+    "BlockDischargeSwitchControl": {
+      "additionalProperties": false,
+      "description": "A ``switch`` role: on = the battery does not discharge, off = auto.",
+      "properties": {
+        "kind": {
+          "const": "block_discharge",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "BlockDischargeSwitchControl",
+      "type": "object"
+    },
     "Capability": {
       "description": "What a template provides.",
       "enum": [
@@ -413,6 +438,7 @@
         "negative_price_rule",
         "battery_soc",
         "min_soc_limit",
+        "max_soc_limit",
         "charge_limit",
         "discharge_limit",
         "grid_charge",
@@ -1318,7 +1344,7 @@
     },
     "ForceChargeSwitchControl": {
       "additionalProperties": false,
-      "description": "A ``switch`` role: on = force charging (from the grid if PV is short), off = auto.",
+      "description": "A ``switch`` role: on = force charging (from the grid if PV is short), off = auto.\n\nTogether with a ``grid_charge_power`` number it charges at that power, else at full power.",
       "properties": {
         "kind": {
           "const": "force_charge",
@@ -1472,6 +1498,22 @@
         "resolution_min"
       ],
       "title": "ForecastTemplate",
+      "type": "object"
+    },
+    "ForeignControlSwitchControl": {
+      "additionalProperties": false,
+      "description": "A ``switch`` role SunCore only reads: another control of the same integration. While it\nis on, SunCore does not write (one writer at a time, ADR-0024). May occur several times.",
+      "properties": {
+        "kind": {
+          "const": "foreign_control",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "ForeignControlSwitchControl",
       "type": "object"
     },
     "InverterTemplate": {
@@ -1749,6 +1791,20 @@
       "additionalProperties": false,
       "description": "Registers of a limit-with-fallback battery interface (Kostal §3.5, ``kostal_modbus``).\n\nAddresses as the vendor document gives them (the HA action writes them verbatim). Powers\nare IEEE 754 float32 in two registers, the timeout an unsigned 32-bit value in two\nregisters; the word order comes from the battery configuration (``battery.modbus``).\n``external_control_value`` is what ``external_control_register`` must read before any\nwrite (Kostal 1080 = ``0x02``: external battery management via Modbus).",
       "properties": {
+        "charge_setpoint": {
+          "anyOf": [
+            {
+              "maximum": 65534,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Charge Setpoint"
+        },
         "external_control_register": {
           "maximum": 65535,
           "minimum": 0,
@@ -1926,11 +1982,12 @@
     },
     "NumberLimitControl": {
       "additionalProperties": false,
-      "description": "A ``number`` role that sets a battery limit.\n\n``min_soc``: discharge floor in ``%`` (discharge lock / reserve); ``max_charge`` and\n``max_discharge``: power limits; ``grid_charge_power``: forced charging power from the\ngrid. ``min``/``max``/``step`` are the entity's range in ``unit`` (``%`` of the\nbattery's maximum power for the power kinds).",
+      "description": "A ``number`` role that sets a battery limit.\n\n``min_soc``: discharge floor in ``%`` (discharge lock / reserve); ``max_soc``: the SoC in\n``%`` at which the inverter side stops charging by itself; ``max_charge`` and\n``max_discharge``: power limits; ``grid_charge_power``: forced charging power from the\ngrid. ``min``/``max``/``step`` are the entity's range in ``unit`` (``%`` of the\nbattery's maximum power for the power kinds).",
       "properties": {
         "kind": {
           "enum": [
             "min_soc",
+            "max_soc",
             "max_charge",
             "max_discharge",
             "grid_charge_power"
@@ -2333,6 +2390,20 @@
         },
         "matcher": {
           "$ref": "#/$defs/EntityMatcher"
+        },
+        "prefer": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prefer"
         },
         "required": {
           "default": true,

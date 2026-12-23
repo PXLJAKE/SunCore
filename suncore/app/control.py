@@ -58,14 +58,26 @@ from suncore.controller.export import ExportControlInputs
 from suncore.controller.grid import GridInputs, resolve_grid_inputs
 from suncore.controller.loop import TickResult
 from suncore.controller.programs import ProgramEvent
+from suncore.controller.reasons import (
+    BATTERY_MANUAL_CANCELLED,
+    BATTERY_MANUAL_DONE,
+    BATTERY_MANUAL_OVERRIDDEN,
+    BATTERY_MANUAL_STOPPED,
+    BATTERY_MANUAL_TIME,
+    BATTERY_MANUAL_UNSUPPORTED,
+)
 from suncore.core.balance import FlowSnapshot, compute_flows
 from suncore.core.battery import (
     BATTERY_ASSET_ID,
     BatteryAction,
+    BatteryCapability,
     BatterySettings,
     GridChargePolicy,
+    ManualCharge,
+    ManualChargeRequest,
+    PhaseGuard,
 )
-from suncore.core.battery_adapter import BatteryAdapterSpec
+from suncore.core.battery_adapter import PHASE_CURRENT_ROLES, BatteryAdapterSpec
 from suncore.core.config import GoalsConfig, InverterConfig
 from suncore.core.control import (
     TEMPERATURE_ROLE,
@@ -80,9 +92,17 @@ from suncore.core.controlstate import (
     ControlState,
     DeviceControlState,
     InverterControlState,
+    ManualChargeRefusedError,
     SiteControlState,
 )
-from suncore.core.decisions import Action, Decision, InverterLimitAction, Reason
+from suncore.core.decisions import (
+    Action,
+    Decision,
+    InverterLimitAction,
+    OperatingMode,
+    Origin,
+    Reason,
+)
 from suncore.core.devices import ChargerControl, DeviceConfig, LoadpointControl, control_roles
 from suncore.core.flex import EV_MODE_DEFAULT, EvMode, EvState, EvTarget
 from suncore.core.grid import GridState, static_export_limit_w
@@ -101,6 +121,8 @@ from suncore.core.measurements import (
 from suncore.core.signals import Quality, Sample
 from suncore.core.site import SiteConfig
 from suncore.devices.battery import BatteryDriver, create_battery_driver
+from suncore.devices.battery.generic import REASON_FOREIGN_CONTROL
+from suncore.devices.battery.kostal_modbus import REASON_SETPOINT_SETTLING
 from suncore.devices.drivers import (
     ClimateDriver,
     NumberDriver,
@@ -127,6 +149,7 @@ from suncore.safety.gate import (
     REASON_ORPHANED,
     REASON_OVERRIDE_HELD,
     REASON_RELEASE_PENDING,
+    REASON_SHADOW_MODE,
     DecisionSink,
     SafetyGate,
 )
@@ -379,6 +402,10 @@ class ControlStack:
         self.battery_driver: BatteryDriver | None = self._make_battery(connection, battery)
         self.battery_limits: BatteryAction | None = None
         """What the battery adapter's entities showed at the latest tick."""
+        self._manual_charge: ManualCharge | None = None
+        self._manual_revision = 0
+        """The user's running manual charge (ADR-0024); in memory only: a restart ends it."""
+        self.manual_charge_ended: Reason | None = None
         self._battery_seen = False
         """A battery flow was measured this session (E6, review 6-I H3)."""
         self.inverter_wiring = inverter
@@ -412,6 +439,12 @@ class ControlStack:
                 plan=self.current_plan,
                 import_price=battery.import_price,
                 watch=BatteryWatch(),
+                manual=lambda _now: self.manual_charge,
+                phases=self._phase_guard,
+                setpoint_verified=(
+                    BatteryCapability.HARDWARE_FALLBACK not in self.battery_driver.capabilities
+                    or battery.settings.setpoint_measured
+                ),
             )
         self.models: dict[str, PowerEstimator] = {
             d.id: create_power_model(d, power_cadence_s=self._power_cadence(d)) for d in devices
@@ -513,7 +546,9 @@ class ControlStack:
         spec, settings = battery.spec, battery.settings
 
         def make(write: WriterFn) -> BatteryDriver:
-            return create_battery_driver(spec, settings, write=write, states=self._lookup)
+            return create_battery_driver(
+                spec, settings, write=write, states=self._lookup, clock=self._clock
+            )
 
         try:
             return build_actuator(connection, make)
@@ -1077,6 +1112,7 @@ class ControlStack:
         self.grid = grid
         # Island: the planner's plan assumes a grid; the controller runs on the island caps and
         # the Phase 3 rules alone (ADR-0018 decision 6, "planner paused").
+        self._expire_manual_charge(now, flows)
         plan = Plan.default() if grid.grid_state is GridState.ISLAND else self.current_plan(now)
         inputs = ControllerInputs(
             flows=flows,
@@ -1087,7 +1123,7 @@ class ControlStack:
             reserve_soc_pct=self._reserve_soc_pct,
             goals=self._goals,
             plan=plan,
-            battery=await self._battery_inputs(now),
+            battery=await self._battery_inputs(now, flows),
             grid=grid,
             ev_modes={
                 d.id: self.ev_mode(d.id)
@@ -1200,7 +1236,7 @@ class ControlStack:
         if self.grid_monitor.pending or self.grid_monitor.pending_peaks:
             self._spawn(self.grid_monitor.flush())
 
-    def _battery_blocked(self, now: datetime) -> Reason | None:
+    def _battery_blocked(self, now: datetime) -> Reason | None:  # noqa: PLR0911 - one per rule
         runtime = self.gate.runtime_of(BATTERY_ASSET_ID)
         if self.gate.emergency_stopped:
             return REASON_EMERGENCY_STOP
@@ -1212,6 +1248,9 @@ class ControlStack:
             return REASON_RELEASE_PENDING
         if runtime is not None and runtime.is_held(now):
             return REASON_OVERRIDE_HELD
+        settling = None if self.battery_driver is None else self.battery_driver.refusal()
+        if settling is not None and settling.key == REASON_SETPOINT_SETTLING:
+            return settling  # nothing may be written yet: no intents that can only fail
         return None
 
     def _inverter_blocked(self, now: datetime) -> Reason | None:  # noqa: PLR0911
@@ -1251,7 +1290,126 @@ class ControlStack:
             blocked=self._inverter_blocked(now),
         )
 
-    async def _battery_inputs(self, now: datetime) -> BatteryControlInputs | None:
+    # --- manual charge (ADR-0024) ------------------------------------------------------------
+
+    def _phase_guard(self) -> PhaseGuard | None:
+        """``battery.phase_limit_a`` with the live phase currents (``None`` = not configured)."""
+        wiring = self.battery_wiring
+        if wiring is None or wiring.settings.phase_limit_a is None:
+            return None
+        refs = [wiring.settings.entities.get(role) for role in PHASE_CURRENT_ROLES]
+        ids = [ref.entity_id for ref in refs if ref is not None]
+        samples = self.cache.samples(ids)
+        values = [
+            s.value
+            for i in ids
+            if (s := samples.get(i)) is not None and s.quality is Quality.OK and s.value is not None
+        ]
+        currents = (values[0], values[1], values[2]) if len(values) == len(refs) else None
+        return PhaseGuard(limit_a=wiring.settings.phase_limit_a, currents_a=currents)
+
+    def _live_soc(self, flows: FlowSnapshot | None) -> float | None:
+        if flows is None or flows.battery_soc_pct.quality is not Quality.OK:
+            return None
+        return flows.battery_soc_pct.value
+
+    @property
+    def manual_charge(self) -> ManualCharge | None:
+        """The user's permission. An emergency stop or shadow mode ends it for good, also when
+        both are over again before the next tick or while Home Assistant is away."""
+        if self._manual_charge is not None and self._manual_revision != self.gate.battery_revision:
+            self._end_manual_charge(Reason(key=BATTERY_MANUAL_STOPPED))
+        return self._manual_charge
+
+    def manual_charge_refusal(self) -> Reason | None:  # noqa: PLR0911 - one return per rule
+        """Why a manual charge cannot start now (``None`` = it can). The gate still judges
+        every write; this only tells the user before pressing the button."""
+        driver, now = self.battery_driver, self._clock()
+        if driver is None or BatteryCapability.GRID_CHARGE not in driver.capabilities:
+            return Reason(key=BATTERY_MANUAL_UNSUPPORTED)
+        if self.gate.emergency_stopped:
+            return REASON_EMERGENCY_STOP
+        if self.gate.modes_of(BATTERY_ASSET_ID).effective is OperatingMode.SHADOW:
+            return REASON_SHADOW_MODE
+        if (pause := self.watchdog.pause_reason(BATTERY_ASSET_ID, now)) is not None:
+            return pause
+        refusal = driver.refusal()
+        if refusal is not None and refusal.key != REASON_SETPOINT_SETTLING:
+            return refusal
+        if self.grid is None or self.grid.import_limit_w is None:
+            return Reason(key="safety.battery_import_limit_unknown")
+        guard = self._phase_guard()
+        if guard is not None and guard.currents_a is None:
+            return Reason(key="safety.battery_phase_unknown")
+        return None
+
+    async def start_manual_charge(self, request: ManualChargeRequest) -> None:
+        """Start (or replace) the manual charge; raises :class:`ManualChargeRefusedError`."""
+        refusal = self.manual_charge_refusal()
+        if refusal is not None:
+            raise ManualChargeRefusedError(refusal)
+        now = self._clock()
+        charge = ManualCharge(**request.model_dump(), requested_at=now)
+        soc = None if self.last is None else self.last.site.soc_pct
+        if not charge.active(now, soc):
+            raise ManualChargeRefusedError(Reason(key=BATTERY_MANUAL_DONE))
+        revision = self.gate.battery_revision  # a stop during the next line voids the wish
+        await self.gate.resume(BATTERY_ASSET_ID)  # the user's new wish ends an older hold
+        self._manual_charge, self.manual_charge_ended = charge, None
+        self._manual_revision = revision
+        log.info("control.manual_charge_started", power_w=charge.power_w, until=charge.until)
+
+    async def cancel_manual_charge(self) -> None:
+        """End the manual charge and give the battery back at once (idempotent)."""
+        if self.manual_charge is None:
+            return
+        self._end_manual_charge(Reason(key=BATTERY_MANUAL_CANCELLED))
+        runtime = self.gate.runtime_of(BATTERY_ASSET_ID)
+        held = None if runtime is None else (runtime.last_written or runtime.pending_action)
+        if (
+            runtime is not None
+            and runtime.under_control
+            and isinstance(held, BatteryAction)
+            and (held.grid_charge_w or 0.0) > 0
+        ):
+            await self.gate.release_device(
+                BATTERY_ASSET_ID, Reason(key=BATTERY_MANUAL_CANCELLED), origin=Origin.USER
+            )
+
+    def _end_manual_charge(self, reason: Reason) -> None:
+        self._manual_charge, self.manual_charge_ended = None, reason
+        log.info("control.manual_charge_ended", reason=reason.key)
+
+    def _foreign_battery_control(self) -> bool:
+        """Someone else controls the battery through the adapter's integration."""
+        refusal = None if self.battery_driver is None else self.battery_driver.refusal()
+        return refusal is not None and refusal.key == REASON_FOREIGN_CONTROL.key
+
+    def _expire_manual_charge(self, now: datetime, flows: FlowSnapshot | None) -> None:
+        """End the manual charge at its target or end time, on an emergency stop, in shadow mode
+        and when the user (or another system) changed the battery meanwhile."""
+        charge = self.manual_charge
+        if charge is None:
+            return
+        runtime = self.gate.runtime_of(BATTERY_ASSET_ID)
+        key: str | None = None
+        if (
+            self.gate.emergency_stopped
+            or self.gate.modes_of(BATTERY_ASSET_ID).effective is OperatingMode.SHADOW
+        ):
+            key = BATTERY_MANUAL_STOPPED
+        elif (runtime is not None and runtime.is_held(now)) or self._foreign_battery_control():
+            key = BATTERY_MANUAL_OVERRIDDEN
+        elif now >= charge.until:
+            key = BATTERY_MANUAL_TIME
+        elif not charge.active(now, self._live_soc(flows)):
+            key = BATTERY_MANUAL_DONE
+        if key is not None:
+            self._end_manual_charge(Reason(key=key))
+
+    async def _battery_inputs(
+        self, now: datetime, flows: FlowSnapshot | None
+    ) -> BatteryControlInputs | None:
         """The battery adapter as the controller sees it this tick (reads the cache only)."""
         driver, wiring = self.battery_driver, self.battery_wiring
         if driver is None or wiring is None or wiring.settings.model is None:
@@ -1270,6 +1428,11 @@ class ControlStack:
             under_control=under,
             blocked=self._battery_blocked(now),
             release_pending=runtime is not None and runtime.release_pending,
+            manual=self.manual_charge,
+            phases=self._phase_guard(),
+            battery_w=flows.battery_w.value
+            if flows is not None and flows.battery_w.quality is Quality.OK
+            else None,
         )
 
     def _record_measurements(
@@ -1413,6 +1576,9 @@ class ControlStack:
             reasons=[] if view is None else list(view.reasons),
             paused=self._battery_blocked(now),
             last_decision=self.last_decisions.get(BATTERY_ASSET_ID),
+            manual_charge=self.manual_charge,
+            manual_charge_refusal=self.manual_charge_refusal(),
+            manual_charge_ended=self.manual_charge_ended,
         )
 
     def _device_control_state(self, device: DeviceConfig, now: datetime) -> DeviceControlState:

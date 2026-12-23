@@ -2,12 +2,13 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vitest/config';
 import { backendOnlyKeys } from './scripts/backend-only.mjs';
+import { roleTexts } from './scripts/role-texts.mjs';
 
 // `base: './'` keeps every asset URL relative so the Home Assistant ingress
 // base path (dynamic, set by the Supervisor) never matters.
 export default defineConfig({
   base: './',
-  plugins: [backendOnlyKeys(), svelte()],
+  plugins: [backendOnlyKeys(), roleTexts(), svelte()],
   build: {
     target: 'es2022',
     sourcemap: false,
@@ -25,6 +26,9 @@ export default defineConfig({
           }
           // The parameter help (expert area only) loads on demand, not on first paint.
           if (id.includes('/src/lib/i18n/locales/params.')) return 'catalogue-params';
+          // The role descriptions of the templates: setup and settings only (`role-texts.mjs`).
+          const roles = /\/src\/lib\/i18n\/locales\/(en|de)\.json\?roles$/.exec(id);
+          if (roles) return `catalogue-roles-${roles[1]}`;
           // One chunk per main catalogue: English is eager, the others load on demand.
           const main = /\/src\/lib\/i18n\/locales\/(en|de)\.json$/.exec(id);
           if (main) return `catalogue-${main[1]}`;
