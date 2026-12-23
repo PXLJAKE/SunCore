@@ -33,6 +33,11 @@ updates:
       docker:
         patterns: ["*"]
         group-by: dependency-name
+    # A Node major is a deliberate change: both Dockerfiles, the CI job and the contract test in
+    # tests/test_app_packaging.py move together. Digest and patch updates still arrive.
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
   # Security review 1.0 (SEC-09): the SPA's npm lockfile was not watched. Runtime and
   # development dependencies in separate groups, so a test tool bump cannot hide a runtime one.
   - package-ecosystem: npm
@@ -48,4 +53,13 @@ updates:
     # fails with a newer major. Remove when openapi-typescript supports it.
     ignore:
       - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # The types follow the Node major that CI and the image build use.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # Prettier 3.10 reformats 64 files; take it in a pull request of its own.
+      - dependency-name: prettier
+        versions: [">=3.10"]
+      # ECharts 6 puts the core chunk above its 200 kB budget and needs a look in the browser.
+      - dependency-name: echarts
         update-types: ["version-update:semver-major"]
