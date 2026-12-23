@@ -23,6 +23,8 @@ roles:
   power:
     tied: [sensor.sim_battery_power, sensor.sim_grid_power, sensor.sim_house_power,
            sensor.sim_living_room_ac_energy_current, sensor.sim_pool_pump_power,
-           sensor.sim_pv_power, sensor.hp_power]
+           sensor.sim_pv_power, sensor.sim_helios_forecast_power_now,
+           sensor.sim_helios_forecast_power_now_high, sensor.sim_helios_forecast_peak_power_day_1,
+           sensor.hp_power]
     pick: sensor.hp_power
     unit: W
