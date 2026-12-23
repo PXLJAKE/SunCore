@@ -172,6 +172,27 @@ def test_settings_are_not_identity() -> None:
     assert battery_identity_token(_battery(), inverted) == base
 
 
+def test_identity_of_a_sensor_pair_depends_on_both_sensors_and_their_order() -> None:
+    def pair(charge: str, discharge: str) -> SiteConfig:
+        battery = BatteryConfig(
+            charge_power=EntityRef(entity_id=charge),
+            discharge_power=EntityRef(entity_id=discharge),
+            soc=EntityRef(entity_id="sensor.soc"),
+        )
+        return _site().model_copy(update={"battery": battery})
+
+    tokens = {
+        battery_identity_token(_battery(), s)
+        for s in (
+            _site(),
+            pair("sensor.c", "sensor.d"),
+            pair("sensor.d", "sensor.c"),
+            pair("sensor.c", "sensor.e"),
+        )
+    }
+    assert len(tokens) == 4
+
+
 def test_modbus_link_bounds() -> None:
     with pytest.raises(ValidationError):
         ModbusLink(slave=71, byte_order=ModbusByteOrder.LITTLE, heartbeat_s=30)  # > timeout / 3

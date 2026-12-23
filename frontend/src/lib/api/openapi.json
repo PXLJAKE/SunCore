@@ -891,7 +891,7 @@
       },
       "BatteryConfig": {
         "additionalProperties": false,
-        "description": "Battery: power (+ = charging), state of charge in percent, limits.\n\n``control`` is ``observe`` only: SunCore reads the battery; adapters that write\nset-points come in a later phase.",
+        "description": "Battery: one signed power sensor (+ = charging) OR a charge/discharge pair, SoC, limits.\n\nThe pair (both optional with defaults, no version bump) is for integrations that report\ncharging and discharging as two sensors that are never negative (SMA, Fronius, E3/DC).\n\n``control`` is ``observe`` only: SunCore reads the battery; adapters that write\nset-points come in a later phase.",
         "properties": {
           "capacity_wh": {
             "anyOf": [
@@ -906,11 +906,31 @@
             ],
             "title": "Capacity Wh"
           },
+          "charge_power": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntityRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "control": {
             "const": "observe",
             "default": "observe",
             "title": "Control",
             "type": "string"
+          },
+          "discharge_power": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntityRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "max_charge_w": {
             "anyOf": [
@@ -965,14 +985,20 @@
             "title": "Min Soc Pct"
           },
           "power": {
-            "$ref": "#/components/schemas/EntityRef"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntityRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "soc": {
             "$ref": "#/components/schemas/EntityRef"
           }
         },
         "required": [
-          "power",
           "soc"
         ],
         "title": "BatteryConfig",
@@ -14205,6 +14231,8 @@
                 "grid_energy_export",
                 "pv_power",
                 "battery_power",
+                "battery_charge_power",
+                "battery_discharge_power",
                 "battery_soc",
                 "house_power"
               ]

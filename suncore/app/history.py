@@ -35,7 +35,7 @@ from suncore.core.measurements import (
 )
 from suncore.core.series import Grid, SeriesUnit, TimeSeries, resample_power
 from suncore.core.site import SiteConfig
-from suncore.core.units import house_load_w
+from suncore.core.units import house_load_w, net_battery_w
 from suncore.ha.connection import HAConnection
 from suncore.ha.statistics import StatisticSpec, fetch_quarter_history
 from suncore.storage.timeseries import TimeseriesStore
@@ -54,6 +54,7 @@ CHUNK_DAYS = 60
 
 _GRID, _GRID_IMPORT, _GRID_EXPORT = "grid", "grid_import", "grid_export"
 _BATTERY, _SOC, _HOUSE = "battery", "soc", "house"
+_BATTERY_CHARGE, _BATTERY_DISCHARGE = "battery_charge", "battery_discharge"
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,8 +94,12 @@ def site_statistic_specs(site: SiteConfig) -> list[StatisticSpec]:
         for i, ref in enumerate(site.pv_power_refs)
     )
     if site.battery is not None:
-        power = site.battery.power
-        specs.append(StatisticSpec(_BATTERY, power.entity_id, invert=power.invert_sign))
+        refs = site.battery.power_refs
+        keys = (_BATTERY,) if len(refs) == 1 else (_BATTERY_CHARGE, _BATTERY_DISCHARGE)
+        specs.extend(
+            StatisticSpec(key, ref.entity_id, invert=ref.invert_sign)
+            for key, ref in zip(keys, refs, strict=True)
+        )
         specs.append(StatisticSpec(_SOC, site.battery.soc.entity_id, unit=SeriesUnit.PERCENT))
     if site.house is not None:
         specs.append(StatisticSpec(_HOUSE, site.house.entity_id, invert=site.house.invert_sign))
@@ -136,7 +141,11 @@ def assemble_site_series(
     if site.battery is None:
         battery = soc = None
     else:
-        battery, soc = get(_BATTERY), get(_SOC)
+        soc = get(_SOC)
+        if site.battery.power is not None:
+            battery = get(_BATTERY)
+        else:
+            battery = _combine([get(_BATTERY_CHARGE), get(_BATTERY_DISCHARGE)], net_battery_w)
     if site.house is not None:
         house = get(_HOUSE)
     else:

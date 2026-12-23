@@ -11,8 +11,8 @@
   import { FormError } from '../../api/errors';
   import InverterVerify from '../../components/InverterVerify.svelte';
   import NumberField from '../../components/NumberField.svelte';
+  import PowerSensors from '../../components/PowerSensors.svelte';
   import RolePicker from '../../components/RolePicker.svelte';
-  import SignCheck from '../../components/SignCheck.svelte';
   import WizardShell from '../../components/WizardShell.svelte';
   import { isUsable } from '../../flow';
   import { t, tDynamic, tPercent, tPower, type MessageKey } from '../../i18n/index.svelte';
@@ -160,15 +160,14 @@
     <fieldset class="card">
       <legend>{t('battery.sensors')}</legend>
       <p class="hint">{t('battery.live', { value: batteryLive })}</p>
-      <RolePicker
-        label={t('battery.power')}
-        role="battery_power"
-        bind:field={wizard.site.battery.power}
-        signed
-        hint={t('battery.power_hint')}
-        issues={at('power')}
+      <PowerSensors
+        kind="battery"
+        bind:mode={wizard.site.battery.mode}
+        bind:power={wizard.site.battery.power}
+        bind:plus={wizard.site.battery.chargePower}
+        bind:minus={wizard.site.battery.dischargePower}
+        {at}
       />
-      <SignCheck kind="battery" path="battery.power" field={wizard.site.battery.power} />
       <RolePicker
         label={t('battery.soc')}
         role="battery_soc"

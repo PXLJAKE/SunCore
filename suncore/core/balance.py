@@ -15,7 +15,7 @@ Rules:
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -25,6 +25,7 @@ from suncore.core.units import (
     Dimension,
     apply_invert,
     house_load_w,
+    net_battery_w,
     net_grid_w,
     to_base,
 )
@@ -86,6 +87,21 @@ def _sum(flows: list[Flow]) -> Flow:
     return Flow(total, quality)
 
 
+def _net(
+    plus: EntityRef,
+    minus: EntityRef,
+    samples: Mapping[str, Sample],
+    net: Callable[[float, float], float],
+) -> Flow:
+    """Signed flow of a sensor pair; no value as soon as one of the two has none."""
+    a = read_flow(plus, samples, Dimension.POWER)
+    b = read_flow(minus, samples, Dimension.POWER)
+    quality = Quality.worst((a.quality, b.quality))
+    if a.value is None or b.value is None:
+        return Flow(None, _no_value_quality(quality))
+    return Flow(net(a.value, b.value), quality)
+
+
 def compute_flows(site: SiteConfig, samples: Mapping[str, Sample]) -> FlowSnapshot:
     """Compute the :class:`FlowSnapshot` for ``site`` from raw ``samples`` (by entity id)."""
     power = Dimension.POWER
@@ -97,13 +113,7 @@ def compute_flows(site: SiteConfig, samples: Mapping[str, Sample]) -> FlowSnapsh
     else:
         assert g.import_power is not None
         assert g.export_power is not None
-        imp = read_flow(g.import_power, samples, power)
-        exp = read_flow(g.export_power, samples, power)
-        quality = Quality.worst((imp.quality, exp.quality))
-        if imp.value is None or exp.value is None:
-            grid = Flow(None, _no_value_quality(quality))
-        else:
-            grid = Flow(net_grid_w(imp.value, exp.value), quality)
+        grid = _net(g.import_power, g.export_power, samples, net_grid_w)
 
     # PV
     pv = _sum([read_flow(r, samples, power) for r in site.pv_power_refs])
@@ -113,7 +123,13 @@ def compute_flows(site: SiteConfig, samples: Mapping[str, Sample]) -> FlowSnapsh
         battery = Flow(0.0, Quality.OK)
         soc = _MISSING
     else:
-        battery = read_flow(site.battery.power, samples, power)
+        b = site.battery
+        if b.power is not None:
+            battery = read_flow(b.power, samples, power)
+        else:
+            assert b.charge_power is not None
+            assert b.discharge_power is not None
+            battery = _net(b.charge_power, b.discharge_power, samples, net_battery_w)
         soc = read_flow(site.battery.soc, samples, Dimension.RATIO)
 
     # House
