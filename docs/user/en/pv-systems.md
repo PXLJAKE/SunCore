@@ -75,7 +75,12 @@ in shadow mode for a few days and use assisted mode after that.
   charge, some systems charge from the grid. When holding energy back, SunCore
   sets the current state of charge, rounded up to the step of the number.
 - **GoodWe:** do not set "Fast charging power" higher than the maximum charge
-  power in SunCore. SunCore checks your grid connection with that value.
+  power in SunCore. SunCore checks your grid connection with that value. Because
+  it does not know the real power, it never starts a planned charge by itself
+  but proposes it to you.
+- **Huawei with backup power:** it is not verified whether the discharge hold
+  also applies in backup operation. If the grid fails during a hold, the house
+  could be without power.
 - **Not controllable yet:** Sungrow, SolarEdge, E3/DC, SENEC, SMA and Solarman.
   There is no suitable number, control needs several settings that belong
   together, or frequent writing can wear out the inverter's memory (SolarEdge).

@@ -18,6 +18,7 @@ tested_with: []
 capabilities: [min_soc_limit]
 unverified:
   - "Read from source only; SunCore has not written to this integration on hardware yet."
+  - "The integration shows 0 while the value is missing; a takeover at that moment would give 0 back."
   - "Writing needs the read-only mode of the integration to be switched off."
   - "A floor above the current state of charge may make the system charge from the grid; SunCore writes the current state of charge rounded up to the entity step."
 driver: generic

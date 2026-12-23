@@ -97,6 +97,8 @@ two routes never run together.
 7. **Planned charging** on the register route stays assisted until `battery.setpoint_measured` is
 set. The
    existing `fallback_measured` covers register 1288 only, a different timer.
+   The same holds for a start switch or mode without a power number (2026-12-23): SunCore only
+   assumes the charge power there, so it cannot vouch for the import limit on its own.
 8. **One writer, no own proxy.** SunCore ships no Modbus proxy. The Home Assistant modbus hub may
    point to one (recommended when several systems read), and SunCore then writes through it; the
    heartbeat must tolerate a late write. A proxy serialises requests, it does not arbitrate:

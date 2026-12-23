@@ -71,3 +71,23 @@ async def test_the_devices_reserve_guard_uses_the_effective_reserve(demo_runtime
     expected = battery.model.reserve_pct + battery.model.bms_drift_margin_pct
     assert demo_runtime._reserve_soc_pct() is not None
     assert demo_runtime._reserve_soc_pct() >= expected  # type: ignore[operator]
+
+
+@pytest.mark.parametrize(
+    ("power_number", "measured", "verified"),
+    [(False, False, False), (False, True, True), (True, False, True)],
+)
+async def test_a_charge_at_an_assumed_power_is_only_proposed_when_planned(
+    demo_runtime: Runtime, power_number: bool, measured: bool, verified: bool
+) -> None:
+    entities = {"force_charge_switch": EntityRef(entity_id="switch.force_charge")}
+    if power_number:
+        entities["grid_charge_number"] = EntityRef(entity_id="number.charge_power")
+    settings = generic_battery().model_copy(
+        update={"entities": entities, "setpoint_measured": measured}
+    )
+    await demo_runtime.put_section("battery", settings)
+    stack = demo_runtime.stack
+    assert stack is not None
+    assert stack.gate._battery is not None
+    assert stack.gate._battery.setpoint_verified is verified

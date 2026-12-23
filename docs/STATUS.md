@@ -251,6 +251,11 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
 - Suggestions now accept controls of entity category `config`, where integrations put nearly all of
   them; before, only integrations without a category were ever suggested.
 - The `generic` driver reads a negative limit (Victron `-1` = none) as unknown, so nothing is written.
+- A forced charge whose power SunCore only assumes (a start switch or mode without a power number) is
+  at most proposed when planned, unless `setpoint_measured` is set (ADR-0024 decision 7).
+- `control-safety` review: approved with notes; its major finding (GoodWe's real power is unknown)
+  led to the rule above. Open: a user who sets a negative "no limit" while SunCore holds a hand-mapped number
+  is not recognised as an override, the baseline comes back at the release.
 - `UNVERIFIED`: every one of them on hardware, and whether a floor above the SoC makes a system charge.
 - Not expressible yet: a mode select together with a power number (FoxESS, SolaX, sonnen, Sungrow),
   percent of the inverter's rating (GoodWe power), a discharge cap that ends at 10 W (Sungrow).

@@ -80,6 +80,11 @@ Modus.
   aktuellen Ladestand, auf die Schrittweite der Zahl aufgerundet.
 - **GoodWe:** Stelle "Fast charging power" nicht höher ein als die maximale
   Ladeleistung in SunCore. Mit diesem Wert prüft SunCore deinen Netzanschluss.
+  Weil SunCore die echte Leistung nicht kennt, startet es geplante Ladungen nie
+  von allein, sondern schlägt sie dir vor.
+- **Huawei mit Notstrom:** Ob die Sperre der Entladung auch im Notstrombetrieb
+  gilt, ist nicht geprüft. Fällt das Netz während einer Sperre aus, könnte das
+  Haus ohne Strom sein.
 - **Noch nicht steuerbar:** Sungrow, SolarEdge, E3/DC, SENEC, SMA und
   Solarman. Dort gibt es keine passende Zahl, die Steuerung braucht mehrere
   zusammenhängende Einstellungen, oder häufiges Schreiben kann den Speicher

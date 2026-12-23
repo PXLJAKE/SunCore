@@ -674,6 +674,15 @@ async def test_goodwe_fast_charging_is_all_or_nothing() -> None:
     driver = one_control(ha, "goodwe.fast_charging", "force_charge_switch", entity)
     assert driver.capabilities == {BatteryCapability.GRID_CHARGE}
     assert driver.ranges().grid_charge_w == FieldRange(MODEL.max_charge_w, MODEL.max_charge_w)
+    assert driver.charge_power_assumed()  # planned charges are only proposed
+
+
+async def test_a_fine_entity_step_is_coarsened_to_the_templates() -> None:
+    ha, entity = FakeHA(), "number.sigen_plant_ess_discharge_cut_off_state_of_charge"
+    ha.set(entity, "5", min=0, max=100, step=0.01, unit_of_measurement="%")
+    driver = one_control(ha, "sigenergy.battery", "min_soc_number", entity)
+    assert driver.ranges().min_soc_pct == FieldRange(0, 100, 1)
+    assert not driver.charge_power_assumed()
 
 
 async def test_a_negative_limit_is_not_read_as_a_limit() -> None:

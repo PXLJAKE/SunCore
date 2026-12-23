@@ -91,11 +91,11 @@ a template only tested in the simulator has never run against real hardware.
 | `fronius.solar_battery` | battery | Fronius battery (reserve) | `fronius` | `min_soc_limit` | not tested on hardware | 3 |
 | `generic.battery` | battery | Battery with number entities (generic) | any | `charge_limit`, `discharge_limit`, `grid_charge`, `max_soc_limit`, `min_soc_limit` | not tested on hardware | 3 |
 | `goodwe.fast_charging` | battery | GoodWe fast charging | `goodwe` | `grid_charge` | not tested on hardware | 4 |
-| `huawei.solar_battery` | battery | Huawei battery (discharge power) | `huawei_solar` | `discharge_limit` | not tested on hardware | 3 |
+| `huawei.solar_battery` | battery | Huawei battery (discharge power) | `huawei_solar` | `discharge_limit` | not tested on hardware | 4 |
 | `kostal.plenticore` | battery | KOSTAL PLENTICORE (Home Assistant integration, minimum SoC) | `kostal_plenticore` | `min_soc_limit` | not tested on hardware | 4 |
 | `kostal.plenticore_battery_control` | battery | KOSTAL PLENTICORE through “Kostal Plenticore Battery Control” | `kostal_modbus_control` | `discharge_limit`, `grid_charge`, `max_soc_limit`, `power_measured` | not tested on hardware | 4 |
 | `kostal.plenticore_g3_modbus` | battery | KOSTAL PLENTICORE G3 battery limits over Modbus (§3.5) | `modbus` | `charge_limit`, `discharge_limit`, `grid_charge`, `hardware_fallback` | not tested on hardware | 6 |
-| `sigenergy.battery` | battery | Sigenergy battery (minimum SoC) | `sigen` | `min_soc_limit` | not tested on hardware | 3 |
+| `sigenergy.battery` | battery | Sigenergy battery (minimum SoC) | `sigen` | `min_soc_limit` | not tested on hardware | 4 |
 | `solax.battery` | battery | SolaX battery (minimum SoC) | `solax_modbus` | `min_soc_limit` | not tested on hardware | 4 |
 | `sonnen.reserve` | battery | sonnenBatterie (reserve) | `sonnenbatterie` | `min_soc_limit` | not tested on hardware | 2 |
 | `tesla.backup_reserve` | battery | Tesla Powerwall (reserve) | `tesla_fleet`, `teslemetry`, `tessie` | `min_soc_limit` | not tested on hardware | 4 |

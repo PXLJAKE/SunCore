@@ -173,6 +173,12 @@ class GenericBatteryDriver(BatteryDriver):
         """The charge power number of a power + start switch pair (ADR-0024)."""
         return None if self._switch is None else self._numbers.get("grid_charge_w")
 
+    def charge_power_assumed(self) -> bool:
+        return (
+            BatteryCapability.GRID_CHARGE in self._capabilities
+            and "grid_charge_w" not in self._numbers
+        )
+
     def _own_switches(self) -> tuple[str, ...]:
         """The switches that say who controls the battery. A lone ``force_charge`` switch keeps
         its older meaning: the user's position is remembered and restored."""
@@ -215,7 +221,8 @@ class GenericBatteryDriver(BatteryDriver):
         low = max(control.min, as_float(view.attributes.get("min")) or control.min)
         high_attr = as_float(view.attributes.get("max"))
         high = min(control.max, high_attr if high_attr is not None else control.max)
-        step = as_float(view.attributes.get("step")) or control.step
+        # The coarser of the two: a template keeps a 0.01 % entity from being written all day.
+        step = max(as_float(view.attributes.get("step")) or 0.0, control.step or 0.0) or None
         if low > high:
             return None
         return FieldRange(low * factor, high * factor, None if step is None else step * factor)

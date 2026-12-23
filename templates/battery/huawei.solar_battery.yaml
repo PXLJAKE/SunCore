@@ -18,6 +18,7 @@ tested_with: []
 capabilities: [discharge_limit]
 unverified:
   - "Read from source only; SunCore has not written to this integration on hardware yet."
+  - "Whether the 0 W cap also applies in backup operation: a hold active when the grid fails could then leave the house without supply."
   - "The number exists only if parameter configuration (elevated permissions) is enabled in the integration."
   - "Plants with SmartGuard (EMMA) are not covered."
 driver: generic

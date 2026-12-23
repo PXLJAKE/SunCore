@@ -442,8 +442,11 @@ class ControlStack:
                 manual=lambda _now: self.manual_charge,
                 phases=self._phase_guard,
                 setpoint_verified=(
-                    BatteryCapability.HARDWARE_FALLBACK not in self.battery_driver.capabilities
-                    or battery.settings.setpoint_measured
+                    battery.settings.setpoint_measured
+                    or (
+                        BatteryCapability.HARDWARE_FALLBACK not in self.battery_driver.capabilities
+                        and not self.battery_driver.charge_power_assumed()
+                    )
                 ),
             )
         self.models: dict[str, PowerEstimator] = {

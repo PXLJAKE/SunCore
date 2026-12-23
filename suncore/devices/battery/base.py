@@ -111,6 +111,11 @@ class BatteryDriver:
     def prepared(self) -> bool:
         return True
 
+    def charge_power_assumed(self) -> bool:
+        """A forced charge runs at a power SunCore neither sets nor reads; it only assumes the
+        battery's maximum. Planned charges are then at most proposed (ADR-0024 decision 7)."""
+        return False
+
     async def arm_fallback(self) -> None:
         return None
 
