@@ -240,6 +240,29 @@ async def test_two_unproven_writes_do_not_hide_a_late_manual_charge() -> None:
     assert len(r.battery.released) == 1
 
 
+async def test_an_unproven_manual_write_over_a_confirmed_charge_ends_with_the_wish() -> None:
+    r, wish = with_manual(setpoint_verified=False)
+    r.plans["now"] = plan(grid_charge_max_w=3000)
+    manual, wish["now"] = wish["now"], None
+    planned = BatteryAction(grid_charge_w=2000)
+    first = await r.submit(planned)
+    second = await r.gate.submit(first.intent.model_copy(update={"id": "i-2"}))
+    confirmed = await r.gate.confirm(first.intent.id)
+    assert confirmed is not None
+    assert confirmed.kind is DecisionKind.ACCEPTED
+    await r.tick(60)
+    assert r.battery.released == []
+    wish["now"] = manual
+    r.battery.silent_fail = True
+    assert (await r.submit(CHARGE, origin=Origin.USER)).kind is DecisionKind.FAILED
+    again = await r.gate.confirm(second.intent.id)
+    assert again is not None
+    assert keys(again) == ["safety.battery_write_no_change"]
+    wish["now"] = None
+    await r.tick()
+    assert len(r.battery.released) == 1
+
+
 async def test_confirming_what_the_manual_charge_already_does_keeps_it() -> None:
     r, wish = with_manual(setpoint_verified=False)
     r.plans["now"] = plan(grid_charge_max_w=3000)

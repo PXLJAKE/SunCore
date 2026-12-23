@@ -1561,6 +1561,7 @@ class SafetyGate:
             agreed = (
                 self._confirmed_charge is not None
                 and runtime.last_written == self._confirmed_charge
+                and runtime.pending_action is None
             )
             if self._setpoint_unverified(held) and not granted and not agreed:
                 # The manual charge ended: a plan that wants to go on charging has to ask first.
