@@ -3470,13 +3470,17 @@ export interface components {
          *     ``units`` lists acceptable ``unit_of_measurement`` strings (exact, case-sensitive);
          *     ``unit_pattern`` is a regular expression matched with ``re.fullmatch`` on the stripped
          *     unit. ``translation_key`` / ``translation_key_pattern`` likewise. Exact and pattern
-         *     forms exclude each other.
+         *     forms exclude each other. ``entity_id_pattern`` is matched with ``re.fullmatch`` on the
+         *     entity id; it is for integrations whose entities carry no translation key (Helios
+         *     Forecast), so a role can still pick one sensor among many of the same class and unit.
          */
         EntityMatcher: {
             /** Device Class */
             device_class?: string | null;
             /** Domain */
             domain: string;
+            /** Entity Id Pattern */
+            entity_id_pattern?: string | null;
             /** Platforms */
             platforms?: string[] | null;
             /** State Class */
@@ -3825,6 +3829,8 @@ export interface components {
         ForecastSourceConfig: {
             /** Config Entry Id */
             config_entry_id?: string | null;
+            /** Config Entry Ids */
+            config_entry_ids?: string[];
             /** Entities */
             entities?: {
                 [key: string]: components["schemas"]["EntityRef"];

@@ -30,7 +30,7 @@ def build_sources(
             continue
         entities = {role: ref.entity_id for role, ref in item.entities.items()}
         sources.append(
-            TemplateForecastSource(template, entities, reader, config_entry_id=item.config_entry_id)
+            TemplateForecastSource(template, entities, reader, config_entry_ids=item.entry_ids)
         )
     return sources
 

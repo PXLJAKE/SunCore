@@ -126,6 +126,8 @@ VALIDATION_KEYS: Final[dict[str, str]] = {
     "suncore.param_unknown": "api.validation.param_unknown",
     "suncore.param_wrong_type": "api.validation.param_wrong_type",
     "suncore.forecast_auto_weight": "api.validation.forecast_auto_weight",
+    "suncore.forecast_entries_both": "api.validation.forecast_entries_both",
+    "suncore.forecast_entries_unique": "api.validation.forecast_entries_unique",
     "suncore.forecast_manual_weight": "api.validation.forecast_manual_weight",
     "suncore.forecast_weather_domain": "api.validation.forecast_weather_domain",
     "suncore.forecast_workday_domain": "api.validation.forecast_workday_domain",

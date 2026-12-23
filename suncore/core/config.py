@@ -296,6 +296,31 @@ class ForecastSourceConfig(_Frozen):
     """Template ``series.source: energy_solar_forecast`` (Forecast.Solar): the config entry id
     under which ``energy/solar_forecast`` lists the integration (the wizard offers the ids of
     ``energy/get_prefs`` ``config_entry_solar_forecast``). ``None`` = the only entry there is."""
+    config_entry_ids: Annotated[
+        list[Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.:-]{1,64}$")]],
+        Field(max_length=8),
+    ] = Field(default_factory=list)
+    """Several entries of ``energy/solar_forecast`` whose forecasts are **added** (one per roof
+    plane or array, as the Energy dashboard adds them). Excludes ``config_entry_id``; added
+    without a version bump: an absent list is the default, so stored documents stay valid."""
+
+    @property
+    def entry_ids(self) -> tuple[str, ...]:
+        """The chosen entries (none: the only entry there is)."""
+        if self.config_entry_ids:
+            return tuple(self.config_entry_ids)
+        return () if self.config_entry_id is None else (self.config_entry_id,)
+
+    @model_validator(mode="after")
+    def _entries(self) -> Self:
+        if self.config_entry_ids and self.config_entry_id is not None:
+            raise invalid(
+                "forecast_entries_both",
+                "forecast: give `config_entry_id` or `config_entry_ids`, not both",
+            )
+        if len(set(self.config_entry_ids)) != len(self.config_entry_ids):
+            raise invalid("forecast_entries_unique", "forecast: every config entry only once")
+        return self
 
     @model_validator(mode="after")
     def _weight(self) -> Self:

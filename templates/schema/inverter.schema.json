@@ -37,7 +37,7 @@
     },
     "EntityMatcher": {
       "additionalProperties": false,
-      "description": "Role matcher; every given criterion must match, ``domain`` is mandatory.\n\n``units`` lists acceptable ``unit_of_measurement`` strings (exact, case-sensitive);\n``unit_pattern`` is a regular expression matched with ``re.fullmatch`` on the stripped\nunit. ``translation_key`` / ``translation_key_pattern`` likewise. Exact and pattern\nforms exclude each other.",
+      "description": "Role matcher; every given criterion must match, ``domain`` is mandatory.\n\n``units`` lists acceptable ``unit_of_measurement`` strings (exact, case-sensitive);\n``unit_pattern`` is a regular expression matched with ``re.fullmatch`` on the stripped\nunit. ``translation_key`` / ``translation_key_pattern`` likewise. Exact and pattern\nforms exclude each other. ``entity_id_pattern`` is matched with ``re.fullmatch`` on the\nentity id; it is for integrations whose entities carry no translation key (Helios\nForecast), so a role can still pick one sensor among many of the same class and unit.",
       "properties": {
         "device_class": {
           "anyOf": [
@@ -56,6 +56,20 @@
           "pattern": "^[a-z0-9_]+$",
           "title": "Domain",
           "type": "string"
+        },
+        "entity_id_pattern": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Entity Id Pattern"
         },
         "platforms": {
           "anyOf": [

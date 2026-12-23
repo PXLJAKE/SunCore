@@ -69,8 +69,10 @@ Schattenmodus, und eine Vorlage, die nur im Simulator getestet wurde, lief nie a
 
 | Id | Art | Name | Integration / Plattformen | Fähigkeiten | Getestet mit | Ungeprüft |
 | --- | --- | --- | --- | --- | --- | --- |
+| `energy_dashboard.pv` | forecast | PV-Prognose aus dem Energie-Dashboard (jede dort verknüpfte Integration) | beliebig | `pv_curve` | nicht auf Hardware getestet | 3 |
 | `forecast_solar.pv` | forecast | Forecast.Solar-PV-Prognose (Energie-Dashboard) | beliebig | `pv_curve` | nicht auf Hardware getestet | 8 |
 | `generic.pv_forecast` | forecast | Allgemeine PV-Prognose (Attribut eines Template-Sensors) | `template` | `pv_curve` | nicht auf Hardware getestet | 1 |
+| `helios_forecast.pv` | forecast | Helios-Forecast-PV-Prognose (lernt von deiner Anlage) | `helios_forecast` | `pv_curve`, `pv_quantiles` | helios_forecast 2026.9.6 | 5 |
 | `open_meteo_solar_forecast.pv` | forecast | Open-Meteo Solar Forecast | `open_meteo_solar_forecast` | `pv_curve` | nicht auf Hardware getestet | 5 |
 | `solcast.pv` | forecast | Solcast-PV-Prognose | `solcast_solar` | `pv_curve`, `pv_quantiles` | nicht auf Hardware getestet | 4 |
 

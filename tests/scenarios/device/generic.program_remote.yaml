@@ -19,7 +19,9 @@ roles:
            switch.sim_water_heater_relay_3, switch.sim_washer_start]
     pick: switch.sim_washer_start
   power:
-    tied: [sensor.sim_battery_power, sensor.sim_grid_power, sensor.sim_house_power,
-           sensor.sim_living_room_ac_energy_current, sensor.sim_pool_pump_power,
-           sensor.sim_pv_power, sensor.sim_washer_power]
+    tied: [sensor.sim_battery_power, sensor.sim_grid_power,
+      sensor.sim_helios_forecast_peak_power_day_1, sensor.sim_helios_forecast_power_now,
+      sensor.sim_helios_forecast_power_now_high, sensor.sim_house_power,
+      sensor.sim_living_room_ac_energy_current, sensor.sim_pool_pump_power, sensor.sim_pv_power,
+      sensor.sim_washer_power]
     pick: sensor.sim_washer_power

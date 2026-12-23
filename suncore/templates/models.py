@@ -136,7 +136,9 @@ class EntityMatcher(_Frozen):
     ``units`` lists acceptable ``unit_of_measurement`` strings (exact, case-sensitive);
     ``unit_pattern`` is a regular expression matched with ``re.fullmatch`` on the stripped
     unit. ``translation_key`` / ``translation_key_pattern`` likewise. Exact and pattern
-    forms exclude each other.
+    forms exclude each other. ``entity_id_pattern`` is matched with ``re.fullmatch`` on the
+    entity id; it is for integrations whose entities carry no translation key (Helios
+    Forecast), so a role can still pick one sensor among many of the same class and unit.
     """
 
     domain: Annotated[str, StringConstraints(pattern=r"^[a-z0-9_]+$")]
@@ -146,6 +148,7 @@ class EntityMatcher(_Frozen):
     unit_pattern: RegexText | None = None
     translation_key: Annotated[str, StringConstraints(max_length=128)] | None = None
     translation_key_pattern: RegexText | None = None
+    entity_id_pattern: RegexText | None = None
     state_class: str | None = None
 
     @model_validator(mode="after")
@@ -158,6 +161,7 @@ class EntityMatcher(_Frozen):
             raise ValueError(msg)
         _valid_regex("matcher.translation_key_pattern", self.translation_key_pattern)
         _valid_regex("matcher.unit_pattern", self.unit_pattern)
+        _valid_regex("matcher.entity_id_pattern", self.entity_id_pattern)
         return self
 
 
