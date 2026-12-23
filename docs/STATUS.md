@@ -280,7 +280,9 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
   hand-mapped number is not recognised as an override, the baseline comes back at the release.
 - The battery lease also judges a charge whose write was never read back while another state is
   confirmed (it could start late over a discharge lock and go on). Open: a second failed read-back
-  overwrites `pending_action`, so the first one is forgotten.
+  overwrites `pending_action`, so for a verified battery the first one is forgotten.
+- Open (since before this work, `control-safety`): a failed manual start that lands only after the
+  confirmed release is taken for the user's own setting and goes on charging.
 - `UNVERIFIED`: every one of them on hardware, and whether a floor above the SoC makes a system charge.
 - Not expressible yet: a mode select together with a power number (FoxESS, SolaX, sonnen, Sungrow),
   percent of the inverter's rating (GoodWe power), a discharge cap that ends at 10 W (Sungrow).

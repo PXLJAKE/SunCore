@@ -310,6 +310,8 @@ REASON_BATTERY_PLAN_ENDED: Final = Reason(key="safety.battery_plan_ended")
 REASON_BATTERY_INPUTS_STALE: Final = Reason(key="safety.battery_inputs_stale")
 """The controller's inputs are too old to renew the battery's lease."""
 BATTERY_SCOPE: Final = BATTERY_ASSET_ID
+_LATE_START: Final = timedelta(minutes=2)
+"""A charge whose write was not read back may still start this long after it was sent."""
 """The watchdog scope of the battery (its own faults; site faults pause it too)."""
 
 MAX_CONSECUTIVE_FAILURES: Final = 3
@@ -398,9 +400,10 @@ class SafetyGate:
             battery.watch if battery is not None and battery.watch is not None else BatteryWatch()
         )
         self._battery_beat: datetime | None = None
-        self._sent_charges: tuple[tuple[BatteryAction, bool], ...] = ()
-        """Unverified charges that may be running, oldest first, and whether the user confirmed each
-        as a proposal. A read-back drops everything sent before the state it proves."""
+        self._sent_charges: tuple[tuple[BatteryAction, bool, datetime], ...] = ()
+        """Unverified charges that may be running, oldest first: whether the user confirmed each as
+        a proposal, and when it was sent. A read-back drops everything sent before the state it
+        proves."""
         self._release_attempts: dict[str, int] = {}
         self._sink = sink
         self._actuators: Mapping[str, Actuator] = MappingProxyType(dict(actuators or {}))
@@ -1238,8 +1241,8 @@ class SafetyGate:
             # Write only on change (B7): the battery already holds this state.
             if intent.origin is Origin.USER:  # but whose charge it is may have changed
                 self._sent_charges = tuple(
-                    (sent, confirmed if sent == action else agreed)
-                    for sent, agreed in self._sent_charges
+                    (sent, confirmed if sent == action else agreed, ts)
+                    for sent, agreed, ts in self._sent_charges
                 )
             return await self._decide(
                 intent, DecisionKind.REJECTED, now, (REASON_BATTERY_NO_CHANGE,), mode
@@ -1268,7 +1271,7 @@ class SafetyGate:
             and not self._battery.setpoint_verified
         )
 
-    def _note_sent_charge(self, intent: Intent, action: BatteryAction) -> None:
+    def _note_sent_charge(self, intent: Intent, action: BatteryAction, now: datetime) -> None:
         """Remember an unverified charge right before its write. SunCore's own repeat of a held
         charge keeps the user's word on it."""
         if not self._setpoint_unverified(action):
@@ -1279,21 +1282,21 @@ class SafetyGate:
             else self._charge_agreed(action)
         )
         others = tuple(entry for entry in self._sent_charges if entry[0] != action)
-        self._sent_charges = (*others, (action, agreed))
+        self._sent_charges = (*others, (action, agreed, now))
 
     def _note_proven(self, action: BatteryAction) -> None:
         """The read-back showed ``action``: charges sent before it are over, later ones are not."""
         if (action.grid_charge_w or 0.0) <= 0:
             self._sent_charges = ()
             return
-        sent = [charge for charge, _ in self._sent_charges]
+        sent = [charge for charge, _, _ in self._sent_charges]
         if action in sent:
             self._sent_charges = self._sent_charges[sent.index(action) :]
 
     def _charge_agreed(self, action: BatteryAction) -> bool:
         """The user confirmed this unverified charge and every other one that may be running."""
-        return any(sent == action for sent, _ in self._sent_charges) and all(
-            agreed for _, agreed in self._sent_charges
+        return any(sent == action for sent, _, _ in self._sent_charges) and all(
+            agreed for _, agreed, _ in self._sent_charges
         )
 
     def _battery_live(self) -> BatteryLive:
@@ -1445,7 +1448,10 @@ class SafetyGate:
                         }
                     )
                     took_over = True
-                    self._sent_charges = ()
+                    # A charge sent just before the last release may still start.
+                    self._sent_charges = tuple(
+                        entry for entry in self._sent_charges if now - entry[2] < _LATE_START
+                    )
             if failed is None:
                 ctx = self._battery_context(requested, actuator, runtime.baseline, now)
                 violations = evaluate_battery(ctx)
@@ -1463,7 +1469,7 @@ class SafetyGate:
                             update={"attempted": (*runtime.attempted, ctx.target)}
                         )
                     await self._save(runtime)
-                self._note_sent_charge(intent, requested)
+                self._note_sent_charge(intent, requested, now)
                 written = intent.model_copy(update={"action": ctx.target})
                 try:
                     context_id = await actuator.apply(written)
