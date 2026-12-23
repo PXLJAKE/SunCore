@@ -90,3 +90,12 @@ def test_a_planned_charge_hands_over_the_plans_ceiling() -> None:
     intent = step(BatteryIntents(), the_plan=band, manual=None)
     assert intent.action == BatteryAction(grid_charge_w=3000, max_soc_pct=70)
     assert intent.origin is Origin.CONTROLLER
+
+
+@pytest.mark.parametrize(("target", "handed_over"), [(55, 55), (90, 70), (None, 70)])
+def test_the_plans_charge_target_is_handed_over_but_never_above_the_ceiling(
+    target: float | None, handed_over: float
+) -> None:
+    band = plan(grid_charge_max_w=3000, max_soc_pct=70, grid_charge_target_soc_pct=target)
+    intent = step(BatteryIntents(), the_plan=band, manual=None)
+    assert intent.action.max_soc_pct == handed_over

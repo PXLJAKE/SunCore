@@ -53,6 +53,8 @@ const FULL_BATTERY: BatterySettings = {
     enabled: true,
     max_price: 0.12,
     schedule: { windows: [{ days: [0, 1, 2, 3, 4], start: '22:00', end: '06:00' }] },
+    economic: false,
+    max_power_w: 3000,
   },
   calibration: { enabled: true, interval_days: 14, target_soc_pct: 100 },
   risk: 'balanced',
@@ -86,7 +88,13 @@ describe('battery form', () => {
       fallback_measured: false,
       setpoint_measured: false,
       phase_limit_a: null,
-      grid_charge: { enabled: false, max_price: null, schedule: null },
+      grid_charge: {
+        enabled: false,
+        max_price: null,
+        schedule: null,
+        economic: false,
+        max_power_w: 3000,
+      },
     };
     const form = batteryFormFromConfig(FULL_BATTERY);
     form.adapterTemplateId = '';
@@ -114,7 +122,13 @@ describe('battery form', () => {
     });
     expect(doc.strategy).toBe('self_consumption');
     expect(doc.risk).toBe('cautious');
-    expect(doc.grid_charge).toEqual({ enabled: false, max_price: null, schedule: null });
+    expect(doc.grid_charge).toEqual({
+      enabled: false,
+      max_price: null,
+      schedule: null,
+      economic: true,
+      max_power_w: null,
+    });
     expect(doc.adapter_template_id).toBeNull();
   });
   it('has no model without capacity and both power limits', () => {
@@ -129,6 +143,8 @@ describe('battery form', () => {
   it('reports a grid-charge policy without a rule and a slow heartbeat', () => {
     const form = emptyBatteryForm();
     form.gridChargeEnabled = true;
+    expect(validateBatteryForm(form, false)).toEqual([]); // the automatic mode is the offer
+    form.gridChargeEconomic = false;
     expect(validateBatteryForm(form, false)).toEqual(['grid_charge_needs_rule']);
     form.gridChargeMaxPrice = 0.1;
     expect(validateBatteryForm(form, false)).toEqual([]);

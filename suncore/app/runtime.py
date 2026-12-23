@@ -131,7 +131,7 @@ from suncore.core.grid import GridState, Para14aStatus, month_key, peak_limit_w
 from suncore.core.haentities import BrokerState, HaEntitiesStatus
 from suncore.core.identity import battery_identity_token, identity_token
 from suncore.core.params import apply_controller, overrides_for
-from suncore.core.series import QuantileSeries, TimeRange
+from suncore.core.series import PriceSeries, QuantileSeries, TimeRange
 from suncore.core.signals import Quality, Sample
 from suncore.core.site import SiteConfig
 from suncore.core.verification_view import (
@@ -196,6 +196,7 @@ from suncore.planner import build_inputs
 from suncore.planner import reasons as planner_reasons
 from suncore.planner.flex import EvLive, FlexRequest
 from suncore.planner.inputs import DEFAULT_MIP_GAP
+from suncore.planner.outlook import HISTORY_DAYS
 from suncore.planner.views import PlanStatusView, PlanSummary, PlanView, ReplanAck, Trigger
 from suncore.safety.gate import REASON_OVERRIDE_HELD, Clock, SafetyGate
 from suncore.sim.backtest import BACKTEST_BUDGET_S, BacktestSite
@@ -626,6 +627,7 @@ class Runtime:
             temperatures_c={} if thermal is None else thermal.temperatures_c,
             outdoor_c=None if thermal is None else thermal.outdoor_c,
         )
+        price_history = await self._price_history(now, prices)
         inputs = build_inputs(
             now,
             tz=self._blend_tz(),
@@ -645,6 +647,8 @@ class Runtime:
             previous=previous,
             load_reasons=load_reasons,
             flex=flex,
+            price_history=price_history,
+            pv_outlook=None if self.pv_service is None else self.pv_service.outlook(now),
         )
         complete = (
             (prices is None or any(v is not None for v in prices.import_price.values))
@@ -652,6 +656,20 @@ class Runtime:
             and (self.load_service is None or load is not None)
         )
         return PlanningSnapshot(inputs, complete=complete)
+
+    async def _price_history(
+        self, now: datetime, prices: PriceSeries | None
+    ) -> Sequence[PriceSeries]:
+        """The stored end prices of the last days (ADR-0023); a read error only costs the
+        estimate, never the plan."""
+        if self.timeseries is None or prices is None:
+            return ()
+        window = TimeRange(start=now - timedelta(days=HISTORY_DAYS), end=now)
+        try:
+            return await self.timeseries.read_prices(prices.source_id, window)
+        except Exception:
+            log.exception("planning.price_history_failed")
+            return ()
 
     async def _thermal_inputs(
         self, now: datetime, devices: list[DeviceConfig]

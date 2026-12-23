@@ -169,7 +169,8 @@ class BatteryIntents:
                 return None, (
                     Reason(key=BATTERY_GRID_CHARGE_UNSUPPORTED, args={"power_w": round(grid_max)}),
                 )
-            stop = min(inputs.model.max_soc_pct, band.max_soc_pct or 100.0)
+            target = band.grid_charge_target_soc_pct  # ADR-0023: "charge until"
+            stop = min(band.max_soc_pct or 100.0, 100.0 if target is None else target)
             return self._charge(grid, stop, inputs), (
                 Reason(key=BATTERY_GRID_CHARGE, args={"power_w": round(grid)}),
             )

@@ -5040,6 +5040,150 @@
  },
  {
   "lang": "en",
+  "key": "planner.battery.hold_for_expected_price",
+  "args": {
+   "price": 0,
+   "later_time": "abc",
+   "later_price": 0
+  },
+  "expected": "Hold the battery at 0.000/kWh: around abc its energy will probably be worth more (estimated 0.000/kWh, not published yet)."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.hold_for_expected_price",
+  "args": {
+   "price": 1,
+   "later_time": 42,
+   "later_price": 1
+  },
+  "expected": "Hold the battery at 1.000/kWh: around 42 its energy will probably be worth more (estimated 1.000/kWh, not published yet)."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.hold_for_expected_price",
+  "args": {
+   "price": 2,
+   "later_time": "abc",
+   "later_price": 2
+  },
+  "expected": "Hold the battery at 2.000/kWh: around abc its energy will probably be worth more (estimated 2.000/kWh, not published yet)."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.hold_for_expected_price",
+  "args": {
+   "price": 5,
+   "later_time": 42,
+   "later_price": 5
+  },
+  "expected": "Hold the battery at 5.000/kWh: around 42 its energy will probably be worth more (estimated 5.000/kWh, not published yet)."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.hold_for_expected_price",
+  "args": {
+   "price": 21,
+   "later_time": "abc",
+   "later_price": 21
+  },
+  "expected": "Hold the battery at 21.000/kWh: around abc its energy will probably be worth more (estimated 21.000/kWh, not published yet)."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.hold_for_expected_price",
+  "args": {
+   "price": 1234.5,
+   "later_time": 42,
+   "later_price": 1234.5
+  },
+  "expected": "Hold the battery at 1,234.500/kWh: around 42 its energy will probably be worth more (estimated 1,234.500/kWh, not published yet)."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.hold_for_expected_price",
+  "args": {
+   "price": -3.25,
+   "later_time": "abc",
+   "later_price": -3.25
+  },
+  "expected": "Hold the battery at -3.250/kWh: around abc its energy will probably be worth more (estimated -3.250/kWh, not published yet)."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.hold_for_expected_price",
+  "args": {
+   "price": 0.125,
+   "later_time": 42,
+   "later_price": 0.125
+  },
+  "expected": "Hold the battery at 0.125/kWh: around 42 its energy will probably be worth more (estimated 0.125/kWh, not published yet)."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.hold_for_next_days",
+  "args": {
+   "price": 0
+  },
+  "expected": "Hold the battery at 0.000/kWh: its energy will probably save more in the following days."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.hold_for_next_days",
+  "args": {
+   "price": 1
+  },
+  "expected": "Hold the battery at 1.000/kWh: its energy will probably save more in the following days."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.hold_for_next_days",
+  "args": {
+   "price": 2
+  },
+  "expected": "Hold the battery at 2.000/kWh: its energy will probably save more in the following days."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.hold_for_next_days",
+  "args": {
+   "price": 5
+  },
+  "expected": "Hold the battery at 5.000/kWh: its energy will probably save more in the following days."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.hold_for_next_days",
+  "args": {
+   "price": 21
+  },
+  "expected": "Hold the battery at 21.000/kWh: its energy will probably save more in the following days."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.hold_for_next_days",
+  "args": {
+   "price": 1234.5
+  },
+  "expected": "Hold the battery at 1,234.500/kWh: its energy will probably save more in the following days."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.hold_for_next_days",
+  "args": {
+   "price": -3.25
+  },
+  "expected": "Hold the battery at -3.250/kWh: its energy will probably save more in the following days."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.hold_for_next_days",
+  "args": {
+   "price": 0.125
+  },
+  "expected": "Hold the battery at 0.125/kWh: its energy will probably save more in the following days."
+ },
+ {
+  "lang": "en",
   "key": "planner.battery.hold_for_price",
   "args": {
    "price": 0,
@@ -14171,6 +14315,150 @@
    "soc_pct": 0.125
   },
   "expected": "Akku halten: Er soll um 42 bei 0,1 % sein; das Haus bezieht so lange aus dem Netz."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.hold_for_expected_price",
+  "args": {
+   "price": 0,
+   "later_time": "abc",
+   "later_price": 0
+  },
+  "expected": "Akku halten bei 0,000/kWh: Gegen abc ist seine Energie voraussichtlich mehr wert (geschätzt 0,000/kWh, noch nicht veröffentlicht)."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.hold_for_expected_price",
+  "args": {
+   "price": 1,
+   "later_time": 42,
+   "later_price": 1
+  },
+  "expected": "Akku halten bei 1,000/kWh: Gegen 42 ist seine Energie voraussichtlich mehr wert (geschätzt 1,000/kWh, noch nicht veröffentlicht)."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.hold_for_expected_price",
+  "args": {
+   "price": 2,
+   "later_time": "abc",
+   "later_price": 2
+  },
+  "expected": "Akku halten bei 2,000/kWh: Gegen abc ist seine Energie voraussichtlich mehr wert (geschätzt 2,000/kWh, noch nicht veröffentlicht)."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.hold_for_expected_price",
+  "args": {
+   "price": 5,
+   "later_time": 42,
+   "later_price": 5
+  },
+  "expected": "Akku halten bei 5,000/kWh: Gegen 42 ist seine Energie voraussichtlich mehr wert (geschätzt 5,000/kWh, noch nicht veröffentlicht)."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.hold_for_expected_price",
+  "args": {
+   "price": 21,
+   "later_time": "abc",
+   "later_price": 21
+  },
+  "expected": "Akku halten bei 21,000/kWh: Gegen abc ist seine Energie voraussichtlich mehr wert (geschätzt 21,000/kWh, noch nicht veröffentlicht)."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.hold_for_expected_price",
+  "args": {
+   "price": 1234.5,
+   "later_time": 42,
+   "later_price": 1234.5
+  },
+  "expected": "Akku halten bei 1.234,500/kWh: Gegen 42 ist seine Energie voraussichtlich mehr wert (geschätzt 1.234,500/kWh, noch nicht veröffentlicht)."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.hold_for_expected_price",
+  "args": {
+   "price": -3.25,
+   "later_time": "abc",
+   "later_price": -3.25
+  },
+  "expected": "Akku halten bei -3,250/kWh: Gegen abc ist seine Energie voraussichtlich mehr wert (geschätzt -3,250/kWh, noch nicht veröffentlicht)."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.hold_for_expected_price",
+  "args": {
+   "price": 0.125,
+   "later_time": 42,
+   "later_price": 0.125
+  },
+  "expected": "Akku halten bei 0,125/kWh: Gegen 42 ist seine Energie voraussichtlich mehr wert (geschätzt 0,125/kWh, noch nicht veröffentlicht)."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.hold_for_next_days",
+  "args": {
+   "price": 0
+  },
+  "expected": "Akku halten bei 0,000/kWh: Seine Energie spart in den folgenden Tagen voraussichtlich mehr."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.hold_for_next_days",
+  "args": {
+   "price": 1
+  },
+  "expected": "Akku halten bei 1,000/kWh: Seine Energie spart in den folgenden Tagen voraussichtlich mehr."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.hold_for_next_days",
+  "args": {
+   "price": 2
+  },
+  "expected": "Akku halten bei 2,000/kWh: Seine Energie spart in den folgenden Tagen voraussichtlich mehr."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.hold_for_next_days",
+  "args": {
+   "price": 5
+  },
+  "expected": "Akku halten bei 5,000/kWh: Seine Energie spart in den folgenden Tagen voraussichtlich mehr."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.hold_for_next_days",
+  "args": {
+   "price": 21
+  },
+  "expected": "Akku halten bei 21,000/kWh: Seine Energie spart in den folgenden Tagen voraussichtlich mehr."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.hold_for_next_days",
+  "args": {
+   "price": 1234.5
+  },
+  "expected": "Akku halten bei 1.234,500/kWh: Seine Energie spart in den folgenden Tagen voraussichtlich mehr."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.hold_for_next_days",
+  "args": {
+   "price": -3.25
+  },
+  "expected": "Akku halten bei -3,250/kWh: Seine Energie spart in den folgenden Tagen voraussichtlich mehr."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.hold_for_next_days",
+  "args": {
+   "price": 0.125
+  },
+  "expected": "Akku halten bei 0,125/kWh: Seine Energie spart in den folgenden Tagen voraussichtlich mehr."
  },
  {
   "lang": "de",

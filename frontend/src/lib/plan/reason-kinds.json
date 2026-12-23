@@ -6,6 +6,8 @@
   "planner.battery.full": "state",
   "planner.battery.grid_charge": "action",
   "planner.battery.hold_for_evening": "action",
+  "planner.battery.hold_for_expected_price": "action",
+  "planner.battery.hold_for_next_days": "action",
   "planner.battery.hold_for_price": "action",
   "planner.battery.morning_buffer": "state",
   "planner.battery.prefer_full": "state",

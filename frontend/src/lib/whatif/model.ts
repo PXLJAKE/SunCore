@@ -174,9 +174,13 @@ export function buildRequest(form: WhatIfForm, today: string, registry: readonly
   if (discharge !== null) battery.max_discharge_w = toW(discharge);
   const reserve = form.reservePct;
   if (reserve !== null) battery.reserve_pct = reserve;
-  if (form.gridCharge === 'off') battery.grid_charge = { enabled: false };
+  if (form.gridCharge === 'off') battery.grid_charge = { enabled: false, economic: false };
   if (gridOn) {
-    battery.grid_charge = { enabled: true, max_price: form.gridChargeMaxPrice };
+    battery.grid_charge = {
+      enabled: true,
+      economic: false,
+      max_price: form.gridChargeMaxPrice,
+    };
   }
 
   const request: BacktestRequest = {

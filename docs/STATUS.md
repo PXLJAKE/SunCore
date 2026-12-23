@@ -12,6 +12,18 @@ because no PV surplus, wallbox, heat pump, §14a box or backup switch was availa
 sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
 **Branch:** none open for Phase 8; the next plan PR is 8-D
 
+## Economic grid charging (ADR-0023, 2026-12-23)
+
+Maintainer request, outside the Phase 8 package list. Planner only; the execution on the Kostal is
+a separate ADR (in preparation).
+
+- `GridChargePolicy.economic` and `max_power_w`, step 8 of the wizard; `BatteryBand.
+  grid_charge_target_soc_pct` for the adapters.
+- `planner/outlook.py` (price estimate from 7 days of history, value of the energy left after 48 h),
+  `planner/blocks.py` (contiguous charging), derived evening target capped while prices vary.
+- Open: the rule-based fallback still charges only for a target; the constants are reasoned, a replay
+  over a month of recorded prices is the follow-up. `UNVERIFIED` on hardware.
+
 ## Phase 8 (running)
 
 Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, test lab; 14 PRs).
@@ -196,11 +208,10 @@ Asked for by the maintainer on 2026-12-22/23. Simulator only; nothing was writte
 - "Charge now" on the battery card and `POST`/`DELETE /api/v1/battery/charge`: power, target, end time.
   The permission replaces only the plan and price rules of B3. Optional limit per phase.
 - The wizard suggests adapter and entities from any installed integration.
+- A planned charge hands over the plan's `grid_charge_target_soc_pct` (ADR-0023) as `max_soc_pct`.
 - `UNVERIFIED`: whether the handed-over maximum SoC (1044) ends a forced charge, the inverter's timeout,
   the first charge started by SunCore. Test steps: `docs/user/*/planning-and-battery.md`, "First test".
-- Follow-ups: MQTT entities or a Home Assistant action for the manual charge; the plan's charge
-  target of
-  ADR-0023 (PR 111) as `max_soc_pct`.
+- Follow-ups: MQTT entities or a Home Assistant action for the manual charge.
 
 ## 1.0 candidate (7-P, branch `phase-7/p-release`)
 

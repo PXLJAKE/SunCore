@@ -191,7 +191,8 @@ den Überschuss lieber in Akku und Verbraucher. Ein tatsächliches Abregeln des 
 noch nicht gesteuert.
 
 Die Day-ahead-Preise für morgen werden ab 13:00 Ortszeit erwartet; bis sie da sind, werden spätere
-Stunden ohne Preis mit dem Median gefüllt und gekennzeichnet („mit dem Medianpreis geplant“), und
+Stunden ohne Preis aus derselben Tageszeit der letzten Woche geschätzt (bei weniger als drei Tagen
+Verlauf: der Median der bekannten Preise) und als geschätzt gekennzeichnet, und
 **Netzladen verlässt sich nie auf einen geschätzten oder unbekannten Preis**.
 
 ## 4. Ziele und Strategien
@@ -230,6 +231,8 @@ gelernte Fehler bestimmt die Größe der Puffer: mehr Unsicherheit, größerer P
   plus, bei eingeschaltetem **Bis in den nächsten Tag überbrücken**, die fehlende Energie eines
   schwachen Folgetags (der 48-Stunden-Horizont zeigt sie), auf der gewählten Risikostufe, höchstens
   bis zu deinem maximalen Ladestand. Er liegt nie unter deinem eigenen Ziel.
+  **Solange dein Preis schwankt**, entscheidet er nur, ob der Akku oder die Verbraucher den Überschuss
+  bekommen. Ob Energie zurückgehalten oder gekauft wird, ist dann eine Frage des Preises.
 - **Dein Ziel.** Das Ziel **Batterie zu einer Uhrzeit auf einen Ziel-Ladestand bringen**
   (Schritt 8) ist eine **Untergrenze**: Der Plan hält den Akku zu dieser Zeit mindestens auf diesem
   Ladestand, und der Echtzeit-Regler hält den Akku vorn, solange er darunter liegt. Der Plan kann
@@ -260,16 +263,30 @@ gleich teuren Plänen wählt. **0** bedeutet reine Kosten.
 **Standardmäßig aus.** In Schritt 8, **Laden aus dem Netz**, wirkt **Laden des Akkus aus dem Netz
 erlauben** nur zusammen mit mindestens einer Regel:
 
+- **Automatisch: nur laden, wenn es sich lohnt** (Standard, sobald du es erlaubst): Die Preise
+  entscheiden, siehe unten. Bei einem festen Preis lädt es nie aus dem Netz.
 - einer **Preisgrenze** („nur bei einem Bezugspreis bis höchstens … laden“) und/oder
 - einem **Wochenplan** (Zeitfenster, in denen Laden erlaubt ist; **Mit dem Nachtfenster
   22:00–06:00 füllen** gibt dir einen Anfang). Sind beide gesetzt, müssen beide erfüllt sein.
 
-Bei einem **dynamischen Tarif** kommt eine dritte Regel dazu, der **Preisabstand**: SunCore lädt
+Eine Preisgrenze oder ein Wochenplan schränkt die Automatik weiter ein. **Ladeleistung aus dem Netz**
+begrenzt die Leistung; leer bedeutet die Ladegrenze des Akkus.
+
+Bei einem **dynamischen Tarif** gilt immer eine weitere Regel, der **Preisabstand**: SunCore lädt
 nur, wenn ein späterer Preis hoch genug über dem Ladepreis liegt (plus Verschleißkosten und einem
 Aufschlag von etwa 3 ct je kWh), um die Verluste zu bezahlen. **Ohne bekannten Preis lädt SunCore
 nie aus dem Netz**, und es braucht deine **Anschlussgrenze für Bezug** (Schritt 3), damit es den
 Anschluss nie überschreiten kann. Geladen wird nur in Intervallen, die der Plan erlaubt, und der
 aktuelle Preis wird bei der Ausführung noch einmal geprüft.
+
+**Wie viel, und wann wird der Akku zurückgehalten?** Der Plan kauft nur die Energie, die später mehr
+spart, als sie gekostet hat, nach rund 10 % Verlusten, Verschleiß und Aufschlag, und er rechnet den
+Solarstrom ein, der dazwischen erwartet wird. Beispiel: Energie für 19 ct muss Bezug über etwa 29 ct
+ersetzen. Gespeicherte Energie wird gehalten, solange das Haus zu einem Preis beziehen kann, der nicht
+höher ist als das, was die Energie später spart, auch wenn das erst übermorgen ist. Auch die Tage nach
+dem 48-Stunden-Plan zählen: Kommt Sonne, darf der Akku leer werden; kommen dunkle Tage, behält der
+Plan Energie für die teuren Stunden. Geladen wird in einem Block je günstiger Phase, und der Plan nennt
+den Ladestand, bei dem er endet.
 
 Ob dein Wechselrichter tatsächlich zum Laden aufgefordert werden kann, ist eine Frage des Adapters,
 siehe [Abschnitt 7](#7-adapter). Beim Kostal Plenticore geht es über die Integration „Kostal

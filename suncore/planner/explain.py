@@ -11,7 +11,9 @@ free text (keys in :mod:`suncore.planner.reasons`, all in the en/de catalogues):
   best known later price and its time (the spread the rule compared);
 * a held battery while the house imports (``discharge_lock``): ``hold_for_evening`` when a
   later evening/user target is binding, else ``hold_for_price`` with the later, higher import
-  price the energy is kept for;
+  price the energy is kept for; ``hold_for_expected_price`` when that price is only estimated
+  (not published yet) and ``hold_for_next_days`` when the energy is worth more after the plan's
+  horizon (ADR-0023);
 * devices: ``planner.device.surplus`` (planned on PV surplus) or ``planner.device.throttled``
   (a binding battery target takes the surplus first);
 * export: ``planner.export.negative_price_avoided`` (export price <= 0 and surplus kept in
@@ -24,6 +26,7 @@ Times in reason arguments are local ``HH:MM`` of the inputs' zone.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, tzinfo
 from typing import Final
@@ -140,7 +143,10 @@ def slot_facts(inputs: PlannerInputs, econ: Economics, schedule: Schedule) -> li
             possible = min(deficit, battery.max_discharge_w, room_w)
             lock = schedule.discharge_w(t) < possible - EPS_W
             if lock:
-                hold = next((g for g, b in pending if b and g.kind in HOLD_KINDS), None)
+                hold = next(
+                    (g for g, b in pending if b and g.kind in HOLD_KINDS and not g.orders_only),
+                    None,
+                )
         priority: float | None = None
         if buffer_open and battery is not None and buffer_goal is not None:
             if t > buffer_goal[1]:
@@ -162,16 +168,46 @@ def _best_later(inputs: PlannerInputs, t: int) -> tuple[float, int] | None:
     return best
 
 
-def _later_use(inputs: PlannerInputs, schedule: Schedule, t: int) -> tuple[float, int] | None:
+def _later_use(
+    prices: Sequence[float | None], schedule: Schedule, t: int
+) -> tuple[float, int] | None:
     """The most expensive later slot in which the battery serves the house."""
     best: tuple[float, int] | None = None
-    for tau in range(t + 1, inputs.n):
-        price = inputs.import_known[tau]
-        # Only real prices are cited, never a median stand-in (review m5).
+    for tau in range(t + 1, schedule.n):
+        price = prices[tau]
         used = schedule.battery_load_w[tau] > EPS_W and price is not None
         if used and price is not None and (best is None or price > best[0]):
             best = (price, tau)
     return best
+
+
+def _hold_reason(inputs: PlannerInputs, schedule: Schedule, t: int) -> Reason:
+    """Why a lock without a binding target holds the energy: a published later price, else an
+    estimated one (named as such, review m5), else the days after the horizon."""
+    price = inputs.import_price[t]
+    for key, prices in (
+        (rk.HOLD_FOR_PRICE, inputs.import_known),
+        (rk.HOLD_FOR_EXPECTED_PRICE, inputs.import_price),
+    ):
+        use = _later_use(prices, schedule, t)
+        if use is not None and use[0] > price:
+            return Reason(
+                key=key,
+                args={
+                    "price": round(price, 4),
+                    "later_price": round(use[0], 4),
+                    "later_time": _hhmm(inputs.starts[use[1]], inputs.tz),
+                },
+            )
+    return Reason(key=rk.HOLD_FOR_NEXT_DAYS, args={"price": round(price, 4)})
+
+
+def grid_charge_end(schedule: Schedule, t: int) -> int:
+    """The last slot of the block of grid charging that contains ``t``."""
+    end = t
+    while end + 1 < schedule.n and schedule.grid_charge_w[end + 1] > EPS_W:
+        end += 1
+    return end
 
 
 def interval_reasons(  # noqa: PLR0912, PLR0915 - one branch per rule of the module doc
@@ -212,7 +248,7 @@ def interval_reasons(  # noqa: PLR0912, PLR0915 - one branch per rule of the mod
                 key=rk.GRID_CHARGE,
                 args={
                     "from": _pct(inputs, prev),
-                    "to": _pct(inputs, schedule.soc_wh[t]),
+                    "to": _pct(inputs, schedule.soc_wh[grid_charge_end(schedule, t)]),
                     "price": round(price, 4),
                     "later_price": round(price if later is None else later[0], 4),
                     "later_time": _hhmm(inputs.starts[t if later is None else later[1]], tz),
@@ -231,18 +267,7 @@ def interval_reasons(  # noqa: PLR0912, PLR0915 - one branch per rule of the mod
                 )
             )
         else:
-            use = _later_use(inputs, schedule, t)
-            price = inputs.import_price[t]
-            out.append(
-                Reason(
-                    key=rk.HOLD_FOR_PRICE,
-                    args={
-                        "price": round(price, 4),
-                        "later_price": round(price if use is None else use[0], 4),
-                        "later_time": _hhmm(inputs.starts[t if use is None else use[1]], tz),
-                    },
-                )
-            )
+            out.append(_hold_reason(inputs, schedule, t))
     elif schedule.battery_load_w[t] > EPS_W:
         out.append(
             Reason(
@@ -362,4 +387,4 @@ def interval_reasons(  # noqa: PLR0912, PLR0915 - one branch per rule of the mod
     return tuple(out)
 
 
-__all__ = ["SlotFacts", "interval_reasons", "slot_facts"]
+__all__ = ["SlotFacts", "grid_charge_end", "interval_reasons", "slot_facts"]
