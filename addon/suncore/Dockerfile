@@ -12,7 +12,7 @@ ARG BUILD_FROM=ghcr.io/home-assistant/base-python:3.13-alpine3.24
 # node:22-alpine = 22.23.3-alpine, pushed 2026-09-23, digest looked up on Docker Hub
 # 2026-10-12. Bump the digest deliberately (Renovate/Dependabot or by hand).
 # ---------------------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 AS frontend
+FROM --platform=$BUILDPLATFORM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS frontend
 
 WORKDIR /src/frontend
 # Dependencies first (layer cache); .npmrc carries legacy-peer-deps.
