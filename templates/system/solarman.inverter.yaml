@@ -1,0 +1,60 @@
+# yaml-language-server: $schema=../schema/system.schema.json
+# Inverters behind a Solarman logger (Deye, Sunsynk and others) through the HACS integration
+# `solarman` (davidrapan). The sensors come from an inverter definition file, so names and signs
+# can differ per model: the wizard asks the user to check both signs.
+id: solarman.inverter
+kind: system
+schema_version: 1
+name: template.solarman.inverter.name
+brand: "Solarman (Deye, Sunsynk, Sofar …)"
+source:
+  - title: "davidrapan/ha-solarman deye_p3.yaml and entity.py (translation key = slug of the name)"
+    url: "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_p3.yaml"
+    date: 2026-12-23
+  - title: "evcc deye-hybrid-3p.yaml (625 and 590 used unscaled: + import, + discharging)"
+    url: "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/deye-hybrid-3p.yaml"
+    date: 2026-12-23
+tested_with: []
+capabilities: []
+unverified:
+  - "Read from source only; no installation has confirmed it."
+  - "Signs follow the Deye three-phase registers; other inverter definitions may count the other way."
+roles:
+  grid_power:
+    matcher:
+      domain: sensor
+      platforms: [solarman]
+      device_class: power
+      units: [W, kW]
+      translation_key: grid_power
+    sign_verified: false
+  pv_power:
+    matcher:
+      domain: sensor
+      platforms: [solarman]
+      device_class: power
+      units: [W, kW]
+      translation_key: pv_power
+  battery_power:
+    matcher:
+      domain: sensor
+      platforms: [solarman]
+      device_class: power
+      units: [W, kW]
+      translation_key: battery_power
+    invert_sign: true
+    sign_verified: false
+  battery_soc:
+    matcher:
+      domain: sensor
+      platforms: [solarman]
+      device_class: battery
+      units: ["%"]
+      translation_key: battery
+  house_power:
+    matcher:
+      domain: sensor
+      platforms: [solarman]
+      device_class: power
+      units: [W, kW]
+      translation_key: load_power

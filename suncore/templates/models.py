@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Template schema v1 (ADR-0006): Pydantic models for the four template kinds.
+"""Template schema v1 (ADR-0006): Pydantic models for the template kinds.
 
 Templates are declarative YAML. They never contain entity ids: entities are found
 through role matchers (domain, platform, device class, units, translation key, state
@@ -71,7 +71,7 @@ SCHEMA_VERSION: Final = 1
 VERSION_PATTERN: Final = r"^\d+(\.\d+)*((a|b|rc)\d+)?(\.post\d+)?(\.dev\d+)?$"
 """PEP 440 subset accepted for ``min_app_version`` (no epochs, no local versions)."""
 
-TemplateKind = Literal["device", "tariff", "forecast", "region", "battery", "inverter"]
+TemplateKind = Literal["device", "tariff", "forecast", "region", "battery", "inverter", "system"]
 TEMPLATE_KINDS: Final[tuple[TemplateKind, ...]] = (
     "device",
     "tariff",
@@ -79,6 +79,7 @@ TEMPLATE_KINDS: Final[tuple[TemplateKind, ...]] = (
     "region",
     "battery",
     "inverter",
+    "system",
 )
 
 Slug = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*$", max_length=48)]
@@ -1172,13 +1173,112 @@ class InverterTemplate(TemplateHeader):
         )
 
 
+SystemRoleName = Literal[
+    "grid_power",
+    "grid_import_power",
+    "grid_export_power",
+    "grid_energy_import",
+    "grid_energy_export",
+    "pv_power",
+    "battery_power",
+    "battery_soc",
+    "house_power",
+]
+"""Site roles a ``system`` template can describe (keys of ``suncore.ha.detect.SITE_ROLES``)."""
+
+SIGNED_SYSTEM_ROLES: Final[frozenset[str]] = frozenset({"grid_power", "battery_power"})
+"""Roles whose sensor has a direction; the others are never negative."""
+
+_SYSTEM_ROLE_CLASS: Final[dict[str, str]] = {
+    "grid_energy_import": "energy",
+    "grid_energy_export": "energy",
+    "battery_soc": "battery",
+}
+"""Device class a role's matcher has to ask for (``power`` for every other role)."""
+
+
+class SystemRole(_Frozen):
+    """How one site role looks in an integration.
+
+    ``invert_sign`` is what the site configuration needs for this sensor (SunCore: grid + =
+    import, battery + = charging). ``sign_verified`` is false when no source confirms the
+    direction; the wizard then asks the user to check it. ``only_without_battery``: the PV
+    sensor includes battery power, so it is only offered when the integration has no battery.
+    """
+
+    matcher: EntityMatcher
+    invert_sign: bool = False
+    sign_verified: bool = True
+    only_without_battery: bool = False
+
+
+class SystemTemplate(TemplateHeader):
+    """The sensors of a PV system as one integration provides them (kind ``system``).
+
+    Read side only: it tells the wizard which entities are the grid, PV and battery sensors and
+    which direction they count in. It never controls anything and declares no capabilities.
+    Every matched ``pv_power`` entity is a PV array of its own; every other role must match
+    exactly one entity to be suggested.
+    """
+
+    kind: Literal["system"]
+    brand: Text
+    """Proper name shown to the user (``Fronius``); never translated."""
+    roles: dict[SystemRoleName, SystemRole]
+
+    @model_validator(mode="after")
+    def _system(self) -> Self:
+        if "." not in self.id:
+            msg = "id: must be `<vendor>.<model>`"
+            raise ValueError(msg)
+        if not self.roles:
+            msg = "roles: at least one role is required"
+            raise ValueError(msg)
+        if self.capabilities:
+            msg = "capabilities: a system template only reads, leave the list empty"
+            raise ValueError(msg)
+        if ("grid_import_power" in self.roles) != ("grid_export_power" in self.roles):
+            msg = "roles: `grid_import_power` and `grid_export_power` belong together"
+            raise ValueError(msg)
+        for name, role in self.roles.items():
+            self._role(name, role)
+        return self
+
+    def _role(self, name: str, role: SystemRole) -> None:
+        matcher = role.matcher
+        wanted = _SYSTEM_ROLE_CLASS.get(name, "power")
+        if matcher.domain != "sensor" or matcher.device_class != wanted:
+            msg = f"roles.{name}: needs `domain: sensor` and `device_class: {wanted}`"
+            raise ValueError(msg)
+        if matcher.platforms is None:
+            msg = f"roles.{name}: `platforms` is required (a template describes one integration)"
+            raise ValueError(msg)
+        if (
+            matcher.translation_key is None
+            and matcher.translation_key_pattern is None
+            and matcher.entity_id_pattern is None
+        ):
+            msg = f"roles.{name}: needs a translation key or an entity id pattern"
+            raise ValueError(msg)
+        if name not in SIGNED_SYSTEM_ROLES and (role.invert_sign or not role.sign_verified):
+            msg = f"roles.{name}: this role has no sign"
+            raise ValueError(msg)
+        if not role.sign_verified and not self.unverified:
+            msg = f"roles.{name}: explain the unconfirmed sign in `unverified`"
+            raise ValueError(msg)
+        if role.only_without_battery and name != "pv_power":
+            msg = f"roles.{name}: `only_without_battery` belongs to `pv_power`"
+            raise ValueError(msg)
+
+
 Template = Annotated[
     DeviceTemplate
     | TariffTemplate
     | ForecastTemplate
     | RegionTemplate
     | BatteryTemplate
-    | InverterTemplate,
+    | InverterTemplate
+    | SystemTemplate,
     Field(discriminator="kind"),
 ]
 """Discriminated union on ``kind``."""
@@ -1191,6 +1291,7 @@ TEMPLATE_ADAPTER: Final[
         | RegionTemplate
         | BatteryTemplate
         | InverterTemplate
+        | SystemTemplate
     ]
 ] = TypeAdapter(Template)
 
@@ -1201,6 +1302,7 @@ KIND_MODELS: Final[dict[str, type[BaseModel]]] = {
     "region": RegionTemplate,
     "battery": BatteryTemplate,
     "inverter": InverterTemplate,
+    "system": SystemTemplate,
 }
 
 __all__ = [
@@ -1211,6 +1313,7 @@ __all__ = [
     "PRICE_UNIT_PATTERN",
     "REGION_ID_PATTERN",
     "SCHEMA_VERSION",
+    "SIGNED_SYSTEM_ROLES",
     "TEMPLATE_ADAPTER",
     "TEMPLATE_ID_PATTERN",
     "TEMPLATE_KINDS",
@@ -1241,6 +1344,9 @@ __all__ = [
     "SeriesFields",
     "SeriesSource",
     "SourceRef",
+    "SystemRole",
+    "SystemRoleName",
+    "SystemTemplate",
     "TariffTemplate",
     "Template",
     "TemplateHeader",

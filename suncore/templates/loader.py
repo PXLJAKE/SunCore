@@ -27,6 +27,7 @@ from suncore.templates.models import (
     ForecastTemplate,
     InverterTemplate,
     RegionTemplate,
+    SystemTemplate,
     TariffTemplate,
     Template,
 )
@@ -88,6 +89,9 @@ class TemplateCatalog:
     def inverters(self) -> list[InverterTemplate]:
         return [t for t in self.of_kind("inverter") if isinstance(t, InverterTemplate)]
 
+    def systems(self) -> list[SystemTemplate]:
+        return [t for t in self.of_kind("system") if isinstance(t, SystemTemplate)]
+
 
 def _format_validation(exc: ValidationError) -> str:
     parts = []
@@ -106,6 +110,7 @@ def _is_union_tag(part: str | int) -> bool:
         "RegionTemplate",
         "BatteryTemplate",
         "InverterTemplate",
+        "SystemTemplate",
     }
 
 

@@ -15,8 +15,35 @@ a template only tested in the simulator has never run against real hardware.
 - **Shiftable programs behind a smart plug:** add a Home Assistant automation that switches
   the plug on when it has been off for many hours, in case SunCore is not running while it
   waits (see [Surplus control](surplus-control.md), "Shiftable programs").
+- **PV systems (sensors)** only read: they let the setup wizard suggest the grid, PV and battery
+  sensors of an integration with the right sign. Any other integration works too, you choose
+  its sensors yourself (see [PV systems and Modbus](pv-systems.md)).
 - Your own templates (in `/data/templates`) are not listed here. To add a device see
   [Contribute a device template](device-templates.md).
+
+## PV systems (sensors)
+
+| Id | Kind | Name | Integration / platforms | Capabilities | Tested with | Unverified |
+| --- | --- | --- | --- | --- | --- | --- |
+| `e3dc.rscp` | system | E3/DC home power station (RSCP) | `e3dc_rscp` | – | not tested on hardware | 1 |
+| `enphase.envoy` | system | Enphase IQ Gateway | `enphase_envoy` | – | not tested on hardware | 2 |
+| `foxess.modbus` | system | FoxESS inverter (Modbus) | `foxess_modbus` | – | not tested on hardware | 2 |
+| `fronius.solar` | system | Fronius (Solar API) | `fronius` | – | not tested on hardware | 1 |
+| `goodwe.inverter` | system | GoodWe inverter | `goodwe` | – | not tested on hardware | 2 |
+| `huawei.solar` | system | Huawei SUN2000 / LUNA2000 | `huawei_solar` | – | not tested on hardware | 2 |
+| `kostal.plenticore_rest` | system | KOSTAL PLENTICORE (REST) | `kostal_plenticore` | – | not tested on hardware | 1 |
+| `kostal.sunspec` | system | KOSTAL PLENTICORE (Modbus/SunSpec) | `sunspec`, `sunspec2` | – | not tested on hardware | 2 |
+| `senec.home` | system | SENEC.Home | `senec` | – | not tested on hardware | 1 |
+| `sigenergy.local` | system | Sigenergy SigenStor (Modbus) | `sigen` | – | not tested on hardware | 2 |
+| `sma.solar` | system | SMA inverter | `sma` | – | not tested on hardware | 2 |
+| `solaredge.modbus_multi` | system | SolarEdge (Modbus Multi) | `solaredge_modbus_multi` | – | not tested on hardware | 3 |
+| `solarman.inverter` | system | Inverter with Solarman logger (Deye, Sunsynk, Sofar …) | `solarman` | – | not tested on hardware | 2 |
+| `solax.modbus` | system | SolaX inverter (Modbus) | `solax_modbus` | – | not tested on hardware | 3 |
+| `sonnen.battery` | system | sonnenBatterie | `sonnenbatterie` | – | not tested on hardware | 2 |
+| `sungrow.modbus` | system | Sungrow hybrid inverter (Modbus) | `sungrow_modbus` | – | not tested on hardware | 1 |
+| `tesla.energy_site` | system | Tesla energy site (cloud) | `tesla_fleet`, `teslemetry` | – | not tested on hardware | 2 |
+| `tesla.powerwall` | system | Tesla Powerwall (local gateway) | `powerwall` | – | not tested on hardware | 1 |
+| `victron.gx` | system | Victron GX | `victron_gx` | – | not tested on hardware | 2 |
 
 ## Devices
 

@@ -1,0 +1,64 @@
+# yaml-language-server: $schema=../schema/system.schema.json
+# SolaX inverters through the HACS integration `solax_modbus`. The import/export pair is used
+# instead of "Grid Feed-in Power" because its two directions are unambiguous.
+id: solax.modbus
+kind: system
+schema_version: 1
+name: template.solax.modbus.name
+brand: "SolaX"
+source:
+  - title: "wills106/homeassistant-solax-modbus plugin_solax.py (pv_power_total, grid_import, grid_export, battery_power_charge, battery_capacity, house_load)"
+    url: "https://github.com/wills106/homeassistant-solax-modbus/blob/main/custom_components/solax_modbus/plugin_solax.py"
+    date: 2026-12-23
+  - title: "evcc solax.yaml (0x0016 Batpower_Charge scaled by -1: + charging)"
+    url: "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/solax.yaml"
+    date: 2026-12-23
+tested_with: []
+capabilities: []
+unverified:
+  - "Read from source only; no installation has confirmed it."
+  - "The entities have no translation key; they are matched by entity id, so renamed ones are not recognised."
+  - "The integration's plugins for other brands (Solis, Growatt, Sofar) were not checked for the same names and signs."
+roles:
+  grid_import_power:
+    matcher:
+      domain: sensor
+      platforms: [solax_modbus]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\.(.+_)?grid_import'
+  grid_export_power:
+    matcher:
+      domain: sensor
+      platforms: [solax_modbus]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\.(.+_)?grid_export'
+  pv_power:
+    matcher:
+      domain: sensor
+      platforms: [solax_modbus]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\.(.+_)?pv_power_total'
+  battery_power:
+    matcher:
+      domain: sensor
+      platforms: [solax_modbus]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\.(.+_)?battery_power_charge'
+  battery_soc:
+    matcher:
+      domain: sensor
+      platforms: [solax_modbus]
+      device_class: battery
+      units: ["%"]
+      entity_id_pattern: 'sensor\.(.+_)?battery_capacity'
+  house_power:
+    matcher:
+      domain: sensor
+      platforms: [solax_modbus]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\.(.+_)?house_load'

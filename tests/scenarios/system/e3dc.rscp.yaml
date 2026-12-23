@@ -1,0 +1,18 @@
+template: e3dc.rscp
+sim_scenario: summer_day
+# States as the integration reports them; with the template's signs the flows add up to `house_w`.
+extra_entities:
+  - { entity_id: sensor.s10x_consumption_from_grid, platform: e3dc_rscp, device_class: power, unit: "kW", translation_key: grid-consumption, state: "0.05" }
+  - { entity_id: sensor.s10x_export_to_grid, platform: e3dc_rscp, device_class: power, unit: "kW", translation_key: grid-production, state: "0" }
+  - { entity_id: sensor.s10x_solar_production, platform: e3dc_rscp, device_class: power, unit: "kW", translation_key: solar-production, state: "2.5" }
+  - { entity_id: sensor.s10x_battery_net_change, platform: e3dc_rscp, device_class: power, unit: "kW", translation_key: battery-netchange, state: "1.35" }
+  - { entity_id: sensor.s10x_state_of_charge, platform: e3dc_rscp, device_class: battery, unit: "%", translation_key: soc, state: "90" }
+  - { entity_id: sensor.s10x_house_consumption, platform: e3dc_rscp, device_class: power, unit: "kW", translation_key: house-consumption, state: "1.2" }
+roles: {}
+house_w: 1200
+suggestions:
+  grid.import_power: { entity: sensor.s10x_consumption_from_grid, invert: false }
+  grid.export_power: { entity: sensor.s10x_export_to_grid, invert: false }
+  pv.0.power: { entity: sensor.s10x_solar_production, invert: false }
+  battery.power: { entity: sensor.s10x_battery_net_change, invert: false }
+  battery.soc: { entity: sensor.s10x_state_of_charge, invert: false }

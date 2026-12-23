@@ -1,0 +1,21 @@
+template: kostal.sunspec
+sim_scenario: summer_day
+# States as the integration reports them; with the template's signs the flows add up to `house_w`.
+extra_entities:
+  - { entity_id: sensor.kostal_plenticore_meter_three_phase_wye_watts, platform: sunspec2, device_class: power, unit: "W", state: "15" }
+  - { entity_id: sensor.kostal_plenticore_meter_three_phase_wye_total_watt_hours_imported, platform: sunspec2, device_class: energy, unit: "Wh", state: "5000000" }
+  - { entity_id: sensor.kostal_plenticore_meter_three_phase_wye_total_watt_hours_exported, platform: sunspec2, device_class: energy, unit: "Wh", state: "9000000" }
+  - { entity_id: sensor.kostal_plenticore_mppt_module_0_dc_power, platform: sunspec2, device_class: power, unit: "W", state: "694" }
+  - { entity_id: sensor.kostal_plenticore_mppt_module_1_dc_power, platform: sunspec2, device_class: power, unit: "W", state: "1165" }
+  - { entity_id: sensor.kostal_plenticore_battery_base_total_power, platform: sunspec2, device_class: power, unit: "W", state: "-681" }
+  - { entity_id: sensor.kostal_plenticore_battery_base_state_of_charge, platform: sunspec2, device_class: battery, unit: "%", state: "11" }
+roles: {}
+house_w: 1193
+suggestions:
+  grid.power: { entity: sensor.kostal_plenticore_meter_three_phase_wye_watts, invert: false }
+  grid.energy_import: { entity: sensor.kostal_plenticore_meter_three_phase_wye_total_watt_hours_imported, invert: false }
+  grid.energy_export: { entity: sensor.kostal_plenticore_meter_three_phase_wye_total_watt_hours_exported, invert: false }
+  pv.0.power: { entity: sensor.kostal_plenticore_mppt_module_0_dc_power, invert: false }
+  pv.1.power: { entity: sensor.kostal_plenticore_mppt_module_1_dc_power, invert: false }
+  battery.power: { entity: sensor.kostal_plenticore_battery_base_total_power, invert: true }
+  battery.soc: { entity: sensor.kostal_plenticore_battery_base_state_of_charge, invert: false }

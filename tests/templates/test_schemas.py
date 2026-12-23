@@ -60,6 +60,7 @@ def test_schema_shape(gen: ModuleType) -> None:
         "region.schema.json",
         "battery.schema.json",
         "inverter.schema.json",
+        "system.schema.json",
         "template.schema.json",
     }
     union = json.loads(files["template.schema.json"])

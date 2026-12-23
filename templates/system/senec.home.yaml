@@ -1,0 +1,54 @@
+# yaml-language-server: $schema=../schema/system.schema.json
+# SENEC.Home storage systems through the HACS integration `senec` (local lala.cgi).
+id: senec.home
+kind: system
+schema_version: 1
+name: template.senec.home.name
+brand: "SENEC"
+source:
+  - title: "marq24/ha-senec-v3 const.py and sensor.py (translation key = sensor key)"
+    url: "https://github.com/marq24/ha-senec-v3/blob/master/custom_components/senec/const.py"
+    date: 2026-12-23
+  - title: "evcc senec-home.yaml (GUI_GRID_POW used unscaled: + import; GUI_BAT_DATA_POWER scaled by -1: + charging)"
+    url: "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/senec-home.yaml"
+    date: 2026-12-23
+tested_with: []
+capabilities: []
+unverified:
+  - "Read from source only; no installation has confirmed it."
+roles:
+  grid_power:
+    matcher:
+      domain: sensor
+      platforms: [senec]
+      device_class: power
+      units: [W, kW]
+      translation_key: grid_state_power
+  pv_power:
+    matcher:
+      domain: sensor
+      platforms: [senec]
+      device_class: power
+      units: [W, kW]
+      translation_key: solar_generated_power
+  battery_power:
+    matcher:
+      domain: sensor
+      platforms: [senec]
+      device_class: power
+      units: [W, kW]
+      translation_key: battery_state_power
+  battery_soc:
+    matcher:
+      domain: sensor
+      platforms: [senec]
+      device_class: battery
+      units: ["%"]
+      translation_key: battery_charge_percent
+  house_power:
+    matcher:
+      domain: sensor
+      platforms: [senec]
+      device_class: power
+      units: [W, kW]
+      translation_key: house_power

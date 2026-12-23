@@ -31,7 +31,8 @@ is welcome; a template that pretends is not.
 ## File and location
 
 `templates/<kind>/<vendor>.<model>.yaml`, with `<kind>` one of `device`,
-`tariff`, `forecast`, `region`. The file name is the `id` plus `.yaml`; the
+`tariff`, `forecast`, `region`, `system` (sensors of a PV integration). The
+file name is the `id` plus `.yaml`; the
 id is lowercase `<vendor>.<model>` (regions use the country code, for
 example `de`). Start the file with the schema header so your editor
 validates while you type:

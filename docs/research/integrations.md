@@ -575,6 +575,36 @@ writes it over REST and a failed write is swallowed (read back). Still `UNVERIFI
 limits the export or the AC output (PR 6-G judges it like an AC limit until the verification
 test) and whether it survives an inverter restart.
 
+## PV system sensors (read 2026-12-23)
+
+Signs as each integration reports them; SunCore wants grid + = import and battery + = charging.
+Evidence is in the `source` list of each `templates/system/<id>.yaml`. evcc (MIT) meter templates
+(grid + = import, battery + = discharging) served as a second source for register signs.
+
+| Integration | Grid | Battery | Notes |
+| --- | --- | --- | --- |
+| `fronius` | `power_grid` + import | `power_battery` + discharge | both disabled by default; import/export and charge/discharge pairs enabled |
+| `enphase_envoy` | `net_consumption` + import | `battery_discharge` + discharge | need CTs |
+| `powerwall` | site + import | battery + discharge | cloud variants: sign not stated |
+| `sma` | pair `metering_power_absorbed`/`_supplied` | pair only | `grid_power` is the inverter output |
+| `huawei_solar` | register 37113 + export | 37765 + charging | |
+| `sungrow_modbus` | `meter_active_power` + import | `battery_power` + discharge | from its Energy dashboard guide |
+| `goodwe` | `active_power` + export | `pbattery1` + discharge | from the library's house formula |
+| `solax_modbus` | pair; `measured_power` ambiguous in its own comments | `battery_power_charge` + charging | pair used |
+| `solaredge_modbus_multi` | meter + export | + charging | inverter DC power includes the battery |
+| `foxess_modbus` | `grid_ct` + export | `invbatpower` + discharge | |
+| `victron_gx` | + import | + charging | |
+| `e3dc_rscp` | `grid-netchange` + import | `battery-netchange` + charging | both disabled by default |
+| `senec` | + import | + charging | |
+| `sonnenbatterie` | + export | + discharge | |
+| `sigen` | + import | + charging | |
+| `solarman` (Deye) | + import | + discharge | depends on the definition file |
+| `kostal_plenticore` | + import | + discharge | hourly means of one plant: home = solar + grid + battery |
+| `sunspec`/`sunspec2` on KOSTAL | + import | + discharge | the SunSpec meter sign differs per vendor |
+
+Cloud integrations `solaredge` and `growatt_server` are left out: too slow, and `solaredge`
+reports unsigned power.
+
 ## Summary: Phase 4 interfaces and consequences for the adapters
 
 | Interface | Verified? | Source (repo@ref path) | Consequence for the adapter |
