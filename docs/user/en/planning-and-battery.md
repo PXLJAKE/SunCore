@@ -191,6 +191,29 @@ of history: the median of the known prices) and marked as estimated, and
 All of this is set in step 5 (**Battery**: sections **Battery model for the planner** and
 **Strategy**) and step 8 (**Priorities and goals**).
 
+### Quick setting
+
+At the top of step 8 one choice sets the single controls at once. It applies once you save, and
+nothing changes as long as you choose nothing.
+
+| Profile | Strategy | Grid charging | Self-sufficiency weight | Reserve |
+| --- | --- | --- | --- | --- |
+| **Economical** (recommended) | Self-consumption | automatic, when it pays | 0.01 | unchanged |
+| **Self-consumption** | Self-consumption | off | 0.5 | unchanged |
+| **Reserve** | Keep the battery as full as possible | automatic, when it pays | 0.01 | at least 30% |
+
+**Economical** and **Self-consumption** switch off your own battery target by a time. **Economical**
+and **Reserve** clear the price level and the schedule of grid charging, so that the prices alone
+decide. When you leave **Reserve**, a reserve of 30% returns to the value before it, or to the default
+(the minimum charge of the battery, or 10%) once it was saved. The order of the devices, the charging
+power and the risk level stay. If you change one of these controls afterwards, it says **Own settings**.
+
+**Feed in or store?** The plan compares both. Storing pays while the feed-in tariff is below the
+import price less losses and wear. Where feeding in is worth more, **Economical** plans to feed in and
+**Self-consumption** stores anyway. So far this is only in the plan: SunCore does not keep the battery
+from charging yet. House and devices always get solar power before the grid, and the battery never
+feeds into the grid.
+
 ### Risk level
 
 Forecasts are wrong sometimes, and the battery should not run empty because of it. The **risk

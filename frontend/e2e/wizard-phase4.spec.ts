@@ -188,6 +188,34 @@ test('step 8: grid-charge policy with price level and schedule, autarky weight',
   expect(battery.autarky_weight_per_kwh).toBe(0.02);
 });
 
+test('step 8: a quick profile sets the controls, is stored and gives way to own settings', async ({
+  page,
+  request,
+}) => {
+  await openStep(page, 'priorities');
+  const profiles = page.getByTestId('profiles');
+  await profiles.getByRole('radio', { name: /^Economical/ }).check();
+  await expect(page.getByTestId('gc-enable')).toBeChecked();
+  await profiles.getByRole('radio', { name: 'Self-consumption' }).check();
+  await expect(page.getByTestId('gc-enable')).not.toBeChecked();
+  await profiles.getByRole('radio', { name: 'Reserve' }).check();
+  await expect(page.getByTestId('profile-state')).toContainText('30%');
+  await expectNoAxeViolations(page);
+  await next(page).click();
+  await expect(page).toHaveURL(/#\/setup\/mode$/);
+  const battery = await get(request, 'battery');
+  expect(battery).toMatchObject({
+    strategy: 'prefer_full',
+    model: { reserve_pct: 30 },
+    grid_charge: { enabled: true, economic: true, max_price: null, schedule: null },
+  });
+  await openStep(page, 'priorities');
+  await expect(profiles.getByRole('radio', { name: 'Reserve' })).toBeChecked();
+  await page.getByTestId('gc-enable').uncheck();
+  await expect(page.getByTestId('profile-state')).toContainText('Own settings');
+  await expect(profiles.getByRole('radio', { checked: true })).toHaveCount(0);
+});
+
 test('step 8: grid charging without a rule is refused by the step', async ({ page }) => {
   await openStep(page, 'priorities');
   await page.getByTestId('gc-enable').check();
