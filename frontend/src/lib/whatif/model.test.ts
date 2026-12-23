@@ -105,10 +105,17 @@ describe('buildRequest', () => {
     f.importPrice = 0.31;
     f.exportPrice = 0.08;
     const { request } = buildRequest(f, TODAY, []);
-    expect(request?.battery?.grid_charge).toEqual({ enabled: true, max_price: 0.12 });
+    expect(request?.battery?.grid_charge).toEqual({
+      enabled: true,
+      economic: false,
+      max_price: 0.12,
+    });
     expect(request?.tariff).toEqual({ kind: 'fixed', import_price: 0.31, export_price: 0.08 });
     f.gridCharge = 'off';
-    expect(buildRequest(f, TODAY, []).request?.battery?.grid_charge).toEqual({ enabled: false });
+    expect(buildRequest(f, TODAY, []).request?.battery?.grid_charge).toEqual({
+      enabled: false,
+      economic: false,
+    });
   });
 
   it('checks the bounds of the battery fields and parameters', () => {
@@ -132,7 +139,11 @@ describe('changesOf', () => {
         start: '2026-06-18',
         end: '2026-06-19',
         params: { 'planner.budget_s': 30 },
-        battery: { capacity_wh: 8000, strategy: null, grid_charge: { enabled: false } },
+        battery: {
+          capacity_wh: 8000,
+          strategy: null,
+          grid_charge: { enabled: false, economic: false },
+        },
         tariff: { kind: 'fixed', import_price: 0.3, export_price: 0.08 },
         perfect_foresight: true,
       },

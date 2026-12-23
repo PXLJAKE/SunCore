@@ -117,7 +117,8 @@ async def test_first_good_fetch_is_exposed_with_its_freshness() -> None:
     assert view.sources[0].series is not None
     assert view.sources[0].series.p50_w[0] == 1000.0
     assert source.windows[0].start == T0
-    assert source.windows[0].end == T0 + timedelta(hours=48)
+    # 48 h of planning plus the 72 h outlook (ADR-0023).
+    assert source.windows[0].end == T0 + timedelta(hours=120)
 
 
 @pytest.mark.parametrize("bad", ["empty", "all_none", "past_only", "error"])
@@ -421,3 +422,23 @@ async def test_a_change_during_the_refresh_is_not_lost() -> None:
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
+
+
+async def test_the_outlook_starts_after_the_horizon_and_stays_out_of_the_blend() -> None:
+    clock, source = Clock(), ScriptedSource()
+    service = make(source, clock)
+    assert service.outlook() is None
+    source.next = day(1000.0)
+    await service.refresh()
+    assert service.outlook() is None  # the source ends before the horizon does
+    source.next = day(700.0, slots=120)  # 60 h in half hours
+    clock.now = T0 + timedelta(hours=1)
+    await service.refresh()
+    outlook = service.outlook()
+    assert outlook is not None
+    assert outlook.start == T0 + timedelta(hours=49)
+    known = [v for v in outlook.values if v is not None]
+    assert known == [700.0] * (4 * 11)
+    blended = service.blended()
+    assert blended is not None
+    assert len(blended.series.p50) == 192

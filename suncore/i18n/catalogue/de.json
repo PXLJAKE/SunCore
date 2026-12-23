@@ -498,6 +498,8 @@
   "planner.battery.full": "Der Akku ist voll ({soc_pct, number, ::.0} %).",
   "planner.battery.grid_charge": "Aus dem Netz laden von {from, number, ::.0} % auf {to, number, ::.0} % zu {price, number, ::.000}/kWh: später steigt der Preis auf {later_price, number, ::.000}/kWh ({later_time}).",
   "planner.battery.hold_for_evening": "Akku halten: Er soll um {time} bei {soc_pct, number, ::.0} % sein; das Haus bezieht so lange aus dem Netz.",
+  "planner.battery.hold_for_expected_price": "Akku halten bei {price, number, ::.000}/kWh: Gegen {later_time} ist seine Energie voraussichtlich mehr wert (geschätzt {later_price, number, ::.000}/kWh, noch nicht veröffentlicht).",
+  "planner.battery.hold_for_next_days": "Akku halten bei {price, number, ::.000}/kWh: Seine Energie spart in den folgenden Tagen voraussichtlich mehr.",
   "planner.battery.hold_for_price": "Akku halten bei {price, number, ::.000}/kWh: Seine Energie ist um {later_time} mehr wert ({later_price, number, ::.000}/kWh).",
   "planner.battery.morning_buffer": "Akku zuerst bis {soc_pct, number, ::.0} %: {cause, select, prefer_full {du willst den Akku so voll wie möglich} forecast_poor {bei der Risikostufe {risk, select, cautious {vorsichtig} balanced {ausgewogen} other {mutig}} deckt die Solarprognose heute und die Nacht nicht mit Reserve} forecast_uncertain {die Solarprognose ist unsicher} manual_floor {dein Mindest-Morgenpuffer} other {die Solarprognose lässt reichlich Überschuss}} (übrig nach heute und der Nacht bei dieser Risikostufe: {surplus_kwh, number, ::.0} kWh).",
   "planner.battery.prefer_full": "Akku zuerst bis {soc_pct, number, ::.0} %: Du willst den Akku so voll wie möglich.",

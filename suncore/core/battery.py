@@ -279,9 +279,10 @@ DEFAULT_AUTARKY_WEIGHT_PER_KWH: Final = 0.01
 class GridChargePolicy(_Frozen):
     """When the battery may be charged from the grid (answers 2026-10-16, question 7).
 
-    Off by default. When enabled, a ``max_price`` (charge only at or below this import
-    price) and/or a ``schedule`` (only inside these weekly windows) must be set; both given
-    means both must hold. On a dynamic tariff the planner's spread rule
+    Off by default. When enabled, ``economic`` (the prices decide: only a gain after losses,
+    wear and margin counts), a ``max_price`` (charge only at or below this import price)
+    and/or a ``schedule`` (only inside these weekly windows) must be set; all that are given
+    must hold. On a dynamic tariff the planner's spread rule
     (:meth:`BatteryModel.grid_charge_pays`) applies in addition.
 
     The planner applies :func:`suncore.core.config.effective_grid_charge_policy`: this
@@ -294,10 +295,16 @@ class GridChargePolicy(_Frozen):
     max_price: Annotated[float, Field(ge=-10, le=100, allow_inf_nan=False)] | None = None
     """Currency/kWh; may be negative (charge only when paid to import)."""
     schedule: WeeklySchedule | None = None
+    economic: bool = False
+    """ADR-0023: charge only where the known prices make it pay, without a fixed price level.
+    On a tariff whose price does not vary this never charges from the grid."""
+    max_power_w: PosW | None = None
+    """Most power grid charging may use (W); ``None`` = the battery's charge limit."""
 
     @model_validator(mode="after")
     def _limited(self) -> Self:
-        if self.enabled and self.max_price is None and self.schedule is None:
+        limited = self.economic or self.max_price is not None or self.schedule is not None
+        if self.enabled and not limited:
             raise invalid(
                 "grid_charge_needs_limit",
                 "battery.grid_charge: enabling needs a price level or a schedule",

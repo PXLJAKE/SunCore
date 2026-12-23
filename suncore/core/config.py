@@ -567,12 +567,17 @@ def effective_grid_charge_policy(goals: GoalsConfig, battery: BatterySettings) -
        price-level policy to the night window).
     3. It never enables charging: a disabled policy is returned unchanged.
 
+    4. An ``economic`` policy (ADR-0023) is used as it is: its limit is the price spread, and the
+       migrated night window must not silently narrow it.
+
     :class:`GridChargePolicy` validation matches this: an enabled policy must carry its
     own limit (price level or schedule), so it is complete without ``goals`` and the goals
     schedule can only narrow it, never be its only limit.
     """
     policy = battery.grid_charge
     if not policy.enabled or policy.schedule is not None or goals.grid_charge_schedule is None:
+        return policy
+    if policy.economic:
         return policy
     return policy.model_copy(update={"schedule": goals.grid_charge_schedule})
 

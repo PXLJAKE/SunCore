@@ -824,6 +824,19 @@
             ],
             "title": "Grid Charge Max W"
           },
+          "grid_charge_target_soc_pct": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grid Charge Target Soc Pct"
+          },
           "max_power_w": {
             "anyOf": [
               {
@@ -1414,6 +1427,7 @@
           "grid_charge": {
             "$ref": "#/components/schemas/GridChargePolicy",
             "default": {
+              "economic": false,
               "enabled": false
             }
           },
@@ -6811,12 +6825,30 @@
       },
       "GridChargePolicy": {
         "additionalProperties": false,
-        "description": "When the battery may be charged from the grid (answers 2026-10-16, question 7).\n\nOff by default. When enabled, a ``max_price`` (charge only at or below this import\nprice) and/or a ``schedule`` (only inside these weekly windows) must be set; both given\nmeans both must hold. On a dynamic tariff the planner's spread rule\n(:meth:`BatteryModel.grid_charge_pays`) applies in addition.\n\nThe planner applies :func:`suncore.core.config.effective_grid_charge_policy`: this\npolicy wins over ``goals.grid_charge_schedule``, which only fills in a missing schedule\nof an enabled policy and never enables charging. Hence an enabled policy must be\ncomplete on its own (the validator below), and the goals schedule can only narrow it.",
+        "description": "When the battery may be charged from the grid (answers 2026-10-16, question 7).\n\nOff by default. When enabled, ``economic`` (the prices decide: only a gain after losses,\nwear and margin counts), a ``max_price`` (charge only at or below this import price)\nand/or a ``schedule`` (only inside these weekly windows) must be set; all that are given\nmust hold. On a dynamic tariff the planner's spread rule\n(:meth:`BatteryModel.grid_charge_pays`) applies in addition.\n\nThe planner applies :func:`suncore.core.config.effective_grid_charge_policy`: this\npolicy wins over ``goals.grid_charge_schedule``, which only fills in a missing schedule\nof an enabled policy and never enables charging. Hence an enabled policy must be\ncomplete on its own (the validator below), and the goals schedule can only narrow it.",
         "properties": {
+          "economic": {
+            "default": false,
+            "title": "Economic",
+            "type": "boolean"
+          },
           "enabled": {
             "default": false,
             "title": "Enabled",
             "type": "boolean"
+          },
+          "max_power_w": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Power W"
           },
           "max_price": {
             "anyOf": [

@@ -182,7 +182,8 @@ Curtailing the inverter is a separate, opt-in feature that stays off until the i
 adapter is verified (see [Grid limits](grid-limits.md#inverter-limit-and-the-verification-test)).
 
 Tomorrow's day-ahead prices are expected from 13:00 local time; until they arrive, later hours
-without a price are filled with the median and marked ("planned with the median price"), and
+without a price are estimated from the same time of day over the last week (with less than three days
+of history: the median of the known prices) and marked as estimated, and
 **grid charging never relies on an estimated or unknown price**.
 
 ## 4. Targets and strategies
@@ -219,7 +220,8 @@ large the buffers are: more uncertainty, bigger buffer.
   start of the evening deficit, so that it carries the house through the night: the night's
   consumption plus, with **Bridge into the next day** on, the missing energy of a weak next day
   (the 48-hour horizon shows it), at the chosen risk level, up to your maximum charge. It is
-  never below your own target.
+  never below your own target. **While your price varies**, it only decides whether the battery or
+  the consumers get the surplus. Whether energy is held back or bought is then a matter of price.
 - **Your target.** The goal **Have the battery at a target charge by a time** (step 8) is a
   **floor**: the plan keeps the battery at least at that charge at that time, and the real-time
   controller keeps the battery first while it is below. The plan can ask for more, never less.
@@ -249,15 +251,28 @@ cost.
 **Off by default.** In step 8, **Charging from the grid**: **Allow charging the battery from the
 grid** only works together with at least one rule:
 
+- **Automatic: charge only when it pays** (the default once you allow it): the prices decide, see
+  below. With a fixed price it never charges from the grid.
 - a **price level** ("charge only at or below this import price"), and/or
 - a **weekly schedule** (windows in which charging is allowed; **Fill with the night window
   22:00–06:00** gives you a start). With both set, both must hold.
 
-On a **dynamic tariff** there is a third rule, the **spread**: SunCore only charges when a later
+A price level or a schedule narrows the automatic mode. **Charging power from the grid** limits the
+power; empty means the battery's own limit.
+
+On a **dynamic tariff** one more rule always applies, the **spread**: SunCore only charges when a later
 price is high enough above the charging price (plus the wear cost and a margin of about 3 ct per
 kWh) to pay for the losses. **Without a known price SunCore never charges from the grid**, and it
 needs your **import limit** (step 3) so it can never exceed the connection. Charging is only
 planned for intervals the plan allows, with the live price checked again at execution.
+
+**How much, and when is the battery held back?** The plan buys only the energy whose later use saves
+more than it cost, after about 10 % losses, wear and margin, and it counts the solar power it expects
+in between. For example, energy bought at 19 ct must replace imports above about 29 ct. Stored energy
+is held while the house can import at a price that is no higher than what the energy will save later,
+even if that is the day after tomorrow. The days after the 48-hour plan count too: with sun ahead the
+battery may run down, with dark days ahead the plan keeps energy for the dear hours. Charging is
+planned in one block per cheap period, and the plan names the charge at which it ends.
 
 Whether your inverter can actually be told to charge is a question of the adapter, see
 [section 7](#7-adapters). **Kostal Plenticore cannot be forced to charge from the grid by

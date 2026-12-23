@@ -176,6 +176,9 @@ def test_objective_is_the_lp_value(situation) -> None:  # type: ignore[no-untype
     result = run(inputs)
     assert result.solver is not None
     assert result.solver.objective is not None
-    assert abs(objective(inputs, result.schedule) - result.solver.objective) <= 1e-4 * max(
-        1.0, abs(result.solver.objective)
-    )
+    gap = objective(inputs, result.schedule) - result.solver.objective
+    tolerance = 1e-4 * max(1.0, abs(result.solver.objective))
+    assert gap >= -tolerance
+    # Merged blocks of grid charging (ADR-0023) cost a little more than the LP's optimum.
+    if not any(result.schedule.grid_charge_w):
+        assert gap <= tolerance

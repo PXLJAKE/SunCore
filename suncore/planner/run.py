@@ -19,7 +19,8 @@ events. It never raises for a model or solver problem; the chain (ADR-0003) is:
 The plan's bands follow ADR-0013: limits, not set-points. ``BatteryBand`` carries the SoC
 corridor ``[effective reserve, max SoC]``, the power corridor (``min_power_w = 0`` where the
 plan holds the battery: ``discharge_lock``), ``grid_charge_max_w`` only where grid charging is
-planned (and therefore allowed by the policy and the spread rule), ``priority_until_soc_pct``
+planned (and therefore allowed by the policy and the spread rule) with
+``grid_charge_target_soc_pct``, the SoC at the end of its block, ``priority_until_soc_pct``
 = the morning buffer until the plan reaches it, and ``charge_from_surplus = False`` only where
 the plan gives devices the surplus while no battery target binds. ``DeviceBand``: devices
 planned on surplus are ``prefer_on``; while a battery target binds they are throttled to the
@@ -49,10 +50,17 @@ from suncore.core.control import (
 from suncore.core.decisions import Reason
 from suncore.planner import flexmodel as fx
 from suncore.planner import reasons as rk
-from suncore.planner.explain import EPS_W, SlotFacts, interval_reasons, slot_facts
+from suncore.planner.blocks import merge_charge_blocks
+from suncore.planner.explain import (
+    EPS_W,
+    SlotFacts,
+    grid_charge_end,
+    interval_reasons,
+    slot_facts,
+)
 from suncore.planner.flex import FlexFlows
 from suncore.planner.heuristic import heuristic_schedule
-from suncore.planner.inputs import DEFAULT_BUDGET_S, DEFAULT_MIP_GAP, PlannerInputs
+from suncore.planner.inputs import DEFAULT_BUDGET_S, DEFAULT_MIP_GAP, PlannerBattery, PlannerInputs
 from suncore.planner.model import (
     Economics,
     FloatArray,
@@ -148,7 +156,15 @@ def run(  # noqa: PLR0912, PLR0915 - the fallback chain, one branch per outcome
                         args={"status": result.status},
                     )
                 else:
+                    left = budget_s - (time.perf_counter() - started)
                     chosen, chosen_cost = candidate, cost
+                    merged = merge_charge_blocks(
+                        inputs, econ, candidate, solver, time_limit_s=left, mip_gap=mip_gap
+                    )
+                    if merged is not candidate:
+                        merged_cost = objective(inputs, merged, econ)
+                        if merged_cost <= heuristic_cost + tolerance:
+                            chosen, chosen_cost = merged, merged_cost
         elif result.status == "time_limit":
             fallback = Reason(key=rk.FALLBACK_TIMEOUT, args={"budget_s": round(budget_s, 2)})
         elif result.status == "infeasible":
@@ -356,6 +372,12 @@ def _device_band(power_w: float, cap_w: float, fact: SlotFacts) -> DeviceBand:
     return DeviceBand()
 
 
+def _block_target(battery: PlannerBattery, schedule: Schedule, t: int) -> float:
+    """The planned SoC at the end of the grid-charging block around ``t``."""
+    soc = battery.model.wh_to_soc(schedule.soc_wh[grid_charge_end(schedule, t)])
+    return round(min(100.0, max(0.0, soc)), 1)
+
+
 def _battery_band(
     inputs: PlannerInputs, schedule: Schedule, fact: SlotFacts, t: int
 ) -> BatteryBand | None:
@@ -375,6 +397,7 @@ def _battery_band(
         if fact.priority_until_pct is None
         else round(min(100.0, fact.priority_until_pct), 1),
         grid_charge_max_w=_w(grid) if grid > EPS_W else None,
+        grid_charge_target_soc_pct=_block_target(battery, schedule, t) if grid > EPS_W else None,
         discharge_lock=fact.discharge_lock,
     )
 

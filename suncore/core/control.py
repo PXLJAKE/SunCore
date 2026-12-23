@@ -336,6 +336,9 @@ class BatteryBand(_Frozen):
     effective grid-charge policy (price level, schedule) and the spread rule allow it. The
     gate bounds a ``grid_charge_w`` by it (invariant B2/B3, Phase 4 WP10); until then the
     controller ignores it."""
+    grid_charge_target_soc_pct: Annotated[float, Field(ge=0, le=100)] | None = None
+    """ADR-0023: the planned SoC at the end of the running block of grid charging ("charge
+    until"), the same in every interval of the block; ``None`` = no grid charging planned."""
     discharge_lock: bool = False
     """ADR-0013 decision 4: the plan holds the battery's energy in this interval although
     the house draws from the grid (hold for the evening target or a later price peak).

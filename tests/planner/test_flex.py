@@ -155,7 +155,7 @@ def test_program_starts_once_in_the_sun_and_finishes_by_its_deadline() -> None:
     start = starts[0]
     end = inputs.starts[start] + inputs.step * len(job_load.profile_w)
     assert end <= job_load.deadline
-    assert 9 <= _local(inputs, start).hour < 16  # midday PV, not the morning
+    assert 9 <= _local(inputs, start).hour < 18  # in the sun, not the morning (ties are free)
     for t in range(start):
         assert not result.plan.intervals[t].devices["washer"].allowed
     # The whole profile runs on surplus on a sunny day.

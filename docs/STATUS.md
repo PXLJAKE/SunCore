@@ -56,6 +56,18 @@ sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
   Panasonic, Viessmann contacts (the documents disagree on which terminal is A); BSB-LAN on purpose
   (it writes whichever set-point is active, so a release could restore the wrong one).
 
+## Economic grid charging (ADR-0023, 2026-12-23)
+
+Maintainer request, outside the Phase 8 package list. Planner only; the execution on the Kostal is
+a separate ADR (in preparation).
+
+- `GridChargePolicy.economic` and `max_power_w`, step 8 of the wizard; `BatteryBand.
+  grid_charge_target_soc_pct` for the adapters.
+- `planner/outlook.py` (price estimate from 7 days of history, value of the energy left after 48 h),
+  `planner/blocks.py` (contiguous charging), derived evening target capped while prices vary.
+- Open: the rule-based fallback still charges only for a target; the constants are reasoned, a replay
+  over a month of recorded prices is the follow-up. `UNVERIFIED` on hardware.
+
 ## Phase 8 (running)
 
 Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, test lab; 14 PRs).

@@ -29,6 +29,7 @@ Time and sleeping are injected; the service never reads the wall clock.
 from __future__ import annotations
 
 import asyncio
+import statistics
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, tzinfo
@@ -39,10 +40,13 @@ import structlog
 from suncore.core.forecast import AccuracyRecord, ForecastSource
 from suncore.core.series import (
     PLANNING_STEP,
+    Grid,
     QuantileSeries,
+    SeriesUnit,
     TimeRange,
     TimeSeries,
     floor_to_step,
+    resample_quantiles,
 )
 from suncore.forecast.pv.adapter import FetchReport, FetchStatus
 from suncore.forecast.pv.blend import BlendInput, BlendResult, blend
@@ -72,6 +76,9 @@ STORE_INTERVAL_S: Final = 3600.0
 MIN_STORE_GAP_S: Final = 900.0
 MIN_REFRESH_GAP_S: Final = 30.0
 HORIZON: Final = timedelta(hours=48)
+OUTLOOK: Final = timedelta(hours=72)
+"""How far beyond the horizon the sources are asked (ADR-0023): only :meth:`PvForecastService
+.outlook` reads it; the blend, the accuracy and the stored issues end at the horizon."""
 GAP_FILL_MAX_AGE: Final = timedelta(hours=6)
 MATERIAL_CHANGE: Final = 0.15
 """Relative L1 difference of the next 24 h that makes a forecast worth an extra stored issue."""
@@ -315,7 +322,7 @@ class PvForecastService:
             now = self._clock()
             self._last_refresh_at = now
             begin = floor_to_step(now, PLANNING_STEP)
-            window = TimeRange(start=begin, end=begin + self._horizon)
+            window = TimeRange(start=begin, end=begin + self._horizon + OUTLOOK)
             for source in self._sources:
                 await self._refresh_one(source, window, now)
             await self._store_blend(now)
@@ -532,6 +539,31 @@ class PvForecastService:
             stale=bool(usable) and not fresh,
             excluded=excluded,
         )
+
+    def outlook(self, now: datetime | None = None) -> TimeSeries | None:
+        """The P50 after the horizon, the mean of the sources that reach that far (``None`` per
+        slot where none does, ``None`` altogether without any). Not calibrated: it only tells the
+        planner whether sunny or poor days follow."""
+        moment = self._clock() if now is None else now
+        grid = Grid(
+            start=floor_to_step(moment, PLANNING_STEP) + self._horizon,
+            step=PLANNING_STEP,
+            count=OUTLOOK // PLANNING_STEP,
+        )
+        reached = [
+            resample_quantiles(snap.series, grid).p50.values
+            for snap in self.snapshots()
+            if snap.series is not None
+            and snap.fetched_at is not None
+            and moment - snap.fetched_at <= BLEND_STALE_AFTER
+        ]
+        values = [
+            statistics.fmean(known) if (known := [v for v in slot if v is not None]) else None
+            for slot in zip(*reached, strict=True)
+        ]
+        if not any(v is not None for v in values):
+            return None
+        return TimeSeries(start=grid.start, step=grid.step, values=tuple(values), unit=SeriesUnit.W)
 
     def is_stale(self, snap: SourceSnapshot, now: datetime) -> bool:
         age = snap.age_s(now)
