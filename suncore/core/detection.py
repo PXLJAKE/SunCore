@@ -44,6 +44,8 @@ class DetectedEntity:
     available: bool
     value: float | None
     quality: Quality
+    suggested_invert: bool | None = None
+    """Sign setting a system template knows for this sensor and role; ``None`` = unknown."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,7 +60,7 @@ class Suggestion:
 
 @dataclass(frozen=True, slots=True)
 class EnergySuggestions:
-    """What the Energy dashboard preferences suggest. Never applied automatically."""
+    """What the Energy dashboard and known integrations suggest. Never applied automatically."""
 
     configured: bool
     """``False`` if the dashboard was never saved (HA answers ``not_found``)."""
@@ -72,3 +74,5 @@ class EnergySuggestions:
     the choices for ``ForecastSourceConfig.config_entry_id`` of a Forecast.Solar source."""
     solar_forecast_labels: Mapping[str, str] = field(default_factory=dict)
     """Readable labels of those entries from the device registry (may lack some entries)."""
+    systems: tuple[str, ...] = ()
+    """Brand names of the integrations (system templates) that contributed a suggestion."""

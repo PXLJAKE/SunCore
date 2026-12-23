@@ -1,0 +1,61 @@
+# yaml-language-server: $schema=../schema/system.schema.json
+# SMA inverters through the core integration `sma` (Speedwire/WebConnect). `grid_power` of this
+# integration is the inverter's output, not the grid, so only the metering pair is used. Battery
+# power exists only as a charge/discharge pair, which SunCore cannot map yet.
+id: sma.solar
+kind: system
+schema_version: 1
+name: template.sma.solar.name
+brand: "SMA"
+source:
+  - title: "home-assistant/core sma/sensor.py (metering_power_absorbed/supplied, pv_power, battery_soc_total)"
+    url: "https://github.com/home-assistant/core/blob/dev/homeassistant/components/sma/sensor.py"
+    date: 2026-12-23
+tested_with: []
+capabilities: []
+unverified:
+  - "Read from source only; no installation has confirmed it."
+  - "The entities have no translation key; they are matched by entity id, so renamed ones are not recognised."
+roles:
+  grid_import_power:
+    matcher:
+      domain: sensor
+      platforms: [sma]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\..+_metering_power_absorbed'
+  grid_export_power:
+    matcher:
+      domain: sensor
+      platforms: [sma]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\..+_metering_power_supplied'
+  grid_energy_import:
+    matcher:
+      domain: sensor
+      platforms: [sma]
+      device_class: energy
+      units: [Wh, kWh, MWh]
+      entity_id_pattern: 'sensor\..+_metering_total_absorbed'
+  grid_energy_export:
+    matcher:
+      domain: sensor
+      platforms: [sma]
+      device_class: energy
+      units: [Wh, kWh, MWh]
+      entity_id_pattern: 'sensor\..+_metering_total_yield'
+  pv_power:
+    matcher:
+      domain: sensor
+      platforms: [sma]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\..+_pv_power'
+  battery_soc:
+    matcher:
+      domain: sensor
+      platforms: [sma]
+      device_class: battery
+      units: ["%"]
+      entity_id_pattern: 'sensor\..+_battery_soc_total'

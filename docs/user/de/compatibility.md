@@ -15,8 +15,35 @@ Schattenmodus, und eine Vorlage, die nur im Simulator getestet wurde, lief nie a
 - **Verschiebbare Programme hinter einer Steckdose:** Lege eine Home-Assistant-Automatisierung an,
   die die Steckdose einschaltet, wenn sie viele Stunden aus war, falls SunCore nicht läuft, während
   das Programm wartet (siehe [Überschussregelung](surplus-control.md), "Verschiebbare Programme").
+- **PV-Anlagen (Sensoren)** lesen nur: Damit schlägt der Assistent die Netz-, PV- und
+  Batteriesensoren einer Integration mit dem richtigen Vorzeichen vor. Jede andere Integration
+  geht auch, dann wählst du die Sensoren selbst (siehe [PV-Anlagen und Modbus](pv-systems.md)).
 - Eigene Vorlagen (in `/data/templates`) stehen nicht in dieser Liste. Wie du ein Gerät beiträgst,
   steht unter [Gerätevorlage beitragen](device-templates.md).
+
+## PV-Anlagen (Sensoren)
+
+| Id | Art | Name | Integration / Plattformen | Fähigkeiten | Getestet mit | Ungeprüft |
+| --- | --- | --- | --- | --- | --- | --- |
+| `e3dc.rscp` | system | E3/DC-Hauskraftwerk (RSCP) | `e3dc_rscp` | – | nicht auf Hardware getestet | 1 |
+| `enphase.envoy` | system | Enphase IQ Gateway | `enphase_envoy` | – | nicht auf Hardware getestet | 2 |
+| `foxess.modbus` | system | FoxESS-Wechselrichter (Modbus) | `foxess_modbus` | – | nicht auf Hardware getestet | 2 |
+| `fronius.solar` | system | Fronius (Solar API) | `fronius` | – | nicht auf Hardware getestet | 1 |
+| `goodwe.inverter` | system | GoodWe-Wechselrichter | `goodwe` | – | nicht auf Hardware getestet | 2 |
+| `huawei.solar` | system | Huawei SUN2000 / LUNA2000 | `huawei_solar` | – | nicht auf Hardware getestet | 2 |
+| `kostal.plenticore_rest` | system | KOSTAL PLENTICORE (REST) | `kostal_plenticore` | – | nicht auf Hardware getestet | 1 |
+| `kostal.sunspec` | system | KOSTAL PLENTICORE (Modbus/SunSpec) | `sunspec`, `sunspec2` | – | nicht auf Hardware getestet | 2 |
+| `senec.home` | system | SENEC.Home | `senec` | – | nicht auf Hardware getestet | 1 |
+| `sigenergy.local` | system | Sigenergy SigenStor (Modbus) | `sigen` | – | nicht auf Hardware getestet | 2 |
+| `sma.solar` | system | SMA-Wechselrichter | `sma` | – | nicht auf Hardware getestet | 2 |
+| `solaredge.modbus_multi` | system | SolarEdge (Modbus Multi) | `solaredge_modbus_multi` | – | nicht auf Hardware getestet | 3 |
+| `solarman.inverter` | system | Wechselrichter mit Solarman-Logger (Deye, Sunsynk, Sofar …) | `solarman` | – | nicht auf Hardware getestet | 2 |
+| `solax.modbus` | system | SolaX-Wechselrichter (Modbus) | `solax_modbus` | – | nicht auf Hardware getestet | 3 |
+| `sonnen.battery` | system | sonnenBatterie | `sonnenbatterie` | – | nicht auf Hardware getestet | 2 |
+| `sungrow.modbus` | system | Sungrow-Hybridwechselrichter (Modbus) | `sungrow_modbus` | – | nicht auf Hardware getestet | 1 |
+| `tesla.energy_site` | system | Tesla-Energiestandort (Cloud) | `tesla_fleet`, `teslemetry` | – | nicht auf Hardware getestet | 2 |
+| `tesla.powerwall` | system | Tesla Powerwall (lokales Gateway) | `powerwall` | – | nicht auf Hardware getestet | 1 |
+| `victron.gx` | system | Victron GX | `victron_gx` | – | nicht auf Hardware getestet | 2 |
 
 ## Geräte
 

@@ -1,0 +1,22 @@
+template: fronius.solar
+sim_scenario: summer_day
+# States as the integration reports them; with the template's signs the flows add up to `house_w`.
+extra_entities:
+  - { entity_id: sensor.solarnet_power_grid, platform: fronius, device_class: power, unit: "W", translation_key: power_grid, state: "-1200" }
+  - { entity_id: sensor.solarnet_power_grid_import, platform: fronius, device_class: power, unit: "W", translation_key: power_grid_import, state: "0" }
+  - { entity_id: sensor.solarnet_power_grid_export, platform: fronius, device_class: power, unit: "W", translation_key: power_grid_export, state: "1200" }
+  - { entity_id: sensor.smart_meter_ts_65a_3_real_energy_consumed, platform: fronius, device_class: energy, unit: "Wh", translation_key: energy_real_consumed, state: "812000" }
+  - { entity_id: sensor.smart_meter_ts_65a_3_real_energy_produced, platform: fronius, device_class: energy, unit: "Wh", translation_key: energy_real_produced, state: "2210000" }
+  - { entity_id: sensor.solarnet_power_photovoltaics, platform: fronius, device_class: power, unit: "W", translation_key: power_photovoltaics, state: "5200" }
+  - { entity_id: sensor.solarnet_power_battery, platform: fronius, device_class: power, unit: "W", translation_key: power_battery, state: "-3000" }
+  - { entity_id: sensor.byd_battery_box_premium_hv_state_of_charge, platform: fronius, device_class: battery, unit: "%", translation_key: state_of_charge, state: "61" }
+  - { entity_id: sensor.solarnet_power_load_consumed, platform: fronius, device_class: power, unit: "W", translation_key: power_load_consumed, state: "1000" }
+roles: {}
+house_w: 1000
+suggestions:
+  grid.power: { entity: sensor.solarnet_power_grid, invert: false }
+  grid.energy_import: { entity: sensor.smart_meter_ts_65a_3_real_energy_consumed, invert: false }
+  grid.energy_export: { entity: sensor.smart_meter_ts_65a_3_real_energy_produced, invert: false }
+  pv.0.power: { entity: sensor.solarnet_power_photovoltaics, invert: false }
+  battery.power: { entity: sensor.solarnet_power_battery, invert: true }
+  battery.soc: { entity: sensor.byd_battery_box_premium_hv_state_of_charge, invert: false }

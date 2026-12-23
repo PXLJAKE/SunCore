@@ -1,0 +1,52 @@
+# yaml-language-server: $schema=../schema/system.schema.json
+# Victron systems with a GX device through the core integration `victron_gx` (local MQTT). DC-coupled
+# PV and AC-coupled PV per phase are separate sensors; each becomes an array of its own.
+id: victron.gx
+kind: system
+schema_version: 1
+name: template.victron.gx.name
+brand: "Victron"
+source:
+  - title: "home-assistant/core victron_gx/strings.json (grid_power, system_dc_battery_power, system_dc_battery_soc, system_dc_pv_power, system_pv_on_*_power_phase)"
+    url: "https://github.com/home-assistant/core/blob/dev/homeassistant/components/victron_gx/strings.json"
+    date: 2026-12-23
+  - title: "victronenergy/dbus_modbustcp attributes.csv (system /Dc/Battery/Power 842, /Ac/Grid/L1/Power 820)"
+    url: "https://github.com/victronenergy/dbus_modbustcp/blob/master/attributes.csv"
+    date: 2026-12-23
+  - title: "evcc victron-energy.yaml (842 scaled by -1: + charging; grid used unscaled: + import)"
+    url: "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/victron-energy.yaml"
+    date: 2026-12-23
+tested_with: []
+capabilities: []
+unverified:
+  - "Read from source only; no installation has confirmed it."
+  - "A system without a grid meter has only per-phase grid values, which are not covered."
+roles:
+  grid_power:
+    matcher:
+      domain: sensor
+      platforms: [victron_gx]
+      device_class: power
+      units: [W, kW]
+      translation_key: grid_power
+  pv_power:
+    matcher:
+      domain: sensor
+      platforms: [victron_gx]
+      device_class: power
+      units: [W, kW]
+      translation_key_pattern: 'system_dc_pv_power|system_pv_on_(grid|output)_power_phase'
+  battery_power:
+    matcher:
+      domain: sensor
+      platforms: [victron_gx]
+      device_class: power
+      units: [W, kW]
+      translation_key: system_dc_battery_power
+  battery_soc:
+    matcher:
+      domain: sensor
+      platforms: [victron_gx]
+      device_class: battery
+      units: ["%"]
+      translation_key: system_dc_battery_soc

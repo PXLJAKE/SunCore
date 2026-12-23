@@ -1,0 +1,19 @@
+template: huawei.solar
+sim_scenario: summer_day
+# States as the integration reports them; with the template's signs the flows add up to `house_w`.
+extra_entities:
+  - { entity_id: sensor.power_meter_active_power, platform: huawei_solar, device_class: power, unit: "W", translation_key: power_meter_active_power, state: "700" }
+  - { entity_id: sensor.power_meter_consumption, platform: huawei_solar, device_class: energy, unit: "kWh", translation_key: grid_accumulated_energy, state: "3200" }
+  - { entity_id: sensor.power_meter_exported, platform: huawei_solar, device_class: energy, unit: "kWh", translation_key: grid_exported_energy, state: "8800" }
+  - { entity_id: sensor.inverter_input_power, platform: huawei_solar, device_class: power, unit: "W", translation_key: input_power, state: "4300" }
+  - { entity_id: sensor.batteries_charge_discharge_power, platform: huawei_solar, device_class: power, unit: "W", translation_key: storage_charge_discharge_power, state: "2600" }
+  - { entity_id: sensor.batteries_state_of_capacity, platform: huawei_solar, device_class: battery, unit: "%", translation_key: storage_state_of_capacity, state: "35" }
+roles: {}
+house_w: 1000
+suggestions:
+  grid.power: { entity: sensor.power_meter_active_power, invert: true }
+  grid.energy_import: { entity: sensor.power_meter_consumption, invert: false }
+  grid.energy_export: { entity: sensor.power_meter_exported, invert: false }
+  pv.0.power: { entity: sensor.inverter_input_power, invert: false }
+  battery.power: { entity: sensor.batteries_charge_discharge_power, invert: false }
+  battery.soc: { entity: sensor.batteries_state_of_capacity, invert: false }

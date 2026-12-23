@@ -1,0 +1,16 @@
+template: senec.home
+sim_scenario: summer_day
+# States as the integration reports them; with the template's signs the flows add up to `house_w`.
+extra_entities:
+  - { entity_id: sensor.senec_grid_state_power, platform: senec, device_class: power, unit: "W", translation_key: grid_state_power, state: "20" }
+  - { entity_id: sensor.senec_solar_generated_power, platform: senec, device_class: power, unit: "W", translation_key: solar_generated_power, state: "1800" }
+  - { entity_id: sensor.senec_battery_state_power, platform: senec, device_class: power, unit: "W", translation_key: battery_state_power, state: "1000" }
+  - { entity_id: sensor.senec_battery_charge_percent, platform: senec, device_class: battery, unit: "%", translation_key: battery_charge_percent, state: "55" }
+  - { entity_id: sensor.senec_house_power, platform: senec, device_class: power, unit: "W", translation_key: house_power, state: "820" }
+roles: {}
+house_w: 820
+suggestions:
+  grid.power: { entity: sensor.senec_grid_state_power, invert: false }
+  pv.0.power: { entity: sensor.senec_solar_generated_power, invert: false }
+  battery.power: { entity: sensor.senec_battery_state_power, invert: false }
+  battery.soc: { entity: sensor.senec_battery_charge_percent, invert: false }

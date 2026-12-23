@@ -1,0 +1,70 @@
+# yaml-language-server: $schema=../schema/system.schema.json
+# Sungrow SH hybrid inverters through the HACS integration `sungrow_modbus` (mkaiser). The older
+# YAML package of the same author creates `modbus`/`template` sensors and is not matched.
+id: sungrow.modbus
+kind: system
+schema_version: 1
+name: template.sungrow.modbus.name
+brand: "Sungrow"
+source:
+  - title: "mkaiser/Sungrow-SHx sensor_descriptions.py (translation keys, units)"
+    url: "https://github.com/mkaiser/Sungrow-SHx-Inverter-Modbus-Home-Assistant/blob/main/custom_components/sungrow_modbus/sensor_descriptions.py"
+    date: 2026-12-23
+  - title: "mkaiser/Sungrow-SHx doc/energy_dashboard.md (meter power as the dashboard expects, battery power positive while discharging)"
+    url: "https://github.com/mkaiser/Sungrow-SHx-Inverter-Modbus-Home-Assistant/blob/main/doc/energy_dashboard.md"
+    date: 2026-12-23
+tested_with: []
+capabilities: []
+unverified:
+  - "Read from source only; no installation has confirmed it."
+roles:
+  grid_power:
+    matcher:
+      domain: sensor
+      platforms: [sungrow_modbus]
+      device_class: power
+      units: [W, kW]
+      translation_key: meter_active_power
+  grid_energy_import:
+    matcher:
+      domain: sensor
+      platforms: [sungrow_modbus]
+      device_class: energy
+      units: [Wh, kWh, MWh]
+      translation_key: total_imported_energy
+  grid_energy_export:
+    matcher:
+      domain: sensor
+      platforms: [sungrow_modbus]
+      device_class: energy
+      units: [Wh, kWh, MWh]
+      translation_key: total_exported_energy
+  pv_power:
+    matcher:
+      domain: sensor
+      platforms: [sungrow_modbus]
+      device_class: power
+      units: [W, kW]
+      translation_key: total_dc_power
+  battery_power:
+    matcher:
+      domain: sensor
+      platforms: [sungrow_modbus]
+      device_class: power
+      units: [W, kW]
+      translation_key: battery_power
+    invert_sign: true
+  battery_soc:
+    matcher:
+      domain: sensor
+      platforms: [sungrow_modbus]
+      device_class: battery
+      units: ["%"]
+      translation_key: battery_level
+  house_power:
+    matcher:
+      domain: sensor
+      platforms: [sungrow_modbus]
+      device_class: power
+      units: [W, kW]
+      translation_key: load_power

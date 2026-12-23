@@ -57,8 +57,10 @@ want and choose **Apply N suggestions and continue** (N is the number you
 ticked; with one it reads "suggestion"). Nothing is applied
 without your choice, and you can change everything in the next steps. The
 dashboard often has only energy counters (kWh), no power sensors; then
-SunCore says so and you pick the power sensor yourself. Not set up? Skip
-the step.
+SunCore says so and you pick the power sensor yourself. If SunCore knows your
+PV integration, it suggests the missing sensors from there, also without a
+dashboard (see [PV systems and Modbus](pv-systems.md)). Nothing suggested?
+Skip the step.
 
 ![Step Energy dashboard](../assets/screenshots/wizard-energy-tablet-light-en.png)
 
@@ -279,8 +281,9 @@ summary and an **Edit** button that opens the matching step of the assistant.
   list of states with simpler rules: you still find your entities with the
   search field, only the ranking is less precise. Update Home Assistant if
   it persists, and report your version.
-- **The Energy dashboard step is empty.** Either it is not set up in Home
-  Assistant or it has only energy counters. Skip the step and choose power
+- **The Energy dashboard step is empty.** Your Energy dashboard has no power
+  sensors or is not set up, and SunCore does not know your PV integration. Skip
+  the step and choose power
   sensors yourself.
 - **A device is not in the gallery.** See
   [Contribute a device template](device-templates.md), or use a generic

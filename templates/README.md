@@ -2,7 +2,8 @@
 
 Declarative device, tariff, forecast and region templates (ADR-0006, ADR-0012, schema v1).
 Layout: `templates/<kind>/<id>.yaml` with `kind` in `device`, `tariff`, `forecast`,
-`region`, `battery`, `inverter`; user templates in `/data/templates/<kind>/` override built-in ones
+`region`, `battery`, `inverter`, `system`; user templates in
+`/data/templates/<kind>/` override built-in ones
 by `id`. A `*.yaml` file in any other sub directory is reported as an error.
 The JSON Schemas in `schema/` are generated from the Pydantic
 models in `suncore/templates/models.py` and `suncore/core/devices.py` – never edit them by
@@ -47,6 +48,7 @@ drift).
 | inverter | `generic.inverter_limit` | any `number` entity with the export limit (W/kW) or the AC output limit (%), driver `generic_number` | generic, simulator only (`UNVERIFIED`: no hardware) |
 | inverter | `kostal.plenticore_power_limit` | KOSTAL PLENTICORE "Active Power Limitation" number through the core integration (W), driver `kostal_rest` | from integration source; semantics `UNVERIFIED`, capped at assisted until verified |
 | inverter | `kostal.plenticore_g3_modbus_limit` | KOSTAL PLENTICORE G3 register 533 (active power set-point, %, volatile) through `modbus.write_register`, driver `kostal_modbus` | from the vendor document; simulator only, read-back of 533 `UNVERIFIED` |
+| system | 19 files, see [PV systems](../docs/user/en/pv-systems.md) | grid, PV and battery sensors of an integration with their sign, for wizard suggestions and the picker; read only (ADR-0022) | from integration sources; the two KOSTAL ones checked on one installation |
 | region | `de` | Germany: EUR, `Europe/Berlin`, no remuneration at negative prices for new PV | law text `UNVERIFIED` here |
 | region | `generic` | neutral international profile | – |
 
@@ -180,3 +182,4 @@ Every addition is recorded below with the SunCore version that introduced it.
 | 0.7.0 (unreleased, Phase 6, PR 6-L) | Device templates (additive): new `defaults.control` kind `notify` (no role; only with `defaults.program.start_method: notify`). `program.resume_confirmed` is checked on the device, not on the template, so a template can default to `start_method: plug`. |
 | 0.7.0 (unreleased, Phase 6, PR 6-G) | New template kind `inverter` (`inverter.schema.json`, additive): one role `limit`, `driver` (`generic_number`, `kostal_rest`, `kostal_modbus`), optional `limit_capability`, `min`, `max`, `settle_s` (default 10), `volatile`, `modbus_register`, `default_pct`. The capabilities `export_limit` and `ac_limit` are used by inverter templates (not by battery templates as reserved in 6-B). |
 | unreleased (Phase 8, Helios Forecast) | Matcher (additive): optional `entity_id_pattern`, a regular expression matched with `re.fullmatch` on the entity id (weight like a translation key, criterion key `detect.criterion.entity_id_pattern`), for integrations whose entities carry no translation key. New template `helios_forecast.pv`. |
+| unreleased (Phase 8, PV systems) | New template kind `system` (`system.schema.json`, additive, ADR-0022): `brand` and `roles` keyed by the fixed site roles, each with `matcher` (platforms plus a translation key or entity id pattern required), `invert_sign`, `sign_verified`, `only_without_battery`. `capabilities` stays empty. No i18n key besides `name`. New criterion key `detect.criterion.system`. |

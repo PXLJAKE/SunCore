@@ -85,6 +85,7 @@ nav:
       - concepts.md
       - device-templates.md
   - Guides:
+      - pv-systems.md
       - surplus-control.md
       - planning-and-battery.md
       - ev-charging.md

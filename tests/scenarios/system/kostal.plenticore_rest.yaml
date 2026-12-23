@@ -1,0 +1,16 @@
+template: kostal.plenticore_rest
+sim_scenario: summer_day
+# States as the integration reports them; with the template's signs the flows add up to `house_w`.
+extra_entities:
+  - { entity_id: sensor.scb_grid_power, platform: kostal_plenticore, device_class: power, unit: "W", translation_key: grid_power, state: "15" }
+  - { entity_id: sensor.scb_solar_power, platform: kostal_plenticore, device_class: power, unit: "W", translation_key: solar_power, state: "6200" }
+  - { entity_id: sensor.scb_battery_power, platform: kostal_plenticore, device_class: power, unit: "W", translation_key: battery_power, state: "-4800" }
+  - { entity_id: sensor.scb_battery_soc, platform: kostal_plenticore, device_class: battery, unit: "%", translation_key: battery_soc, state: "37" }
+  - { entity_id: sensor.scb_home_power, platform: kostal_plenticore, device_class: power, unit: "W", translation_key: home_power, state: "1415" }
+roles: {}
+house_w: 1415
+suggestions:
+  grid.power: { entity: sensor.scb_grid_power, invert: false }
+  pv.0.power: { entity: sensor.scb_solar_power, invert: false }
+  battery.power: { entity: sensor.scb_battery_power, invert: true }
+  battery.soc: { entity: sensor.scb_battery_soc, invert: false }

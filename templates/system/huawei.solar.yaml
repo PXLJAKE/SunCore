@@ -1,0 +1,67 @@
+# yaml-language-server: $schema=../schema/system.schema.json
+# Huawei SUN2000 with DTSU666 meter and LUNA2000 through the HACS integration `huawei_solar`
+# (Modbus). An inverter usually accepts one Modbus client only.
+id: huawei.solar
+kind: system
+schema_version: 1
+name: template.huawei.solar.name
+brand: "Huawei"
+source:
+  - title: "wlcrs/huawei_solar sensor.py and translations/en.json (input_power, power_meter_active_power, storage_*)"
+    url: "https://github.com/wlcrs/huawei_solar/blob/main/sensor.py"
+    date: 2026-12-23
+  - title: "wlcrs/huawei-solar-lib registers.py (37113, 37119, 37765)"
+    url: "https://github.com/wlcrs/huawei-solar-lib/blob/main/src/huawei_solar/registers.py"
+    date: 2026-12-23
+  - title: "evcc huawei-sun2000-hybrid.yaml (37113 and 37765 scaled by -1: + export, + charging)"
+    url: "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/huawei-sun2000-hybrid.yaml"
+    date: 2026-12-23
+tested_with: []
+capabilities: []
+unverified:
+  - "Read from source only; no installation has confirmed it."
+  - "Systems behind a SmartGuard (EMMA) use other entities and are not covered."
+roles:
+  grid_power:
+    matcher:
+      domain: sensor
+      platforms: [huawei_solar]
+      device_class: power
+      units: [W, kW]
+      translation_key: power_meter_active_power
+    invert_sign: true
+  grid_energy_import:
+    matcher:
+      domain: sensor
+      platforms: [huawei_solar]
+      device_class: energy
+      units: [Wh, kWh, MWh]
+      translation_key: grid_accumulated_energy
+  grid_energy_export:
+    matcher:
+      domain: sensor
+      platforms: [huawei_solar]
+      device_class: energy
+      units: [Wh, kWh, MWh]
+      translation_key: grid_exported_energy
+  pv_power:
+    matcher:
+      domain: sensor
+      platforms: [huawei_solar]
+      device_class: power
+      units: [W, kW]
+      translation_key: input_power
+  battery_power:
+    matcher:
+      domain: sensor
+      platforms: [huawei_solar]
+      device_class: power
+      units: [W, kW]
+      translation_key: storage_charge_discharge_power
+  battery_soc:
+    matcher:
+      domain: sensor
+      platforms: [huawei_solar]
+      device_class: battery
+      units: ["%"]
+      translation_key: storage_state_of_capacity

@@ -145,6 +145,18 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
   - Open: warnings (target shortfalls) are states and no longer list entries; the honest
     evening target follows in 8-D. Documentation screenshots show the old card until the
     design pass.
+- **PV systems of all manufacturers, part 1 (outside the plan, maintainer's request
+  2026-12-23)** - SunCore knew no PV system by name; without an Energy dashboard every sensor
+  and sign was mapped by hand.
+  - New read-only template kind `system` (ADR-0022) with 19 templates: Fronius, Enphase, Tesla
+    (local, cloud), SMA, Huawei, Sungrow, GoodWe, SolaX, SolarEdge, FoxESS, Victron, E3/DC,
+    SENEC, sonnen, Sigenergy, Solarman loggers, KOSTAL (REST, SunSpec).
+  - `suncore/ha/systems.py` adds to the Energy dashboard suggestions; the wizard's energy step
+    also works without a dashboard; the picker ranks known sensors first and sets their sign.
+  - Existing configurations are not touched and nothing is written to a device.
+  - Next: charge/discharge sensor pair for batteries (SMA, Fronius and E3/DC with default
+    entities), then battery control templates for other manufacturers on the shared charge
+    control of the KOSTAL grid charging work.
 - **Helios Forecast template (outside the plan, maintainer's request 2026-12-14)** - the
   maintainer runs Helios Forecast because it learns from his plant and should fit better than
   Forecast.Solar and Solcast.
@@ -2267,6 +2279,7 @@ Each was built with the proposed default; the answer may change that default.
 | evcc REST API paths | `research/competitors.md` | not needed: the MQTT API is verified from source and sufficient |
 | Solcast day sensors d3/d4: translation keys `total_kwh_forecast_d3`/`_d4` from the research notes; the date-time format the fallback action `query_forecast_data` accepts for `start_date_time`/`end_date_time` (SunCore sends ISO 8601 with offset) | `templates/forecast/solcast.pv.yaml`, `suncore/forecast/pv/adapter.py` | maintainer's HA with Solcast |
 | Open-Meteo Solar Forecast: translation key assumed equal to the description key (the CC BY 4.0 attribution is shown in the plan view since 4-H) | `templates/forecast/open_meteo_solar_forecast.pv.yaml` | a running integration |
+| PV system templates: entity keys and signs read from integration sources and the evcc meter templates; signs of `solarman` and of the Tesla cloud integrations without a source (`sign_verified: false`); entity ids of integrations without translation keys | `templates/system/*.yaml` | one user per system comparing the wizard summary with the inverter's app |
 | Helios Forecast: attribute shape seen on one installation (2026.9.6), source not read; a point read as the average power of the 15 minutes from its `datetime`; the role found by entity id (`..._power_now`), so a renamed entity is not offered | `templates/forecast/helios_forecast.pv.yaml` | the integration source; the maintainer's HA after the template is in the beta |
 | Forecast.Solar `wh_hours`/`watt_hours_period` keys read as period *start* (vendor API unreachable) | `templates/forecast/forecast_solar.pv.yaml`, `suncore/forecast/pv/parsing.py` | live comparison with the integration's sensors |
 | Supervisor proxy forwards `energy/solar_forecast` | `suncore/ha/` (`fetch_solar_forecast`) | first run on HA OS |

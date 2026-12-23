@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=../schema/system.schema.json
+# Sigenergy SigenStor through the HACS integration `sigen` (local Modbus). Plant level values only.
+id: sigenergy.local
+kind: system
+schema_version: 1
+name: template.sigenergy.local.name
+brand: "Sigenergy"
+source:
+  - title: "TypQxQ/Sigenergy-Local-Modbus static_sensor.py (plant_grid_sensor_active_power, plant_ess_power, plant_ess_soc)"
+    url: "https://github.com/TypQxQ/Sigenergy-Local-Modbus/blob/main/custom_components/sigen/static_sensor.py"
+    date: 2026-12-23
+  - title: "evcc sigenergy.yaml (30005 used unscaled: + import; battery scaled by -1: + charging)"
+    url: "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/sigenergy.yaml"
+    date: 2026-12-23
+tested_with: []
+capabilities: []
+unverified:
+  - "Read from source only; no installation has confirmed it."
+  - "The entities have no translation key; the entity ids follow from the plant device's name and were not seen on an installation."
+roles:
+  grid_power:
+    matcher:
+      domain: sensor
+      platforms: [sigen]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\.sigen(_.+)?_plant_grid_active_power'
+  pv_power:
+    matcher:
+      domain: sensor
+      platforms: [sigen]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\.sigen(_.+)?_plant_pv_power'
+  battery_power:
+    matcher:
+      domain: sensor
+      platforms: [sigen]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\.sigen(_.+)?_plant_battery_power'
+  battery_soc:
+    matcher:
+      domain: sensor
+      platforms: [sigen]
+      device_class: battery
+      units: ["%"]
+      entity_id_pattern: 'sensor\.sigen(_.+)?_plant_battery_state_of_charge'
+  house_power:
+    matcher:
+      domain: sensor
+      platforms: [sigen]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\.sigen(_.+)?_plant_consumed_power'
