@@ -1,14 +1,14 @@
 # yaml-language-server: $schema=../schema/system.schema.json
 # SMA inverters through the core integration `sma` (Speedwire/WebConnect). `grid_power` of this
 # integration is the inverter's output, not the grid, so only the metering pair is used. Battery
-# power exists only as a charge/discharge pair, which SunCore cannot map yet.
+# power exists only as a charge/discharge pair.
 id: sma.solar
 kind: system
 schema_version: 1
 name: template.sma.solar.name
 brand: "SMA"
 source:
-  - title: "home-assistant/core sma/sensor.py (metering_power_absorbed/supplied, pv_power, battery_soc_total)"
+  - title: "home-assistant/core sma/sensor.py (metering_power_absorbed/supplied, pv_power, battery_power_charge/discharge_total, battery_soc_total)"
     url: "https://github.com/home-assistant/core/blob/dev/homeassistant/components/sma/sensor.py"
     date: 2026-12-23
 tested_with: []
@@ -52,6 +52,20 @@ roles:
       device_class: power
       units: [W, kW]
       entity_id_pattern: 'sensor\..+_pv_power'
+  battery_charge_power:
+    matcher:
+      domain: sensor
+      platforms: [sma]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\..+_battery_power_charge_total'
+  battery_discharge_power:
+    matcher:
+      domain: sensor
+      platforms: [sma]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\..+_battery_power_discharge_total'
   battery_soc:
     matcher:
       domain: sensor

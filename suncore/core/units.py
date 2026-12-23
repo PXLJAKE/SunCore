@@ -113,6 +113,11 @@ def net_grid_w(import_w: float, export_w: float) -> float:
     return import_w - export_w
 
 
+def net_battery_w(charge_w: float, discharge_w: float) -> float:
+    """Signed battery power from separate charge and discharge magnitudes (+ = charging)."""
+    return charge_w - discharge_w
+
+
 def is_importing(grid_w: float) -> bool:
     return grid_w > 0
 

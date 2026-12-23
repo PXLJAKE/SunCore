@@ -105,7 +105,8 @@ ohne Solarstrom. Siehe [Prognosen](planning-and-battery.md#2-prognosen).
 ### Batterie
 
 Wähle den Sensor für die Batterieleistung (positiv = Laden) und den für den
-Ladestand, oder **Keine Batterie**. Kapazität, Mindest- und maximaler
+Ladestand, oder **Keine Batterie**. Meldet deine Anlage Laden und Entladen
+getrennt, wähle **Getrennte Sensoren für Laden und Entladen**. Kapazität, Mindest- und maximaler
 Ladestand und die Leistungsgrenzen sind zum Beobachten optional, der Planer
 braucht sie aber. Unter **Steuerung** wählst du einen **Akku-Adapter**: Die
 Vorgabe **Nur beobachten (SunCore schreibt nie)** überlässt den Akku dir; ein

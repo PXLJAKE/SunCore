@@ -210,3 +210,46 @@ def test_pair_with_missing_member_has_no_value(missing: Sample, expected: Qualit
     assert f.grid_w.value is None
     assert f.grid_w.quality is expected
     assert f.house_w.value is None
+
+
+def _pair_site() -> SiteConfig:
+    return SiteConfig.model_validate(
+        {
+            "grid": {"power": r("sensor.grid")},
+            "battery": {
+                "charge_power": r("sensor.chg"),
+                "discharge_power": r("sensor.dis"),
+                "soc": r("sensor.soc"),
+            },
+        }
+    )
+
+
+def test_battery_pair_is_charge_minus_discharge() -> None:
+    base = {"sensor.grid": s(500.0), "sensor.soc": s(50.0, Unit.PERCENT)}
+    charging = compute_flows(
+        _pair_site(), {**base, "sensor.chg": s(0.4, Unit.KW), "sensor.dis": s(0.0)}
+    )
+    assert charging.battery_w.value == 400
+    assert charging.house_w.value == 100
+    discharging = compute_flows(
+        _pair_site(), {**base, "sensor.chg": s(0.0), "sensor.dis": s(700.0)}
+    )
+    assert discharging.battery_w.value == -700
+    assert discharging.house_w.value == 1200
+
+
+def test_battery_pair_needs_both_values() -> None:
+    f = compute_flows(_pair_site(), {"sensor.grid": s(500.0), "sensor.chg": s(100.0)})
+    assert f.battery_w.value is None
+    assert f.battery_w.quality is Quality.UNAVAILABLE
+    assert f.house_w.value is None
+    stale = compute_flows(
+        _pair_site(),
+        {
+            "sensor.grid": s(500.0),
+            "sensor.chg": s(100.0),
+            "sensor.dis": s(0.0, q=Quality.STALE),
+        },
+    )
+    assert stale.battery_w.quality is Quality.STALE

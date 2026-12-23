@@ -44,6 +44,8 @@ const SITE: SiteConfig = {
   ],
   battery: {
     power: ref('sensor.bat'),
+    charge_power: null,
+    discharge_power: null,
     soc: ref('sensor.soc'),
     capacity_wh: 10000,
     min_soc_pct: 10,
@@ -123,6 +125,24 @@ describe('site form mapping', () => {
     ];
     expect((siteFromForm(form).pv ?? []).map((a) => a.name)).toEqual(['PV 1', 'PV 1 2']);
   });
+  it('round-trips a charge/discharge pair and drops the signed sensor', () => {
+    const pair: SiteConfig = {
+      ...SITE,
+      battery: {
+        ...SITE.battery!,
+        power: null,
+        charge_power: ref('sensor.chg'),
+        discharge_power: ref('sensor.dis'),
+      },
+    };
+    const form = siteFormFromSite(pair);
+    expect(form.battery.mode).toBe('pair');
+    expect(siteFromForm(form)).toEqual(pair);
+    form.battery.dischargePower.entity_id = '';
+    expect(siteFromForm(form).battery).toBeNull();
+    expect(validateSiteForm(form)).toContain('battery_incomplete');
+  });
+
   it('omits a battery that is switched off or incomplete', () => {
     const form = siteFormFromSite(SITE);
     form.battery.enabled = false;

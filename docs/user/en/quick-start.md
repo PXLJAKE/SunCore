@@ -98,7 +98,9 @@ forecast source at all is allowed; the plan then assumes no solar power. See
 ### Battery
 
 Select the battery power sensor (positive = charging) and the state of
-charge sensor, or choose **No battery**. Capacity, the minimum and maximum
+charge sensor, or choose **No battery**. If your system reports charging and
+discharging separately, choose **Separate charge and discharge sensors**.
+Capacity, the minimum and maximum
 charge and the power limits are optional for observing, but the planner needs
 them. Under **Control** choose a **Battery adapter**: the default **Observe
 only (SunCore never writes)** leaves the battery to you; an adapter (generic

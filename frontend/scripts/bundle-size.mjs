@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Reports the gzip size of dist/ and fails above the budgets:
-//   * standard user path, everything except ECharts and the expert extras: 260 kB (Phase 1
-//     budget 250 kB, raised by the maintainer on 2026-11-25, plan question 34); only the
+//   * standard user path, everything except ECharts and the expert extras: 270 kB (Phase 1
+//     budget 250 kB; raised by the maintainer to 260 kB on 2026-11-25, plan question 34, and to
+//     270 kB on 2026-12-23 for the PV system and battery texts); only the
 //     larger main language catalogue (`catalogue-en|de`) counts,
 //     because the app loads just the active language,
 //   * expert extras: 30 kB. These are the lazy chunks that only expert mode loads: the
@@ -21,7 +22,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { expertFiles } from './bundle-classify.mjs';
 
-const BUDGET_BYTES = 260 * 1000;
+const BUDGET_BYTES = 270 * 1000;
 const EXPERT_BYTES = 30 * 1000;
 const FIRST_PAINT_BYTES = 130 * 1000;
 const ECHARTS_BYTES = 200 * 1000;

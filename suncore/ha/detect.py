@@ -171,6 +171,16 @@ SITE_ROLES: Final[Mapping[str, SiteRole]] = {
             keywords=("batter", "akku", "storage", "speicher"),
         ),
         _role(
+            "battery_charge_power",
+            *_power(),
+            keywords=("batter", "akku", "charg", "laden", "ladeleist"),
+        ),
+        _role(
+            "battery_discharge_power",
+            *_power(),
+            keywords=("batter", "akku", "discharg", "entlad"),
+        ),
+        _role(
             "battery_soc",
             (EntityMatcher(domain="sensor", device_class="battery", units=["%"]), False),
             (EntityMatcher(domain="sensor", units=["%"]), True),

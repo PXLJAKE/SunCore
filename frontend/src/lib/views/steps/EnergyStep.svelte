@@ -46,6 +46,8 @@
     'grid.energy_import': 'energy.path.grid_energy_import',
     'grid.energy_export': 'energy.path.grid_energy_export',
     'battery.power': 'energy.path.battery_power',
+    'battery.charge_power': 'energy.path.battery_charge_power',
+    'battery.discharge_power': 'energy.path.battery_discharge_power',
     'battery.soc': 'energy.path.battery_soc',
     'battery.capacity_wh': 'energy.path.battery_capacity',
     house: 'energy.path.house',

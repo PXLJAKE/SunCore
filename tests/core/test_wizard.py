@@ -412,3 +412,29 @@ def test_spot_only_prices_without_a_formula_are_a_warning() -> None:
         {"import": {"kind": "fixed", "fixed_price": 0.3}, "export": {"kind": "none"}}
     )
     assert check_tariff(fixed, "spot_only") == []
+
+
+@pytest.mark.parametrize(
+    ("charge", "discharge", "expected"),
+    [
+        (1000.0, 0.0, None),
+        (0.0, 700.0, None),
+        (1500.0, 1200.0, "wizard.check.battery_pair_overlap"),
+        (0.0, -700.0, "wizard.check.battery_pair_negative"),
+        (-700.0, 0.0, "wizard.check.battery_pair_negative"),
+    ],
+)
+def test_battery_pair_is_checked(charge: float, discharge: float, expected: str | None) -> None:
+    pair = site(house=False).model_copy(
+        update={
+            "battery": BatteryConfig(
+                charge_power=EntityRef(entity_id="sensor.chg"),
+                discharge_power=EntityRef(entity_id="sensor.dis"),
+                soc=EntityRef(entity_id="sensor.soc"),
+            )
+        }
+    )
+    values = {**samples(), "sensor.chg": sample(charge), "sensor.dis": sample(discharge)}
+    found = keys(run_system_check(pair, values, PRESENT))
+    assert [k for k in found if "battery_pair" in k] == ([expected] if expected else [])
+    assert ("wizard.check.battery_sign_plausible" in found) is (expected is None)

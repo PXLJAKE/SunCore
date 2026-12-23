@@ -6,7 +6,8 @@ welchem Hersteller. Du brauchst:
 
 - **Netzleistung**: einen Sensor mit Vorzeichen oder je einen für Bezug und Einspeisung
 - **PV-Leistung**: einen oder mehrere Sensoren
-- **Batterie** (optional): einen Leistungssensor mit Vorzeichen und den Ladestand
+- **Batterie** (optional): einen Leistungssensor mit Vorzeichen oder je einen
+  für Laden und Entladen, dazu den Ladestand
 
 ## Anlagen, die SunCore erkennt
 
@@ -18,15 +19,15 @@ nichts übernommen. Einzelheiten stehen in der
 | Anlage | Integration | Gut zu wissen |
 | --- | --- | --- |
 | Enphase | `enphase_envoy` | Netz- und Batterieleistung brauchen Stromwandler |
-| E3/DC | `e3dc_rscp` | den Sensor für die Netto-Batterieleistung (`battery-netchange`) aktivieren, er ist ab Werk deaktiviert |
+| E3/DC | `e3dc_rscp` | |
 | FoxESS | `foxess_modbus` | |
-| Fronius | `fronius` | den Sensor "Power battery" aktivieren, er ist ab Werk deaktiviert |
+| Fronius | `fronius` | |
 | GoodWe | `goodwe` | |
 | Huawei | `huawei_solar` | nicht mit SmartGuard (EMMA) |
 | KOSTAL | `kostal_plenticore`, `sunspec`, `sunspec2` | |
 | SENEC | `senec` | |
 | Sigenergy | `sigen` | |
-| SMA | `sma` | nur Netz und PV, siehe unten |
+| SMA | `sma` | |
 | SolarEdge | `solaredge_modbus_multi` | mit Batterie den PV-Sensor selbst wählen |
 | SolaX | `solax_modbus` | |
 | sonnen | `sonnenbatterie` | |
@@ -43,9 +44,8 @@ etwas nicht, melde es bitte.
 **Jede andere Anlage:** Wähle die Sensoren in den Schritten Netz, PV und
 Batterie selbst aus.
 
-**Laden und Entladen in zwei Sensoren** (zum Beispiel SMA): SunCore braucht
-derzeit einen Sensor mit Vorzeichen. Lege in Home Assistant einen
-Template-Sensor an, der das Entladen vom Laden abzieht.
+**Laden und Entladen in zwei Sensoren** (zum Beispiel SMA): Wähle im Schritt
+Batterie "Getrennte Sensoren für Laden und Entladen".
 
 **Cloud-Integrationen**, die nur alle paar Minuten aktualisieren, sind für die
 Überschussregelung zu langsam. Nimm eine lokale Integration, wenn es eine gibt.
