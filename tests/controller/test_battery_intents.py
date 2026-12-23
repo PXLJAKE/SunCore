@@ -320,3 +320,24 @@ def test_a_stale_soc_never_sets_a_floor() -> None:
     assert [r.key for r in result.battery.reasons] == [
         "controller.battery.discharge_lock_unsupported"
     ]
+
+
+def test_a_planned_charge_stops_at_its_target_also_without_a_handover() -> None:
+    p = BatteryIntents()
+    block = plan(grid_charge_max_w=3000, grid_charge_target_soc_pct=70)
+    wanted, _ = p.wanted(T0, block, inputs(), 69.0)
+    assert wanted == BatteryAction(grid_charge_w=3000)
+    wanted, reasons = p.wanted(T0, block, inputs(), 70.0)
+    assert wanted is None
+    assert reasons[0].key == "controller.battery.target_reached"
+    assert p.wanted(T0, block, inputs(), 68.0)[0] is None  # no new start for every percent
+    more = plan(grid_charge_max_w=3000, grid_charge_target_soc_pct=80)
+    assert p.wanted(T0, more, inputs(), 68.0)[0] == BatteryAction(grid_charge_w=3000)
+
+
+def test_the_reached_target_is_forgotten_with_the_block_and_keeps_a_lock() -> None:
+    p = BatteryIntents()
+    block = plan(grid_charge_max_w=3000, grid_charge_target_soc_pct=70, discharge_lock=True)
+    assert p.wanted(T0, block, inputs(), 71.0)[0] == BatteryAction(max_discharge_w=0.0)
+    p.wanted(T0, plan(), inputs(), 69.0)
+    assert p.wanted(T0, block, inputs(), 60.0)[0] == BatteryAction(grid_charge_w=3000)

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { BatterySettings, ForecastConfig, TariffConfig } from '../api/types';
 import {
   batteryFormFromConfig,
+  setSetpointMeasured,
   batteryFromForm,
   emptyBatteryForm,
   hasModel,
@@ -78,6 +79,14 @@ describe('battery form', () => {
   it('round-trips every field of a full battery section', () => {
     const form = batteryFormFromConfig(FULL_BATTERY);
     expect(batteryFromForm(form, true)).toEqual(FULL_BATTERY);
+  });
+  it('drops the confirmed charge end when the adapter changes, until it is confirmed again', () => {
+    const form = batteryFormFromConfig(FULL_BATTERY);
+    form.adapterTemplateId = 'generic.battery';
+    expect(batteryFromForm(form, true).setpoint_measured).toBe(false);
+    setSetpointMeasured(form, true);
+    expect(batteryFromForm(form, true).setpoint_measured).toBe(true);
+    expect(batteryFromForm(form, true).fallback_measured).toBe(false);
   });
   it('round-trips an observe-only section and drops stale entities and modbus', () => {
     const observe: BatterySettings = {

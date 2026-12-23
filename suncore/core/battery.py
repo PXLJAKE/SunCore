@@ -442,8 +442,9 @@ class BatterySettings(_Frozen):
     inverter. Until then the gate caps an adapter with ``hardware_fallback`` at **assisted**
     (ADR-0013 decision 6, plan §6 question 3). Additive in v1 (WP10)."""
     setpoint_measured: bool = False
-    """``kostal_modbus`` only: the user measured that a charge set-point (§3.4) ends by itself.
-    Until then *planned* grid charging is at most proposed (ADR-0024 decision 7)."""
+    """The user saw a grid charge end without SunCore: at the inverter's timeout (register 1034)
+    or at the charge target handed over (integration entities). Until then *planned* grid
+    charging is at most proposed (ADR-0024 decision 7)."""
     phase_limit_a: Annotated[float, Field(gt=0, le=250, allow_inf_nan=False)] | None = None
     """Grid charging keeps every phase at or below this current (roles ``phase_current_l1..3``);
     ``None`` = only the site import limit applies (ADR-0024 decision 5)."""

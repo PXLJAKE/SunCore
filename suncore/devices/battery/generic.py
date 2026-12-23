@@ -87,6 +87,10 @@ class _Number:
 _MEMORY_RATE: Final = "charge_power_w"
 
 
+def _charges(state: Action | None) -> bool:
+    return isinstance(state, BatteryAction) and (state.grid_charge_w or 0.0) > 0
+
+
 class GenericBatteryDriver(BatteryDriver):
     """Battery limits through ``number`` / ``select`` / ``switch`` entities (``generic``)."""
 
@@ -129,6 +133,7 @@ class GenericBatteryDriver(BatteryDriver):
         """The same for numbers (in the entity's unit)."""
         self._capabilities = self._derive_capabilities()
         self._user_option: str | None = None
+        self._sent_option: str | None = None
         self._user_switch_on: bool | None = None
         self._attempted = False
         """A write was attempted since the last completed release: the select/switch may show
@@ -321,8 +326,8 @@ class GenericBatteryDriver(BatteryDriver):
             # and switch may already show SunCore's position (review 4-G re-check, minor 3).
             self._remember_user_options()
             self._attempted = True
+        self._applied = action  # before the writes: a partly written charge counts as SunCore's
         await self._write_state(action)
-        self._applied = action
         return self.last_context_id()
 
     def _remember_user_options(self) -> None:
@@ -425,6 +430,7 @@ class GenericBatteryDriver(BatteryDriver):
         if wanted is BatteryModeMeaning.AUTO and self._mode_meaning() not in _RESTRICTIVE:
             return  # nothing to lift: the user's own option (e.g. ``other``) stays
         await self.service("select", "select_option", data={"option": option}, entity_id=entity)
+        self._sent_option = option
 
     async def _write_switch(self, *, on: bool) -> None:
         assert self._switch is not None
@@ -453,14 +459,22 @@ class GenericBatteryDriver(BatteryDriver):
         self.begin()
         rate = self._started_rate
         sent = None if self._applied is None else self._applied.grid_charge_w
+        if rate is not None and rate.entity_id in self._sent_values:
+            sent = self._sent_values[rate.entity_id] * (self._factor(rate) or 1.0)
+        # The gate puts a field the user changed into the baseline: a charge they started
+        # themselves goes on. A charge of SunCore whose power they changed still ends.
+        ours = self._applied is not None and (self._applied.grid_charge_w or 0.0) > 0
+        theirs = _charges(baseline) and not ours
         self._applied = None
         for entity in self._own_switches():
-            await self._write_toggle(entity, on=False)  # first: end the charge or the lock
+            if not (theirs and entity == self._switch):
+                await self._write_toggle(entity, on=False)  # first: end the charge or the lock
         if (
             rate is not None
             and self._user_rate_w is not None
             # else the user changed it since (the old value: the state lags behind the write)
-            and (not sent or self._rate_is(rate, sent, self._user_rate_w))
+            and sent
+            and self._rate_is(rate, sent, self._user_rate_w)
         ):
             await self._write_number(rate, self._user_rate_w)
         if isinstance(baseline, BatteryAction):
@@ -473,23 +487,26 @@ class GenericBatteryDriver(BatteryDriver):
                 if self.lookup(number.entity_id) is None:
                     raise WriteRefusedError(f"{number.entity_id} is unavailable")
                 await self._write_number(number, value)
-        if self._mode is not None:
-            entity, control = self._mode
-            view = self.lookup(entity)
-            if view is None:
-                raise WriteRefusedError(f"{entity} is unavailable")
-            option = self._user_option or next(
-                o.value for o in control.options if o.meaning is BatteryModeMeaning.AUTO
-            )
-            if view.state != option:
-                await self.service(
-                    "select", "select_option", data={"option": option}, entity_id=entity
-                )
+        await self._restore_mode()
         if self._switch is not None and "grid_charge_w" not in self._numbers:
             if self.lookup(self._switch) is None:
                 raise WriteRefusedError(f"{self._switch} is unavailable")
-            await self._write_switch(on=bool(self._user_switch_on))
+            await self._write_switch(on=theirs or bool(self._user_switch_on))
         self.forget()
+
+    async def _restore_mode(self) -> None:
+        if self._mode is None:
+            return
+        entity, control = self._mode
+        view = self.lookup(entity)
+        if view is None:
+            raise WriteRefusedError(f"{entity} is unavailable")
+        option = self._user_option or next(
+            o.value for o in control.options if o.meaning is BatteryModeMeaning.AUTO
+        )
+        picked = self._sent_option is not None and view.state != self._sent_option
+        if view.state != option and not picked:  # else the user chose a third option
+            await self.service("select", "select_option", data={"option": option}, entity_id=entity)
 
     def _rate_is(self, rate: _Number, *values: float) -> bool:
         """The integration may round the power to its own step."""
@@ -509,7 +526,7 @@ class GenericBatteryDriver(BatteryDriver):
 
     def forget(self) -> None:
         self._applied = None
-        self._user_option = None
+        self._user_option = self._sent_option = None
         self._user_switch_on = None
         self._user_rate_w = None
         self._sent, self._sent_values = {}, {}

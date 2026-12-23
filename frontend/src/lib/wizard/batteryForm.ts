@@ -62,6 +62,8 @@ export interface BatteryForm {
   setpointMeasured: boolean;
   /** What the measurement was taken on (adapter, modbus link, fallback timer) when loaded. */
   fallbackBasis: string;
+  /** The same for "a grid charge ends without SunCore". */
+  setpointBasis: string;
   schemaVersion: number;
 }
 
@@ -81,6 +83,15 @@ export function fallbackKey(f: BatteryForm): string {
 /** Whether the stored "fallback measured" still holds for the form as it is now. */
 export const fallbackStillMeasured = (f: BatteryForm): boolean =>
   f.fallbackMeasured && fallbackKey(f) === f.fallbackBasis;
+
+export const setpointStillMeasured = (f: BatteryForm): boolean =>
+  f.setpointMeasured && fallbackKey(f) === f.setpointBasis;
+
+/** The user confirms (or takes back) that a grid charge ends without SunCore on this setup. */
+export function setSetpointMeasured(f: BatteryForm, measured: boolean): void {
+  f.setpointMeasured = measured;
+  f.setpointBasis = fallbackKey(f);
+}
 
 /** Site values that fill an empty model (the battery of the site section). */
 export interface ModelDefaults {
@@ -136,6 +147,7 @@ export function emptyBatteryForm(defaults: ModelDefaults = {}): BatteryForm {
     fallbackMeasured: false,
     setpointMeasured: false,
     fallbackBasis: '',
+    setpointBasis: '',
     schemaVersion: 1,
   };
 }
@@ -189,7 +201,7 @@ export function batteryFormFromConfig(
       setpointTimeoutS: cfg.modbus.setpoint_timeout_s ?? 60,
     };
   }
-  form.fallbackBasis = fallbackKey(form);
+  form.fallbackBasis = form.setpointBasis = fallbackKey(form);
   return form;
 }
 
@@ -302,7 +314,7 @@ export function batteryFromForm(form: BatteryForm, usesModbus: boolean): Battery
           }
         : null,
     fallback_measured: fallbackStillMeasured(form),
-    setpoint_measured: form.setpointMeasured && fallbackKey(form) === form.fallbackBasis,
+    setpoint_measured: setpointStillMeasured(form),
     phase_limit_a: form.adapterTemplateId === '' ? null : form.phaseLimitA,
   };
 }

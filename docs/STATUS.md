@@ -255,6 +255,9 @@ Asked for by the maintainer on 2026-12-22/23. Simulator only; nothing was writte
 - A planned charge hands over the plan's `grid_charge_target_soc_pct` (ADR-0023) as `max_soc_pct`.
 - `UNVERIFIED`: whether the handed-over maximum SoC (1044) ends a forced charge, the inverter's timeout,
   the first charge started by SunCore. Test steps: `docs/user/*/planning-and-battery.md`, "First test".
+- After the review of PR 114: planned charging ends at the plan's target on every adapter, is only
+  proposed until `battery.setpoint_measured` is confirmed (check box in the battery step), and letting
+  go of the battery never leaves a value SunCore wrote behind.
 - Follow-ups: MQTT entities or a Home Assistant action for the manual charge.
 
 ## 1.0 candidate (7-P, branch `phase-7/p-release`)

@@ -32,6 +32,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Final
 
 from suncore.controller.export import lift_battery_charge_cap
 from suncore.controller.grid import GridHolds, GridInputs
@@ -47,6 +48,7 @@ from suncore.controller.reasons import (
     BATTERY_MANUAL_NO_ROOM,
     BATTERY_NO_PLAN,
     BATTERY_RELEASE,
+    BATTERY_TARGET_REACHED,
     EXPORT_BATTERY_CAP_LIFTED,
     GRID_BATTERY_ISLAND,
     GRID_BATTERY_NO_GRID_CHARGE,
@@ -73,6 +75,9 @@ from suncore.core.decisions import (
     ReleaseAction,
 )
 from suncore.core.grid import GridState, Para14aStatus
+
+_TARGET_TOLERANCE_PCT: Final = 0.05
+"""A little more than the gate's, so the controller ends a charge before the gate refuses it."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,6 +140,8 @@ class BatteryIntents:
         self._last_kind: DecisionKind | None = None
         self._pending: str | None = None
         self._seq = 0
+        self._charged_to: float | None = None
+        """The planned charge target reached in the running block of grid charging."""
         self.view: BatteryView | None = None
 
     @property
@@ -152,7 +159,8 @@ class BatteryIntents:
         *,
         ev_lock: bool = False,
     ) -> tuple[BatteryAction | None, tuple[Reason, ...]]:
-        """The state the plan asks for now and why (pure apart from the held state).
+        """The state the plan asks for now and why (pure apart from the held state
+        and the reached charge target).
 
         ``ev_lock`` (PR 6-I, E6): an EV may draw grid power now; the house battery must not
         discharge into it, so a discharge lock is wanted (unless the plan charges from the
@@ -163,20 +171,38 @@ class BatteryIntents:
                 return self._lock(inputs, soc_pct, ev=True)
             return None, (Reason(key=BATTERY_NO_PLAN),)
         grid_max = band.grid_charge_max_w or 0.0
-        if grid_max > 0:
-            grid = self._grid_power(grid_max, inputs)
-            if grid is None:
-                return None, (
-                    Reason(key=BATTERY_GRID_CHARGE_UNSUPPORTED, args={"power_w": round(grid_max)}),
-                )
-            target = band.grid_charge_target_soc_pct  # ADR-0023: "charge until"
-            stop = min(band.max_soc_pct or 100.0, 100.0 if target is None else target)
-            return self._charge(grid, stop, inputs), (
-                Reason(key=BATTERY_GRID_CHARGE, args={"power_w": round(grid)}),
-            )
+        target = band.grid_charge_target_soc_pct  # ADR-0023: "charge until"
+        stop = min(
+            inputs.model.max_soc_pct, band.max_soc_pct or 100.0, 100.0 if target is None else target
+        )
+        self._note_target(grid_max, stop, soc_pct)
+        if grid_max > 0 and self._charged_to is None:
+            return self._planned_charge(grid_max, stop, inputs)
         if band.discharge_lock or ev_lock:
             return self._lock(inputs, soc_pct, ev=not band.discharge_lock)
+        if grid_max > 0:
+            return None, (Reason(key=BATTERY_TARGET_REACHED, args={"target_soc_pct": round(stop)}),)
         return None, ()
+
+    def _note_target(self, grid_max: float, stop: float, soc_pct: float | None) -> None:
+        """Remember that the running block reached its target: the house may use the battery
+        again without a new start for every percent."""
+        if grid_max <= 0 or (self._charged_to is not None and stop > self._charged_to + 1.0):
+            self._charged_to = None  # the block is over, or a new plan wants clearly more
+        if grid_max > 0 and soc_pct is not None and soc_pct >= stop - _TARGET_TOLERANCE_PCT:
+            self._charged_to = stop
+
+    def _planned_charge(
+        self, grid_max: float, stop: float, inputs: BatteryControlInputs
+    ) -> tuple[BatteryAction | None, tuple[Reason, ...]]:
+        grid = self._grid_power(grid_max, inputs)
+        if grid is None:
+            return None, (
+                Reason(key=BATTERY_GRID_CHARGE_UNSUPPORTED, args={"power_w": round(grid_max)}),
+            )
+        return self._charge(grid, stop, inputs), (
+            Reason(key=BATTERY_GRID_CHARGE, args={"power_w": round(grid)}),
+        )
 
     def manual(
         self,

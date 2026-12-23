@@ -26,6 +26,8 @@
     PHASE_ROLES,
     applySuggestion,
     fallbackStillMeasured,
+    setSetpointMeasured,
+    setpointStillMeasured,
     hasModel,
     validateBatteryForm,
     type BatteryFormError,
@@ -316,6 +318,18 @@
               hint={t('bat.phase_limit_hint')}
               issues={bat('phase_limit_a')}
             />
+          {/if}
+          {#if detail.capabilities.includes('grid_charge')}
+            <label class="check">
+              <input
+                type="checkbox"
+                data-testid="setpoint-measured"
+                checked={setpointStillMeasured(f)}
+                onchange={(e) => setSetpointMeasured(f, e.currentTarget.checked)}
+              />
+              {t('bat.setpoint_measured')}
+            </label>
+            <p class="hint">{t('bat.setpoint_measured_hint')}</p>
           {/if}
         {/if}
         {#if driver === 'kostal_modbus'}

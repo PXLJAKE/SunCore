@@ -165,6 +165,22 @@
  },
  {
   "lang": "en",
+  "key": "controller.battery.target_reached",
+  "args": {
+   "target_soc_pct": "abc"
+  },
+  "expected": "The planned charge target of abc % is reached."
+ },
+ {
+  "lang": "en",
+  "key": "controller.battery.target_reached",
+  "args": {
+   "target_soc_pct": 42
+  },
+  "expected": "The planned charge target of 42 % is reached."
+ },
+ {
+  "lang": "en",
   "key": "controller.battery_reserve",
   "args": {
    "soc_pct": "abc",
@@ -9458,6 +9474,22 @@
   "key": "controller.battery.release",
   "args": {},
   "expected": "Für den Akku ist nichts geplant: seine eigenen Einstellungen gelten wieder."
+ },
+ {
+  "lang": "de",
+  "key": "controller.battery.target_reached",
+  "args": {
+   "target_soc_pct": "abc"
+  },
+  "expected": "Das geplante Ladeziel von abc % ist erreicht."
+ },
+ {
+  "lang": "de",
+  "key": "controller.battery.target_reached",
+  "args": {
+   "target_soc_pct": 42
+  },
+  "expected": "Das geplante Ladeziel von 42 % ist erreicht."
  },
  {
   "lang": "de",

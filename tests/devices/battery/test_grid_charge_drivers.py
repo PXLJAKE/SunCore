@@ -344,3 +344,31 @@ async def test_after_letting_go_a_running_charge_is_foreign() -> None:
     ha.set(START, "on")
     driver.forget()
     assert driver.refusal() is not None
+
+
+async def test_a_charge_the_user_starts_during_a_lock_goes_on_after_letting_go() -> None:
+    ha = FakeHA()
+    driver = integration(ha)
+    baseline = await driver.takeover_baseline()
+    assert isinstance(baseline, BatteryAction)
+    await driver.apply(act(max_discharge_w=0))
+    ha.set(BLOCK, "off")
+    ha.set(RATE, "3500", min=0, max=17_600, step=100, unit_of_measurement="W")
+    ha.set(START, "on")
+    ha.calls.clear()
+    await driver.release(baseline.model_copy(update={"grid_charge_w": 3500}))
+    assert (START, "turn_off") not in calls(ha)
+    assert RATE not in [entity for entity, _ in calls(ha)]
+    assert ha.states[START].state == "on"
+
+
+async def test_a_charge_of_suncore_ends_although_the_user_changed_its_power() -> None:
+    ha = FakeHA()
+    driver = integration(ha)
+    baseline = await driver.takeover_baseline()
+    assert isinstance(baseline, BatteryAction)
+    await driver.apply(act(grid_charge_w=3000, max_soc_pct=60))
+    ha.set(RATE, "2500", min=0, max=17_600, step=100, unit_of_measurement="W")
+    ha.calls.clear()
+    await driver.release(baseline.model_copy(update={"grid_charge_w": 2500}))
+    assert calls(ha) == [(START, "turn_off"), (TARGET, 100)]
