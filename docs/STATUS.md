@@ -154,6 +154,7 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
   - `suncore/ha/systems.py` adds to the Energy dashboard suggestions; the wizard's energy step
     also works without a dashboard; the picker ranks known sensors first and sets their sign.
   - Existing configurations are not touched and nothing is written to a device.
+  - Bundle budget of the standard path raised from 260 to 270 kB (maintainer, 2026-12-23).
   - Part 2: `BatteryConfig` takes one signed sensor or the pair `charge_power`/`discharge_power`
     (additive, no version bump; a downgrade cannot read a site stored with a pair). Live balance,
     watchdog, history, identity token and wizard use it; SMA, Fronius and E3/DC templates suggest it.
