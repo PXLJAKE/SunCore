@@ -72,8 +72,8 @@ eine Entität `number` in °C.
   reduzierten Sollwert, je nachdem, welcher gerade gilt. SunCore könnte deinen Wert also in den
   falschen zurückschreiben.
 
-Die Hersteller-Vorlagen heben das Warmwasser in einem Schritt um bis zu 5 K an statt in vielen kleinen:
-Cloud-Dienste begrenzen die Zahl der Aufrufe, und manche Regler (Wolf BM-2) speichern jeden Sollwert in
+Die Hersteller-Vorlagen heben das Warmwasser in einem Schritt um bis zu 5 K an statt in vielen
+kleinen: Cloud-Dienste begrenzen die Zahl der Aufrufe, und manche Regler (Wolf BM-2) speichern jeden Sollwert in
 einem Speicher mit begrenzten Schreibzyklen.
 
 ## 3. Was SunCore tut

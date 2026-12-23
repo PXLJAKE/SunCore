@@ -19,8 +19,8 @@ sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
 - New driver `devices/drivers/number_setpoint.py`: the heat-pump lift on a `number` entity (ADR-0017
   decision 5), °C only, heat pumps only; same gate rules (comfort band, H4, H5) as the `water_heater`
   lift. Scenario `heat_pump_dhw_number_lift`.
-- Template field `setup` (i18n key) for settings on the device itself; `allow_forced` (SG state 4) is a
-  checkbox in the device editor, off by default.
+- Template field `setup` (i18n key) for settings on the device itself; `allow_forced` (SG state 4)
+  is a checkbox in the device editor, off by default.
 - `control-safety` review, round 1 rejected `95296cf`; fixed: a write or release skipped because the
   integration still reported the old target (now a release is always sent, in both set-point drivers;
   tested with a 240 s late read-back), a lift clamped below the user's base, `allow_forced` missing in
