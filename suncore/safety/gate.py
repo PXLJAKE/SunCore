@@ -1220,9 +1220,9 @@ class SafetyGate:
         if violations:
             return await self._decide(intent, DecisionKind.REJECTED, now, violations, mode)
         unverified = self._setpoint_unverified(action)
-        confirmed = REASON_CONFIRMED in intent.reasons
-        if unverified and (confirmed or intent.origin is Origin.USER):
-            # Compared with what is really held, so it needs no knowledge of the write's outcome.
+        confirmed = intent.origin is Origin.USER and REASON_CONFIRMED in intent.reasons
+        if unverified and intent.origin is Origin.USER:
+            # Compared with what was read back, so it needs no knowledge of the write's outcome.
             self._confirmed_charge = action if confirmed else None
         fields = readable_fields(actuator.capabilities)
         held = runtime.last_written if runtime.under_control else None
@@ -1558,8 +1558,14 @@ class SafetyGate:
         if reason is None:
             ctx = self._battery_context(held, actuator, runtime.baseline, now)
             granted = manual_grant(ctx) is not None and grid_charge_w(ctx) > 0
-            if self._setpoint_unverified(held) and not granted and held != self._confirmed_charge:
+            agreed = (
+                self._confirmed_charge is not None
+                and runtime.last_written == self._confirmed_charge
+            )
+            if self._setpoint_unverified(held) and not granted and not agreed:
                 # The manual charge ended: a plan that wants to go on charging has to ask first.
+                # Only a confirmed charge that was read back counts: behind an unproven write
+                # another charge may be running.
                 reason = REASON_BATTERY_PLAN_ENDED
             elif (
                 (ctx.band is None or not ctx.plan_fresh)
