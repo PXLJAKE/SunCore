@@ -17,6 +17,7 @@
   "controller.battery.manual_unsupported": "Der Akku-Adapter kann nicht aus dem Netz laden. Wähle in der Akku-Einrichtung einen passenden.",
   "controller.battery.no_plan": "Kein aktueller Plan: der Akku folgt seinen eigenen Einstellungen.",
   "controller.battery.release": "Für den Akku ist nichts geplant: seine eigenen Einstellungen gelten wieder.",
+  "controller.battery.target_reached": "Das geplante Ladeziel von {target_soc_pct} % ist erreicht.",
   "controller.battery_reserve": "Der Akku steht bei {soc_pct} % (Reserve {reserve_pct} %): Er wird nicht für Geräte genutzt.",
   "controller.battery_target": "Der Akku lädt zuerst bis {target_pct} % (aktuell {soc_pct} %).",
   "controller.climate_mode_unsupported": "Modus {mode} wird nicht verschoben (nur Heizen und Kühlen).",

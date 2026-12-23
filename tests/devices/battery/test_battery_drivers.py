@@ -577,6 +577,11 @@ async def test_release_restores_the_users_own_select_option_and_switch_state() -
     ha.set("select.mode", "Hold")
     await driver.release(None)
     assert ha.sent[-1][3] == {"option": "Eco"}
+    await driver.apply(battery_intent(max_discharge_w=0))
+    ha.set("select.mode", "Auto")  # the user picks a third option while SunCore holds the lock
+    ha.calls.clear()
+    await driver.release(None)
+    assert ha.sent == []
 
     switch_role = {"matcher": {"domain": "switch"}, "description": "template.acme.battery.role.f"}
     tpl2 = _with_controls({"force": {"kind": "force_charge"}}, {"force": switch_role})

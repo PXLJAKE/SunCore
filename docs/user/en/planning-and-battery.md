@@ -329,6 +329,10 @@ shadow mode, after a restart, and as soon as someone changes the battery elsewhe
 6. Only while you stand next to it: start again with a target 2 % above the current charge and stop
    the SunCore app. Watch whether the inverter stops at the target. If it does not, turn `Charge
    Start` off in the integration.
+7. If the inverter stopped by itself in step 6, tick **I have checked that a charge from the grid ends
+   without SunCore** under **Settings > Battery**. Without it SunCore only proposes planned charging
+   from the grid, also in automatic mode. "Charge now" always works. The change puts the battery back
+   to shadow mode; set its mode again.
 
 ## 5. Control: shadow, assisted, automatic
 
@@ -528,7 +532,8 @@ If you also map the role for the charge set-point (a `modbus` sensor on register
 can charge from the grid at a fixed power. SunCore keeps re-writing the set-point; if SunCore stops,
 the inverter ends the charge by itself after its own timeout. Enter that timeout under **Timeout set
 in the inverter's web server** exactly as it is set there. After each charge SunCore waits for it
-before it writes again. Planned charging is only proposed until `battery.setpoint_measured` is set.
+before it writes again. Planned charging is only proposed until you tick the box from the
+[first test](#first-test-about-15-minutes-with-you-present).
 Only **one** system may write these registers: SunCore could otherwise overwrite someone else's stop.
 If several systems read, use a Modbus proxy and enter its address in the `modbus` hub.
 

@@ -55,6 +55,7 @@ BATTERY_MANUAL_CHARGE: Final = "controller.battery.manual_charge"
 BATTERY_MANUAL_LIMITED: Final = "controller.battery.manual_limited"
 BATTERY_MANUAL_NO_ROOM: Final = "controller.battery.manual_no_room"
 BATTERY_MANUAL_DONE: Final = "controller.battery.manual_done"
+BATTERY_TARGET_REACHED: Final = "controller.battery.target_reached"
 BATTERY_MANUAL_TIME: Final = "controller.battery.manual_time"
 BATTERY_MANUAL_CANCELLED: Final = "controller.battery.manual_cancelled"
 BATTERY_MANUAL_STOPPED: Final = "controller.battery.manual_stopped"
@@ -205,6 +206,7 @@ ALL_KEYS: Final[tuple[str, ...]] = (
     BATTERY_MANUAL_LIMITED,
     BATTERY_MANUAL_NO_ROOM,
     BATTERY_MANUAL_DONE,
+    BATTERY_TARGET_REACHED,
     BATTERY_MANUAL_TIME,
     BATTERY_MANUAL_CANCELLED,
     BATTERY_MANUAL_STOPPED,

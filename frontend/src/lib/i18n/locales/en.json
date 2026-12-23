@@ -2738,5 +2738,8 @@
   "bat.phase_limit_hint": "Charging from the grid stays below it. Needs all three phase currents. Empty = only the import limit applies.",
   "bat.setpoint_timeout": "Timeout set in the inverter's web server",
   "bat.setpoint_timeout_hint": "After this time without a write the inverter returns to its own control. Must match exactly.",
-  "battery.error.phase_currents": "The limit per phase needs all three phase currents."
+  "battery.error.phase_currents": "The limit per phase needs all three phase currents.",
+  "controller.battery.target_reached": "The planned charge target of {target_soc_pct} % is reached.",
+  "bat.setpoint_measured": "I have checked that a charge from the grid ends without SunCore",
+  "bat.setpoint_measured_hint": "Until then SunCore only proposes planned charging from the grid. See “First test” in the guide."
 }

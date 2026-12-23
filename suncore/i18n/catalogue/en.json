@@ -17,6 +17,7 @@
   "controller.battery.manual_unsupported": "The battery adapter cannot charge from the grid. Choose a suitable one in the battery setup.",
   "controller.battery.no_plan": "No current plan: the battery follows its own settings.",
   "controller.battery.release": "Nothing planned for the battery: its own settings apply again.",
+  "controller.battery.target_reached": "The planned charge target of {target_soc_pct} % is reached.",
   "controller.battery_reserve": "The battery is at {soc_pct} % (reserve {reserve_pct} %): it is not used for devices.",
   "controller.battery_target": "The battery charges first until {target_pct} % (now {soc_pct} %).",
   "controller.climate_mode_unsupported": "Mode {mode} is not shifted (only heat and cool).",

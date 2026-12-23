@@ -2738,5 +2738,8 @@
   "bat.phase_limit_hint": "Netzladen bleibt darunter. Braucht alle drei Phasenströme. Leer = nur die Bezugsgrenze gilt.",
   "bat.setpoint_timeout": "Im Webserver des Wechselrichters eingestellter Timeout",
   "bat.setpoint_timeout_hint": "Nach dieser Zeit ohne Schreibzugriff kehrt der Wechselrichter zu seiner eigenen Regelung zurück. Muss genau übereinstimmen.",
-  "battery.error.phase_currents": "Die Grenze je Phase braucht alle drei Phasenströme."
+  "battery.error.phase_currents": "Die Grenze je Phase braucht alle drei Phasenströme.",
+  "controller.battery.target_reached": "Das geplante Ladeziel von {target_soc_pct} % ist erreicht.",
+  "bat.setpoint_measured": "Ich habe geprüft, dass ein Netzladen auch ohne SunCore endet",
+  "bat.setpoint_measured_hint": "Bis dahin schlägt SunCore geplantes Netzladen nur vor. Siehe „Erster Test“ in der Anleitung."
 }

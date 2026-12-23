@@ -91,6 +91,10 @@ class BatteryActuator(Actuator, Protocol):
         """SunCore started a grid charge and every write of it went through."""
         ...
 
+    def ends_own_charge(self) -> bool:
+        """The next release switches off a charge SunCore started, whatever its power reads."""
+        ...
+
     def memory(self) -> dict[str, float]:
         """User settings at takeover that a ``BatteryAction`` cannot express (persisted)."""
         ...
@@ -184,8 +188,9 @@ class BatteryGateConfig:
     """The user's running manual charge (ADR-0024), if any."""
     phases: Callable[[], PhaseGuard | None] = _no_phases
     """``battery.phase_limit_a`` with the live phase currents (``None`` = not configured)."""
-    setpoint_verified: bool = True
-    """Until it is set, *planned* grid charging is at most proposed (ADR-0024 decision 7)."""
+    setpoint_verified: bool = False
+    """``battery.setpoint_measured``: until it is set, *planned* grid charging is at most proposed
+    on every adapter (ADR-0024 decision 7)."""
 
 
 # --- context ---------------------------------------------------------------------------------
@@ -493,8 +498,8 @@ def _charge_ceiling_pct(ctx: BatteryContext, model: BatteryModel) -> float:
     if manual is not None:
         return min(manual.target_soc_pct, model.max_soc_pct)
     band = ctx.band
-    planned = 100.0 if band is None or band.max_soc_pct is None else band.max_soc_pct
-    return min(planned, model.max_soc_pct)
+    planned = () if band is None else (band.max_soc_pct, band.grid_charge_target_soc_pct)
+    return min(model.max_soc_pct, *(pct for pct in planned if pct is not None), 100.0)
 
 
 def check_grid_charge(ctx: BatteryContext) -> Reason | None:  # noqa: PLR0911 - one return per rule

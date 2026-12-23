@@ -71,9 +71,10 @@ two routes never run together.
      off. Where no maximum-SoC entity is mapped, the panel says so.
    - *One writer.* While a control switch of the integration is on that SunCore did not turn on,
      SunCore refuses to write (`safety.battery_foreign_control`). If the user changes a held entity,
-     the existing override rule applies: SunCore lets go. During a charge that is a release (the
-     power and target SunCore handed over go back, fields the user changed stay), because a low
-     target left behind would keep PV out of the battery. A stopped charge is never started again.
+     the existing override rule applies: SunCore lets go. During a charge, or while anything SunCore
+     wrote would stay behind, that is a release (the power and target SunCore handed over go back,
+     fields the user changed stay), because a low target left behind would keep PV out of the
+     battery. A stopped charge is never started again.
    - *The user's charge power* is stored with the takeover, so a restart restores it too.
 2. **Register route** (`kostal_modbus`). With the optional role `charge_setpoint` (a modbus sensor of
    1034) mapped, the adapter gains `grid_charge`. While charging it writes **only** 1034, every
@@ -94,9 +95,18 @@ two routes never run together.
    battery). A safety trip, stale inputs or a §14a signal stop the charging at once; it goes on when
    the fault clears before the end time. An emergency stop or shadow mode voids the permission in
    the gate at that moment, not at the next tick.
-7. **Planned charging** on the register route stays assisted until `battery.setpoint_measured` is
-set. The
-   existing `fallback_measured` covers register 1288 only, a different timer.
+7. **Planned charging is only proposed** on every adapter, whatever the mode, until the user confirms
+   `battery.setpoint_measured`: they saw a charge end without SunCore, at the inverter's timeout
+   (register route) or at the handed-over target (integration route). Without that proof a stopped
+   SunCore could leave a charge running that nobody asked for. The manual charge is not affected.
+   SunCore cannot check the statement; it is void once the wizard maps another adapter or entity.
+   An adapter without a target entity or timeout has nothing that ends the charge by itself, so it
+   should only be confirmed there if the integration really stops on its own.
+   Setting it changes the battery's identity, so the battery returns to shadow. The existing
+   `fallback_measured` covers register 1288 only, a different timer. (Amended 2026-12-23: before, only
+   the register route was held back.)
+   A planned charge ends at the plan's target SoC in the gate and in the controller, also on an
+   adapter that cannot take the target over.
 8. **One writer, no own proxy.** SunCore ships no Modbus proxy. The Home Assistant modbus hub may
    point to one (recommended when several systems read), and SunCore then writes through it; the
    heartbeat must tolerate a late write. A proxy serialises requests, it does not arbitrate:

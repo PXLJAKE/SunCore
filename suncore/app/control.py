@@ -441,10 +441,7 @@ class ControlStack:
                 watch=BatteryWatch(),
                 manual=lambda _now: self.manual_charge,
                 phases=self._phase_guard,
-                setpoint_verified=(
-                    BatteryCapability.HARDWARE_FALLBACK not in self.battery_driver.capabilities
-                    or battery.settings.setpoint_measured
-                ),
+                setpoint_verified=battery.settings.setpoint_measured,
             )
         self.models: dict[str, PowerEstimator] = {
             d.id: create_power_model(d, power_cadence_s=self._power_cadence(d)) for d in devices

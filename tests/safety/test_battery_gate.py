@@ -94,6 +94,9 @@ class FakeBattery:
     def charging(self) -> bool:
         return self.held is not None and (self.held.grid_charge_w or 0.0) > 0
 
+    def ends_own_charge(self) -> bool:
+        return False
+
     def memory(self) -> dict[str, float]:
         return {}
 
@@ -202,6 +205,7 @@ def rig(
         plan=lambda _now: plans["now"],
         import_price=lambda _now: prices["now"],
         watch=BatteryWatch(frozen_s=300),
+        setpoint_verified=True,
     )
     gate = SafetyGate(
         clock=clock,
@@ -951,3 +955,36 @@ async def test_an_emergency_stop_is_not_delayed_by_the_fallback_settle_wait() ->
     assert decision.kind is DecisionKind.REJECTED
     assert keys(decision) == ["safety.emergency_stop"]
     assert battery.applied == []
+
+
+async def test_a_planned_charge_ends_at_the_planned_target() -> None:
+    without = {BatteryCapability.MAX_SOC, BatteryCapability.HARDWARE_FALLBACK}
+    r = rig(battery=FakeBattery(caps=frozenset(BatteryCapability) - without))
+    r.plans["now"] = plan(grid_charge_max_w=3000, grid_charge_target_soc_pct=50)
+    r.at(grid_w=600, battery_w=0, soc_pct=49)
+    charge = BatteryAction(grid_charge_w=3000)
+    assert (await r.submit(charge)).kind is DecisionKind.ACCEPTED
+    r.clock.advance(10)
+    r.at(grid_w=3600, battery_w=3000, soc_pct=50)
+    decisions = await r.tick(5)
+    assert "safety.battery_full" in keys(decisions[0])
+    assert len(r.battery.released) == 1
+    refused = await r.submit(charge)
+    assert refused.kind is not DecisionKind.ACCEPTED
+
+
+@pytest.mark.parametrize("fallback", [False, True])
+async def test_letting_go_of_a_lock_leaves_nothing_of_suncore_behind(fallback: bool) -> None:
+    """The user changes one field while SunCore holds a lock in another one."""
+    dead_man = frozenset() if fallback else {BatteryCapability.HARDWARE_FALLBACK}
+    r = rig(battery=FakeBattery(caps=frozenset(BatteryCapability) - dead_man))
+    await r.submit(BatteryAction(max_discharge_w=0))
+    r.clock.advance(60)
+    assert r.battery.state is not None
+    r.battery.state = r.battery.state.model_copy(update={"min_soc_pct": 30})
+    await r.tick(5)
+    if fallback:  # the inverter returns to its own limits by itself
+        assert r.battery.released == []
+        return
+    assert r.battery.released == [BASE.model_copy(update={"min_soc_pct": 30})]
+    assert r.battery.state == BASE.model_copy(update={"min_soc_pct": 30})

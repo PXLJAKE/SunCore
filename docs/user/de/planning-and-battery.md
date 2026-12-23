@@ -345,6 +345,10 @@ Schattenmodus, nach einem Neustart und sobald jemand den Akku anderswo verstellt
 6. Nur wenn du daneben stehst: Starte noch einmal mit einem Ladeziel 2 % über dem Ladestand und stoppe
    die SunCore-App. Beobachte, ob der Wechselrichter am Ladeziel aufhört. Tut er es nicht, schalte
    `Charge Start` in der Integration aus.
+7. Hat der Wechselrichter in Schritt 6 selbst aufgehört, setze unter **Einstellungen > Batterie** das
+   Häkchen **Ich habe geprüft, dass ein Netzladen auch ohne SunCore endet**. Ohne das Häkchen schlägt
+   SunCore geplantes Netzladen nur vor, auch im Automatikmodus. „Jetzt laden“ geht immer. Nach dem
+   Ändern steht der Akku wieder auf Schattenmodus; stelle den Modus neu ein.
 
 ## 5. Steuerung: Schatten, assistiert, Automatik
 
@@ -562,7 +566,8 @@ laufend neu; bleibt SunCore stehen, beendet der Wechselrichter das Laden nach se
 selbst. Trage diesen Timeout unter **Im Webserver des Wechselrichters eingestellter Timeout**
 genau so
 ein, wie er dort steht. Nach jedem Laden wartet SunCore ihn ab, bevor es wieder schreibt. Geplantes
-Laden wird nur vorgeschlagen, bis `battery.setpoint_measured` gesetzt ist. Nur **ein** System darf
+Laden wird nur vorgeschlagen, bis du das Häkchen aus dem [ersten Test](#erster-test-etwa-15-minuten-du-bist-dabei)
+gesetzt hast. Nur **ein** System darf
 diese Register schreiben: SunCore kann ein fremdes Beenden sonst überschreiben. Greifen mehrere
 Systeme lesend zu, nimm einen Modbus-Proxy und trage dessen Adresse im `modbus`-Hub ein.
 
