@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=../schema/system.schema.json
+# Tesla Powerwall through the core integration `powerwall` (local gateway).
+id: tesla.powerwall
+kind: system
+schema_version: 1
+name: template.tesla.powerwall.name
+brand: "Tesla Powerwall"
+source:
+  - title: "home-assistant/core powerwall/sensor.py and strings.json (<meter>_instant_power, charge)"
+    url: "https://github.com/home-assistant/core/blob/dev/homeassistant/components/powerwall/sensor.py"
+    date: 2026-12-23
+  - title: "evcc meter/powerwall.go (InstantPower used unscaled: + import, + discharging)"
+    url: "https://github.com/evcc-io/evcc/blob/master/meter/powerwall.go"
+    date: 2026-12-23
+tested_with: []
+capabilities: []
+unverified:
+  - "Read from source only; no installation has confirmed it."
+roles:
+  grid_power:
+    matcher:
+      domain: sensor
+      platforms: [powerwall]
+      device_class: power
+      units: [W, kW]
+      translation_key: site_instant_power
+  pv_power:
+    matcher:
+      domain: sensor
+      platforms: [powerwall]
+      device_class: power
+      units: [W, kW]
+      translation_key: solar_instant_power
+  battery_power:
+    matcher:
+      domain: sensor
+      platforms: [powerwall]
+      device_class: power
+      units: [W, kW]
+      translation_key: battery_instant_power
+    invert_sign: true
+  battery_soc:
+    matcher:
+      domain: sensor
+      platforms: [powerwall]
+      device_class: battery
+      units: ["%"]
+      translation_key: charge
+  house_power:
+    matcher:
+      domain: sensor
+      platforms: [powerwall]
+      device_class: power
+      units: [W, kW]
+      translation_key: load_instant_power

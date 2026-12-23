@@ -285,6 +285,47 @@ async def test_forecast_solar_with_several_entries_needs_a_choice(catalog: Templ
     assert missing.last_report.status is FetchStatus.ENTRY_NOT_FOUND
 
 
+async def test_two_roof_planes_are_added_like_the_energy_dashboard(
+    catalog: TemplateCatalog,
+) -> None:
+    # Two Forecast.Solar entries, one per roof plane (the maintainer's "Dach WNW" and "Dach OSO").
+    two_days = {**forecast_solar_hours(DAY), **forecast_solar_hours(DAY + timedelta(days=1))}
+    reader = FakeReader()
+    reader.entries = {
+        "roof_wnw": two_days,
+        "roof_oso": {k: v / 2 for k, v in two_days.items()},
+        "other": dict.fromkeys(two_days, 9999.0),
+    }
+    template = forecast_template(catalog, "forecast_solar.pv")
+    source = TemplateForecastSource(template, {}, reader, config_entry_ids=("roof_wnw", "roof_oso"))
+    series = await source.fetch(WINDOW)
+    assert source.last_report.status is FetchStatus.OK
+    assert series.p50.values[9] == 1500.0  # 10:00: 1000 Wh + 500 Wh
+    assert series.p50.values[23] == 0.0  # the midnight both dropped stays a zero hour
+    assert series.p50.total() == pytest.approx(2 * 10 * 1500.0)
+    missing = TemplateForecastSource(template, {}, reader, config_entry_ids=("roof_wnw", "gone"))
+    assert len(await missing.fetch(WINDOW)) == 0
+    assert missing.last_report.status is FetchStatus.ENTRY_NOT_FOUND
+
+
+async def test_added_entries_cover_only_the_common_span(catalog: TemplateCatalog) -> None:
+    reader = FakeReader()
+    day1 = forecast_solar_hours(DAY)
+    reader.entries = {
+        "long": {**day1, **forecast_solar_hours(DAY + timedelta(days=1))},
+        "short": dict(day1),
+    }
+    source = TemplateForecastSource(
+        forecast_template(catalog, "energy_dashboard.pv"),
+        {},
+        reader,
+        config_entry_ids=("long", "short"),
+    )
+    series = await source.fetch(WINDOW)
+    assert len(series) == 23  # day 1 only: the short entry ends there, the sum never drops
+    assert series.p50.values[9] == 2000.0
+
+
 async def test_forecast_solar_not_linked_in_the_energy_dashboard(catalog: TemplateCatalog) -> None:
     reader = FakeReader()  # energy/solar_forecast answers {}
     source = TemplateForecastSource(forecast_template(catalog, "forecast_solar.pv"), {}, reader)
@@ -342,3 +383,40 @@ async def test_generic_mapping_template_with_a_list_path(catalog: TemplateCatalo
     series = await source.fetch(WINDOW)
     assert series.p50.values == (800.0,) * 6
     assert stamps[0].tzinfo == BERLIN
+
+
+# --- Helios Forecast ----------------------------------------------------------------------
+
+# Points as Helios Forecast 2026.9.6 publishes them in the `forecast` attribute of "Power now"
+# (copied from a running installation on 2026-12-14): 15 minutes, W, bands null at the edges.
+HELIOS_POINTS = [
+    {"datetime": "2026-12-14T08:00:00+01:00", "watts": 0, "p10": None, "p90": None},
+    {"datetime": "2026-12-14T08:15:00+01:00", "watts": 0, "p10": 0, "p90": 0},
+    {"datetime": "2026-12-14T08:30:00+01:00", "watts": 96.57, "p10": 41.85, "p90": 190.2},
+    {"datetime": "2026-12-14T08:45:00+01:00", "watts": 145.84, "p10": 62.77, "p90": 285.27},
+    {"datetime": "2026-12-14T09:00:00+01:00", "watts": 212.25, "p10": 85.35, "p90": 380.33},
+    {"datetime": "2026-12-14T09:15:00+01:00", "watts": 195.15, "p10": None, "p90": None},
+]
+HELIOS_WINDOW = TimeRange(
+    start=datetime(2026, 12, 14, 7, 0, tzinfo=UTC), end=datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
+)
+
+
+async def test_helios_power_now_curve_with_bands(catalog: TemplateCatalog) -> None:
+    reader = FakeReader()
+    reader.states = {"sensor.helios_forecast_power_now": {"forecast": HELIOS_POINTS}}
+    source = TemplateForecastSource(
+        forecast_template(catalog, "helios_forecast.pv"),
+        {"forecast": "sensor.helios_forecast_power_now"},
+        reader,
+    )
+    series = await source.fetch(HELIOS_WINDOW)
+    assert source.last_report.status is FetchStatus.OK
+    assert series.step == timedelta(minutes=15)
+    assert series.start == datetime(2026, 12, 14, 7, 0, tzinfo=UTC)
+    assert series.p50.values == (0.0, 0.0, 96.57, 145.84, 212.25, 195.15)
+    assert series.p10.values[2:5] == (41.85, 62.77, 85.35)
+    assert series.p90.values[2:5] == (190.2, 285.27, 380.33)
+    # A null band is no band: the slot keeps its P50, its quantiles stay unknown.
+    assert (series.p10.values[0], series.p90.values[0]) == (None, None)
+    assert (series.p10.values[5], series.p90.values[5]) == (None, None)

@@ -1,0 +1,16 @@
+template: solarman.inverter
+sim_scenario: summer_day
+# States as the integration reports them; with the template's signs the flows add up to `house_w`.
+extra_entities:
+  - { entity_id: sensor.inverter_grid_power, platform: solarman, device_class: power, unit: "W", translation_key: grid_power, state: "250" }
+  - { entity_id: sensor.inverter_pv_power, platform: solarman, device_class: power, unit: "W", translation_key: pv_power, state: "1000" }
+  - { entity_id: sensor.inverter_battery_power, platform: solarman, device_class: power, unit: "W", translation_key: battery_power, state: "-450" }
+  - { entity_id: sensor.inverter_battery, platform: solarman, device_class: battery, unit: "%", translation_key: battery, state: "33" }
+  - { entity_id: sensor.inverter_load_power, platform: solarman, device_class: power, unit: "W", translation_key: load_power, state: "800" }
+roles: {}
+house_w: 800
+suggestions:
+  grid.power: { entity: sensor.inverter_grid_power, invert: false }
+  pv.0.power: { entity: sensor.inverter_pv_power, invert: false }
+  battery.power: { entity: sensor.inverter_battery_power, invert: true }
+  battery.soc: { entity: sensor.inverter_battery, invert: false }

@@ -110,6 +110,8 @@
   }
   function select(c: EntityCandidate): void {
     field.entity_id = c.entity_id;
+    // The integration is known: take over the direction it counts in (the switch stays editable).
+    if (signed && c.suggested_invert != null) field.invert_sign = c.suggested_invert;
     close();
   }
   function onInput(): void {

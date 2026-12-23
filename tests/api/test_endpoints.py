@@ -102,6 +102,7 @@ async def test_entities_legacy_list_and_ha_down(services: FakeServices) -> None:
             "criteria": [],
             "value": 1200.0,
             "quality": "ok",
+            "suggested_invert": None,
         }
     ]
     assert down.status_code == 503

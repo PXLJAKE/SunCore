@@ -1,0 +1,16 @@
+template: sigenergy.local
+sim_scenario: summer_day
+# States as the integration reports them; with the template's signs the flows add up to `house_w`.
+extra_entities:
+  - { entity_id: sensor.sigen_plant_grid_active_power, platform: sigen, device_class: power, unit: "kW", state: "-1.0" }
+  - { entity_id: sensor.sigen_plant_pv_power, platform: sigen, device_class: power, unit: "kW", state: "6.0" }
+  - { entity_id: sensor.sigen_plant_battery_power, platform: sigen, device_class: power, unit: "kW", state: "4.0" }
+  - { entity_id: sensor.sigen_plant_battery_state_of_charge, platform: sigen, device_class: battery, unit: "%", state: "12" }
+  - { entity_id: sensor.sigen_plant_consumed_power, platform: sigen, device_class: power, unit: "kW", state: "1.0" }
+roles: {}
+house_w: 1000
+suggestions:
+  grid.power: { entity: sensor.sigen_plant_grid_active_power, invert: false }
+  pv.0.power: { entity: sensor.sigen_plant_pv_power, invert: false }
+  battery.power: { entity: sensor.sigen_plant_battery_power, invert: false }
+  battery.soc: { entity: sensor.sigen_plant_battery_state_of_charge, invert: false }

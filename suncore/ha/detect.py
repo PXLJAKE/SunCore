@@ -8,10 +8,11 @@ the user are exactly the ones that decided the ranking:
 
 ``detect.criterion.<name>`` with ``<name>`` one of ``domain``, ``device_class``, ``units``,
 ``unit_pattern``, ``platforms``, ``translation_key``, ``translation_key_pattern``,
-``state_class``, ``same_device`` (matcher criteria), ``name`` (a role keyword occurs in the
-entity name or id; a weak tie-breaker only) and ``name_affinity`` (template roles only: the
-candidate's device name or friendly name contains the name of the device the user already
-mapped, see :func:`detect_template_role`).
+``entity_id_pattern``, ``state_class``, ``same_device`` (matcher criteria), ``name`` (a role
+keyword occurs in the entity name or id; a weak tie-breaker only) and ``name_affinity``
+(template roles only: the candidate's device name or friendly name contains the name of the
+device the user already mapped, see :func:`detect_template_role`) and ``system`` (site roles
+only: a system template names exactly this sensor for the role, ADR-0022).
 
 Entities that are disabled, hidden or of entity category ``config``/``diagnostic`` never
 appear: a diagnostic "grid power" mirror or a hidden duplicate is not what a user wants to
@@ -24,7 +25,7 @@ sensors, used when no role is given).
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
 
@@ -34,7 +35,14 @@ from suncore.core.signals import Quality
 from suncore.ha.cache import UNAVAILABLE_STATES, EntityCache
 from suncore.ha.candidates import entity_candidates
 from suncore.ha.registry import EntityCatalogue
-from suncore.templates import EntityMatcher, RoleSpec, matched_criteria, rank_entities
+from suncore.templates import (
+    EntityMatcher,
+    RoleSpec,
+    SystemRole,
+    SystemTemplate,
+    matched_criteria,
+    rank_entities,
+)
 from suncore.templates.matcher import WEIGHTS
 
 NAME_WEIGHT: Final = 15
@@ -45,6 +53,9 @@ HIDDEN_MALUS: Final = 100
 """Subtracted from the score of hidden, diagnostic and config entities when they are included
 (``include_hidden``): they rank below any proper candidate but stay selectable."""
 
+SYSTEM_WEIGHT: Final = 100
+"""Bonus for the entity a system template names for the role: it ranks above any keyword hit."""
+
 CRITERION_KEYS: Final[Mapping[str, str]] = {
     "domain": "detect.criterion.domain",
     "device_class": "detect.criterion.device_class",
@@ -53,10 +64,12 @@ CRITERION_KEYS: Final[Mapping[str, str]] = {
     "platforms": "detect.criterion.platforms",
     "translation_key": "detect.criterion.translation_key",
     "translation_key_pattern": "detect.criterion.translation_key_pattern",
+    "entity_id_pattern": "detect.criterion.entity_id_pattern",
     "state_class": "detect.criterion.state_class",
     "same_device": "detect.criterion.same_device",
     "name": "detect.criterion.name",
     "name_affinity": "detect.criterion.name_affinity",
+    "system": "detect.criterion.system",
 }
 """Matcher criterion name to catalogue key; the frontend renders the keys."""
 
@@ -208,6 +221,8 @@ class Match:
     score: int
     criteria: tuple[str, ...]
     """Matcher criterion names (plus ``name``); see :data:`CRITERION_KEYS`."""
+    suggested_invert: bool | None = None
+    """Sign setting a system template knows for this entity in this role."""
 
 
 def is_hidden(meta: EntityMeta) -> bool:
@@ -228,14 +243,42 @@ def _keyword_hit(meta: EntityMeta, keywords: tuple[str, ...]) -> bool:
     return any(k in haystack for k in keywords)
 
 
+def _system_role(
+    role_key: str, meta: EntityMeta, systems: Iterable[SystemTemplate]
+) -> SystemRole | None:
+    """The system template role that names this entity for ``role_key``, if any."""
+    for template in systems:
+        role = template.roles.get(role_key)  # type: ignore[call-overload]
+        if (
+            role is not None
+            and not role.only_without_battery
+            and matched_criteria(role.matcher, meta) is not None
+        ):
+            return role  # type: ignore[no-any-return]
+    return None
+
+
 def detect_site_role(
-    role_key: str, metas: Iterable[EntityMeta], *, include_hidden: bool = False
+    role_key: str,
+    metas: Iterable[EntityMeta],
+    *,
+    include_hidden: bool = False,
+    systems: Sequence[SystemTemplate] = (),
 ) -> list[Match]:
-    """Ranked matches for a site role; raises ``KeyError`` for an unknown role."""
+    """Ranked matches for a site role; raises ``KeyError`` for an unknown role.
+
+    An entity that one of ``systems`` names for the role ranks first and carries the sign the
+    template knows. Such an entity is offered even if its integration calls it diagnostic
+    (GoodWe battery power), but not if the user hid it.
+    """
     role = SITE_ROLES[role_key]
     best: dict[str, Match] = {}
     for meta in metas:
-        if not is_candidate(meta, include_hidden=include_hidden):
+        if meta.disabled:
+            continue
+        system = _system_role(role_key, meta, systems)
+        known = system is not None and not meta.hidden
+        if not known and not is_candidate(meta, include_hidden=include_hidden):
             continue
         hit = _keyword_hit(meta, role.keywords)
         if role.require_keyword and not hit:
@@ -247,15 +290,19 @@ def detect_site_role(
             if criteria is None:
                 continue
             score = sum(WEIGHTS[c] for c in criteria)
-            if is_hidden(meta):
-                score -= HIDDEN_MALUS
             names = criteria
+            if system is not None:
+                score += SYSTEM_WEIGHT
+                names = (*names, "system")
+            if is_hidden(meta) and not known:
+                score -= HIDDEN_MALUS
             if hit and role.keywords:
                 score += NAME_WEIGHT
-                names = (*criteria, "name")
+                names = (*names, "name")
             current = best.get(meta.entity_id)
             if current is None or score > current.score:
-                best[meta.entity_id] = Match(meta, score, names)
+                invert = system.invert_sign if system is not None else None
+                best[meta.entity_id] = Match(meta, score, names, invert)
     return sorted(best.values(), key=lambda m: (-m.score, m.meta.entity_id))
 
 
@@ -352,6 +399,7 @@ def describe(
                 available=state not in UNAVAILABLE_STATES,
                 value=sample.value if sample is not None else None,
                 quality=sample.quality if sample is not None else Quality.UNAVAILABLE,
+                suggested_invert=match.suggested_invert,
             )
         )
     return result

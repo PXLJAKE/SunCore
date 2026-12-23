@@ -12,7 +12,9 @@ statistics have something to show:
 * ``forecast_solar``: 4 % too high, 7 % noise, hourly Wh, only a zero hour at local midnight is
   dropped (the real integration's ``energy`` platform, ``forecast_solar/energy.py``, keeps
   ``val != 0 or (h, m, s) != (0, 0, 0)``);
-* ``template``: the generic template's own contract, points ``{start, power_w}`` (30 min).
+* ``template``: the generic template's own contract, points ``{start, power_w}`` (30 min);
+* ``helios``: Helios Forecast, 3 % too low, 5 % noise, 15 min points ``{datetime, watts, p10,
+  p90}`` in W with P10 = 0.55 x P50 and P90 = min(clear sky, 1.4 x P50).
 
 The noise grows with the lead time (half at lead 0, full at 48 h), and a forecast issued in a
 later hour differs slightly from an earlier one, like a real refresh.
@@ -43,9 +45,22 @@ TOMORROW_CLOUD_FACTOR: Final = 0.8
 SOLCAST_SLOT_MIN: Final = 30
 OPEN_METEO_SLOT_MIN: Final = 15
 TEMPLATE_SLOT_MIN: Final = 30
+HELIOS_SLOT_MIN: Final = 15
 
-_BIAS: Final = {"solcast": 1.0, "open_meteo": 0.94, "forecast_solar": 1.04, "template": 1.0}
-_SIGMA: Final = {"solcast": 0.06, "open_meteo": 0.08, "forecast_solar": 0.07, "template": 0.05}
+_BIAS: Final = {
+    "solcast": 1.0,
+    "open_meteo": 0.94,
+    "forecast_solar": 1.04,
+    "template": 1.0,
+    "helios": 0.97,
+}
+_SIGMA: Final = {
+    "solcast": 0.06,
+    "open_meteo": 0.08,
+    "forecast_solar": 0.07,
+    "template": 0.05,
+    "helios": 0.05,
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,9 +157,31 @@ class SimForecastModel:
             points.append({"start": start.isoformat(), "power_w": round(p50, 1)})
         return points
 
+    # --- Helios Forecast ----------------------------------------------------------------
+
+    def helios_points(self, midnight: datetime, days: int, now: datetime) -> list[dict[str, Any]]:
+        """``forecast`` of Helios "Power now": ``{datetime, watts, p10, p90}`` (W, 15 min) of
+        ``days`` local days from ``midnight``; the bands are null at night like the real one
+        before it has learned."""
+        points: list[dict[str, Any]] = []
+        for i in range(days * 24 * 60 // HELIOS_SLOT_MIN):
+            start = midnight + timedelta(minutes=i * HELIOS_SLOT_MIN)
+            clear, p50 = self._powers_w("helios", start, HELIOS_SLOT_MIN, now)
+            dark = clear <= 0
+            points.append(
+                {
+                    "datetime": start.isoformat(),
+                    "watts": round(p50, 2),
+                    "p10": None if dark else round(p50 * 0.55, 2),
+                    "p90": None if dark else round(min(clear, p50 * 1.4), 2),
+                }
+            )
+        return points
+
 
 __all__ = [
     "FORECAST_SEED",
+    "HELIOS_SLOT_MIN",
     "OPEN_METEO_SLOT_MIN",
     "SOLCAST_SLOT_MIN",
     "TEMPLATE_SLOT_MIN",

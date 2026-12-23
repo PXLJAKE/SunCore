@@ -3386,7 +3386,7 @@ export interface components {
         };
         /**
          * EnergyPrefsOut
-         * @description Energy dashboard import: suggestions only, never applied by the server.
+         * @description Energy dashboard and recognised integrations: suggestions only, never applied here.
          */
         EnergyPrefsOut: {
             /** Configured */
@@ -3405,6 +3405,8 @@ export interface components {
             };
             /** Suggestions */
             suggestions: components["schemas"]["SuggestionOut"][];
+            /** Systems */
+            systems?: string[];
         };
         /**
          * EnergyView
@@ -3460,6 +3462,8 @@ export interface components {
             state: string;
             /** State Class */
             state_class: string | null;
+            /** Suggested Invert */
+            suggested_invert?: boolean | null;
             /** Unit */
             unit: string;
             /** Value */
@@ -3472,13 +3476,17 @@ export interface components {
          *     ``units`` lists acceptable ``unit_of_measurement`` strings (exact, case-sensitive);
          *     ``unit_pattern`` is a regular expression matched with ``re.fullmatch`` on the stripped
          *     unit. ``translation_key`` / ``translation_key_pattern`` likewise. Exact and pattern
-         *     forms exclude each other.
+         *     forms exclude each other. ``entity_id_pattern`` is matched with ``re.fullmatch`` on the
+         *     entity id; it is for integrations whose entities carry no translation key (Helios
+         *     Forecast), so a role can still pick one sensor among many of the same class and unit.
          */
         EntityMatcher: {
             /** Device Class */
             device_class?: string | null;
             /** Domain */
             domain: string;
+            /** Entity Id Pattern */
+            entity_id_pattern?: string | null;
             /** Platforms */
             platforms?: string[] | null;
             /** State Class */
@@ -3827,6 +3835,8 @@ export interface components {
         ForecastSourceConfig: {
             /** Config Entry Id */
             config_entry_id?: string | null;
+            /** Config Entry Ids */
+            config_entry_ids?: string[];
             /** Entities */
             entities?: {
                 [key: string]: components["schemas"]["EntityRef"];
@@ -6907,6 +6917,74 @@ export interface components {
             on: boolean;
         };
         /**
+         * SystemRole
+         * @description How one site role looks in an integration.
+         *
+         *     ``invert_sign`` is what the site configuration needs for this sensor (SunCore: grid + =
+         *     import, battery + = charging). ``sign_verified`` is false when no source confirms the
+         *     direction; the wizard then asks the user to check it. ``only_without_battery``: the PV
+         *     sensor includes battery power, so it is only offered when the integration has no battery.
+         */
+        SystemRole: {
+            /**
+             * Invert Sign
+             * @default false
+             */
+            invert_sign: boolean;
+            matcher: components["schemas"]["EntityMatcher"];
+            /**
+             * Only Without Battery
+             * @default false
+             */
+            only_without_battery: boolean;
+            /**
+             * Sign Verified
+             * @default true
+             */
+            sign_verified: boolean;
+        };
+        /**
+         * SystemTemplate
+         * @description The sensors of a PV system as one integration provides them (kind ``system``).
+         *
+         *     Read side only: it tells the wizard which entities are the grid, PV and battery sensors and
+         *     which direction they count in. It never controls anything and declares no capabilities.
+         *     Every matched ``pv_power`` entity is a PV array of its own; every other role must match
+         *     exactly one entity to be suggested.
+         */
+        SystemTemplate: {
+            /** Brand */
+            brand: string;
+            /** Capabilities */
+            capabilities: components["schemas"]["Capability"][];
+            /** Id */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "system";
+            /** Min App Version */
+            min_app_version?: string | null;
+            /** Name */
+            name: string;
+            /** Roles */
+            roles: {
+                [key: string]: components["schemas"]["SystemRole"];
+            };
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: 1;
+            /** Source */
+            source: components["schemas"]["SourceRef"][];
+            /** Tested With */
+            tested_with: components["schemas"]["TestedWith"][];
+            /** Unverified */
+            unverified?: string[];
+        };
+        /**
          * TariffConfig
          * @description Import and export prices (the forecast sources live in :class:`ForecastConfig`).
          *
@@ -6997,7 +7075,7 @@ export interface components {
              */
             origin: "builtin" | "user";
             /** Template */
-            template: components["schemas"]["DeviceTemplate"] | components["schemas"]["TariffTemplate"] | components["schemas"]["ForecastTemplate"] | components["schemas"]["RegionTemplate"] | components["schemas"]["BatteryTemplate"] | components["schemas"]["InverterTemplate"];
+            template: components["schemas"]["DeviceTemplate"] | components["schemas"]["TariffTemplate"] | components["schemas"]["ForecastTemplate"] | components["schemas"]["RegionTemplate"] | components["schemas"]["BatteryTemplate"] | components["schemas"]["InverterTemplate"] | components["schemas"]["SystemTemplate"];
         };
         /**
          * TemplateErrorOut
@@ -7031,7 +7109,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "device" | "tariff" | "forecast" | "region" | "battery" | "inverter";
+            kind: "device" | "tariff" | "forecast" | "region" | "battery" | "inverter" | "system";
             /** Name */
             name: string;
             /**
@@ -10392,7 +10470,7 @@ export interface operations {
     templates_api_v1_templates_get: {
         parameters: {
             query?: {
-                kind?: ("device" | "tariff" | "forecast" | "region" | "battery" | "inverter") | null;
+                kind?: ("device" | "tariff" | "forecast" | "region" | "battery" | "inverter" | "system") | null;
             };
             header?: never;
             path?: never;

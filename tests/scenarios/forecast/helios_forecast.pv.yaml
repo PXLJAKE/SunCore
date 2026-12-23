@@ -1,0 +1,7 @@
+template: helios_forecast.pv
+sim_scenario: summer_day
+roles:
+  forecast:
+    entity: sensor.sim_helios_forecast_power_now
+    unit: W
+    criteria: [domain, device_class, platforms, entity_id_pattern, units]

@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=../schema/system.schema.json
+# KOSTAL PLENTICORE through the core integration `kostal_plenticore` (REST). "Solar power" (Dc_P)
+# is the PV input without the battery.
+id: kostal.plenticore_rest
+kind: system
+schema_version: 1
+name: template.kostal.plenticore_rest.name
+brand: "KOSTAL"
+source:
+  - title: "home-assistant/core kostal_plenticore/sensor.py (Dc_P, Grid_P, Home_P, battery P and SoC)"
+    url: "https://github.com/home-assistant/core/blob/dev/homeassistant/components/kostal_plenticore/sensor.py"
+    date: 2026-12-23
+tested_with: []
+capabilities: []
+unverified:
+  - "Checked against one PLENTICORE G3 (hourly means of a day: home = solar + grid + battery minus losses, Dc_P equals the sum of the PV inputs); other generations are not checked."
+roles:
+  grid_power:
+    matcher:
+      domain: sensor
+      platforms: [kostal_plenticore]
+      device_class: power
+      units: [W, kW]
+      translation_key: grid_power
+  pv_power:
+    matcher:
+      domain: sensor
+      platforms: [kostal_plenticore]
+      device_class: power
+      units: [W, kW]
+      translation_key: solar_power
+  battery_power:
+    matcher:
+      domain: sensor
+      platforms: [kostal_plenticore]
+      device_class: power
+      units: [W, kW]
+      translation_key: battery_power
+    invert_sign: true
+  battery_soc:
+    matcher:
+      domain: sensor
+      platforms: [kostal_plenticore]
+      device_class: battery
+      units: ["%"]
+      translation_key: battery_soc
+  house_power:
+    matcher:
+      domain: sensor
+      platforms: [kostal_plenticore]
+      device_class: power
+      units: [W, kW]
+      translation_key: home_power

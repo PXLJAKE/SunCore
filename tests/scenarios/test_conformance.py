@@ -37,16 +37,20 @@ import pytest
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from suncore.core.balance import compute_flows
 from suncore.core.battery import BatteryModel, BatterySettings, ModbusByteOrder, ModbusLink
 from suncore.core.config import InverterConfig, InverterModbusLink
+from suncore.core.detection import EnergySuggestions
 from suncore.core.devices import DeviceConfig, control_roles
 from suncore.core.entities import EntityMeta
 from suncore.core.series import TimeRange, floor_to_step
-from suncore.core.site import EntityRef
+from suncore.core.signals import Quality, Sample
+from suncore.core.site import EntityRef, SiteConfig
 from suncore.core.units import Dimension, parse_unit
 from suncore.devices.battery import create_battery_driver
 from suncore.devices.inverter import create_inverter_driver
 from suncore.ha.connection import EntityState
+from suncore.ha.systems import add_system_suggestions
 from suncore.sim.fake_ha import FakeHAConnection
 from suncore.sim.scenario import load_scenario
 from suncore.tariff import EntityReading, SourceBinding, TemplatePriceSource
@@ -57,6 +61,7 @@ from suncore.templates import (
     ForecastTemplate,
     InverterTemplate,
     RegionTemplate,
+    SystemTemplate,
     TariffTemplate,
     Template,
     load_templates,
@@ -121,6 +126,13 @@ class SeriesExpectation(BaseModel):
     """The first price equals the state of the price role's entity (the sim's Tibber)."""
 
 
+class SuggestionExpectation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    entity: str
+    invert: bool
+
+
 class ScenarioFile(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -135,6 +147,10 @@ class ScenarioFile(BaseModel):
     capabilities: list[str] | None = None
     """Battery and inverter templates: what the adapter built from the resolved mapping can
     execute."""
+    suggestions: dict[str, SuggestionExpectation] = Field(default_factory=dict)
+    """System templates: every entity reference the wizard suggests, by SiteConfig path."""
+    house_w: float | None = None
+    """System templates: house consumption the balance yields with the suggested signs."""
 
 
 def _scenario_files() -> dict[str, Path]:
@@ -226,6 +242,9 @@ def _check_tied(
 async def test_template_conforms(template_id: str, fake: FakeHAConnection) -> None:  # noqa: PLR0912 - one branch per kind
     scenario = _load(FILES[template_id])
     template = CATALOG.templates[template_id]
+    if isinstance(template, SystemTemplate):
+        _check_system(template, scenario)
+        return
     fixture = _fixture(scenario)
     metas = [*fake.entity_metas(), *_extra_metas(scenario)]
     by_id = {m.entity_id: m for m in metas}
@@ -274,6 +293,31 @@ async def test_template_conforms(template_id: str, fake: FakeHAConnection) -> No
         await _check_battery(template, scenario, resolved, states)
     elif isinstance(template, InverterTemplate):
         await _check_inverter(template, scenario, resolved, states)
+
+
+def _check_system(template: SystemTemplate, scenario: ScenarioFile) -> None:
+    """The real suggestion code maps the fixture entities, the result is a valid site, and the
+    power flows computed from it with the suggested signs give the expected house value."""
+    metas = _extra_metas(scenario)
+    result = add_system_suggestions(
+        EnergySuggestions(configured=False), CATALOG.systems(), metas, lambda _: True
+    )
+    assert result.systems == (template.brand,)
+    got = {
+        s.path: (s.value["entity_id"], s.value["invert_sign"])
+        for s in result.suggestions
+        if isinstance(s.value, dict)
+    }
+    assert got == {p: (e.entity, e.invert) for p, e in scenario.suggestions.items()}
+    site = SiteConfig.model_validate(result.site)
+    now = datetime(2026, 6, 21, 12, tzinfo=UTC)
+    samples = {
+        e.entity_id: Sample(float(e.state), parse_unit(e.unit or ""), now, Quality.OK)
+        for e in scenario.extra_entities
+    }
+    flows = compute_flows(site, samples)
+    assert scenario.house_w is not None
+    assert flows.house_w.value == pytest.approx(scenario.house_w, abs=1)
 
 
 async def _check_inverter(
@@ -593,17 +637,22 @@ async def _check_forecast(
             stamps = [datetime.fromisoformat(p[fields.timestamp_field]) for p in attribute]
             values = [p[fields.value_field] for p in attribute]
             if fields.p10_field is not None and fields.p90_field is not None:
+                # A band may be null (Helios before it has learned); a given one brackets P50.
+                banded = [p for p in attribute if p[fields.p10_field] is not None]
+                assert banded, role
                 assert all(
                     p[fields.p10_field] <= p[fields.value_field] <= p[fields.p90_field]
-                    for p in attribute
+                    for p in banded
                 )
         assert all(s.utcoffset() is not None for s in stamps)  # offsets, never naive times
         assert stamps == sorted(stamps)
         deltas = {(b - a).total_seconds() / 60 for a, b in itertools.pairwise(stamps)}
         assert deltas == {template.resolution_min}
-        # The day sensor's state is the sum of its series (kWh).
         state_unit = parse_unit(entity.attributes["unit_of_measurement"])
         assert state_unit is not None
+        if state_unit.dimension is not Dimension.ENERGY:
+            continue  # a power sensor (Helios "Power now") states the current value, not a sum
+        # The day sensor's state is the sum of its series (kWh).
         expected = _energy_kwh(values, fields.value_unit, template.resolution_min)
         assert float(entity.state) * state_unit.factor / 1000 == pytest.approx(expected, abs=0.05)
 

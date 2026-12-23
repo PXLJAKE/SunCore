@@ -32,8 +32,9 @@ roles:
     unit: "°C"
   power:
     # Optional; every power sensor of the demo house ranks equal (no `same_device_as`).
-    tied: [sensor.sim_heat_pump_sg_power, sensor.sim_battery_power, sensor.sim_grid_power,
-           sensor.sim_house_power, sensor.sim_living_room_ac_energy_current,
-           sensor.sim_pool_pump_power, sensor.sim_pv_power]
+    tied: [sensor.sim_battery_power, sensor.sim_grid_power, sensor.sim_heat_pump_sg_power,
+      sensor.sim_helios_forecast_peak_power_day_1, sensor.sim_helios_forecast_power_now,
+      sensor.sim_helios_forecast_power_now_high, sensor.sim_house_power,
+      sensor.sim_living_room_ac_energy_current, sensor.sim_pool_pump_power, sensor.sim_pv_power]
     pick: sensor.sim_heat_pump_sg_power
     unit: W

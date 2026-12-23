@@ -1,0 +1,16 @@
+template: tesla.energy_site
+sim_scenario: summer_day
+# States as the integration reports them; with the template's signs the flows add up to `house_w`.
+extra_entities:
+  - { entity_id: sensor.energy_site_grid_power, platform: tesla_fleet, device_class: power, unit: "kW", translation_key: grid_power, state: "0.3" }
+  - { entity_id: sensor.energy_site_solar_power, platform: tesla_fleet, device_class: power, unit: "kW", translation_key: solar_power, state: "0.0" }
+  - { entity_id: sensor.energy_site_battery_power, platform: tesla_fleet, device_class: power, unit: "kW", translation_key: battery_power, state: "1.2" }
+  - { entity_id: sensor.energy_site_percentage_charged, platform: tesla_fleet, device_class: battery, unit: "%", translation_key: percentage_charged, state: "52" }
+  - { entity_id: sensor.energy_site_load_power, platform: tesla_fleet, device_class: power, unit: "kW", translation_key: load_power, state: "1.5" }
+roles: {}
+house_w: 1500
+suggestions:
+  grid.power: { entity: sensor.energy_site_grid_power, invert: false }
+  pv.0.power: { entity: sensor.energy_site_solar_power, invert: false }
+  battery.power: { entity: sensor.energy_site_battery_power, invert: true }
+  battery.soc: { entity: sensor.energy_site_percentage_charged, invert: false }

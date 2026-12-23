@@ -28,12 +28,13 @@ OUTPUTS = {
     "de": ROOT / "docs" / "user" / "de" / "compatibility.md",
 }
 
-KIND_ORDER = ("device", "battery", "inverter", "tariff", "forecast", "region")
+KIND_ORDER = ("system", "device", "battery", "inverter", "tariff", "forecast", "region")
 DASH = "\N{EN DASH}"
 
 TEXT = {
     "en": {
         "kinds": {
+            "system": "PV systems (sensors)",
             "device": "Devices",
             "battery": "Batteries",
             "inverter": "Inverter limits",
@@ -65,12 +66,16 @@ a template only tested in the simulator has never run against real hardware.
 - **Shiftable programs behind a smart plug:** add a Home Assistant automation that switches
   the plug on when it has been off for many hours, in case SunCore is not running while it
   waits (see [Surplus control](surplus-control.md), "Shiftable programs").
+- **PV systems (sensors)** only read: they let the setup wizard suggest the grid, PV and battery
+  sensors of an integration with the right sign. Any other integration works too, you choose
+  its sensors yourself (see [PV systems and Modbus](pv-systems.md)).
 - Your own templates (in `/data/templates`) are not listed here. To add a device see
   [Contribute a device template](device-templates.md).
 """,
     },
     "de": {
         "kinds": {
+            "system": "PV-Anlagen (Sensoren)",
             "device": "Geräte",
             "battery": "Batterien",
             "inverter": "Wechselrichter-Grenzen",
@@ -102,6 +107,9 @@ Schattenmodus, und eine Vorlage, die nur im Simulator getestet wurde, lief nie a
 - **Verschiebbare Programme hinter einer Steckdose:** Lege eine Home-Assistant-Automatisierung an,
   die die Steckdose einschaltet, wenn sie viele Stunden aus war, falls SunCore nicht läuft, während
   das Programm wartet (siehe [Überschussregelung](surplus-control.md), "Verschiebbare Programme").
+- **PV-Anlagen (Sensoren)** lesen nur: Damit schlägt der Assistent die Netz-, PV- und
+  Batteriesensoren einer Integration mit dem richtigen Vorzeichen vor. Jede andere Integration
+  geht auch, dann wählst du die Sensoren selbst (siehe [PV-Anlagen und Modbus](pv-systems.md)).
 - Eigene Vorlagen (in `/data/templates`) stehen nicht in dieser Liste. Wie du ein Gerät beiträgst,
   steht unter [Gerätevorlage beitragen](device-templates.md).
 """,

@@ -1,0 +1,71 @@
+# yaml-language-server: $schema=../schema/system.schema.json
+# FoxESS inverters through the HACS integration `foxess_modbus` (Modbus).
+id: foxess.modbus
+kind: system
+schema_version: 1
+name: template.foxess.modbus.name
+brand: "FoxESS"
+source:
+  - title: "nathanmarlor/foxess_modbus entity_descriptions.py (grid_ct: negative = import; battery_discharge = positive part of invbatpower)"
+    url: "https://github.com/nathanmarlor/foxess_modbus/blob/main/custom_components/foxess_modbus/entities/entity_descriptions.py"
+    date: 2026-12-23
+  - title: "evcc fox-ess-h3.yaml (meter power scaled by -1: + export; battery used unscaled: + discharging)"
+    url: "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/fox-ess-h3.yaml"
+    date: 2026-12-23
+tested_with: []
+capabilities: []
+unverified:
+  - "Read from source only; no installation has confirmed it."
+  - "The entities are matched by entity id, so renamed ones are not recognised."
+roles:
+  grid_power:
+    matcher:
+      domain: sensor
+      platforms: [foxess_modbus]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\.(.+_)?grid_ct'
+    invert_sign: true
+  grid_import_power:
+    matcher:
+      domain: sensor
+      platforms: [foxess_modbus]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\.(.+_)?grid_consumption'
+  grid_export_power:
+    matcher:
+      domain: sensor
+      platforms: [foxess_modbus]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\.(.+_)?feed_in'
+  pv_power:
+    matcher:
+      domain: sensor
+      platforms: [foxess_modbus]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\.(.+_)?pv_power_now'
+  battery_power:
+    matcher:
+      domain: sensor
+      platforms: [foxess_modbus]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\.(.+_)?invbatpower'
+    invert_sign: true
+  battery_soc:
+    matcher:
+      domain: sensor
+      platforms: [foxess_modbus]
+      device_class: battery
+      units: ["%"]
+      entity_id_pattern: 'sensor\.(.+_)?battery_soc'
+  house_power:
+    matcher:
+      domain: sensor
+      platforms: [foxess_modbus]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\.(.+_)?load_power'

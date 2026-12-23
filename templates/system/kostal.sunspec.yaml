@@ -1,0 +1,62 @@
+# yaml-language-server: $schema=../schema/system.schema.json
+# KOSTAL inverters over Modbus/SunSpec through the HACS integrations `sunspec` and `sunspec2`.
+# Limited to devices whose name starts with "Kostal", because the meter's sign differs per vendor.
+# The inverter copes badly with several Modbus clients: use one client or a Modbus proxy.
+id: kostal.sunspec
+kind: system
+schema_version: 1
+name: template.kostal.sunspec.name
+brand: "KOSTAL"
+source:
+  - title: "CJNE/ha-sunspec (generic SunSpec models, no vendor sign)"
+    url: "https://github.com/CJNE/ha-sunspec"
+    date: 2026-12-23
+tested_with: []
+capabilities: []
+unverified:
+  - "Checked against one PLENTICORE G3 with a KOSTAL Smart Energy Meter (sunspec2); other models are not checked."
+  - "The entities are matched by entity id, so a device that is not called Kostal is not recognised."
+roles:
+  grid_power:
+    matcher:
+      domain: sensor
+      platforms: [sunspec, sunspec2]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\.kostal_.+_meter_three_phase_wye_watts'
+  grid_energy_import:
+    matcher:
+      domain: sensor
+      platforms: [sunspec, sunspec2]
+      device_class: energy
+      units: [Wh, kWh, MWh]
+      entity_id_pattern: 'sensor\.kostal_.+_meter_three_phase_wye_total_watt_hours_imported'
+  grid_energy_export:
+    matcher:
+      domain: sensor
+      platforms: [sunspec, sunspec2]
+      device_class: energy
+      units: [Wh, kWh, MWh]
+      entity_id_pattern: 'sensor\.kostal_.+_meter_three_phase_wye_total_watt_hours_exported'
+  pv_power:
+    matcher:
+      domain: sensor
+      platforms: [sunspec, sunspec2]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\.kostal_.+_mppt_module_\d+_dc_power'
+  battery_power:
+    matcher:
+      domain: sensor
+      platforms: [sunspec, sunspec2]
+      device_class: power
+      units: [W, kW]
+      entity_id_pattern: 'sensor\.kostal_.+_battery_base_total_power'
+    invert_sign: true
+  battery_soc:
+    matcher:
+      domain: sensor
+      platforms: [sunspec, sunspec2]
+      device_class: battery
+      units: ["%"]
+      entity_id_pattern: 'sensor\.kostal_.+_battery_base_state_of_charge'
