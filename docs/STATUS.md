@@ -32,6 +32,10 @@ sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
   write is no manual change, and stored runtimes keep their device across the `allow_forced` marker.
 - Round 3 rejected `6aaff0a`; fixed: replaced writes are remembered each with its own send time, so a
   user who later sets the same value is always recognised.
+- Round 4 approved `cb12502` with notes. Follow-ups: judge an observation again once the echo window
+  is over (a user who sets, inside the window, exactly a value SunCore just replaced is missed, because
+  `app/control.py` reports a value only once); keep overlapping writes to one device from swapping the
+  pending state in `_confirm` (the controller's in-flight hold prevents them today).
 - Known limit: a slow integration that needs longer than `pending_window_s` (6 x `settle_s`, at least
   120 s) to report a release can still make the lift the base; `settle_s` must match the integration.
 - Open (older than this work, same root cause, owner `control-safety`): `ClimateDriver` and
