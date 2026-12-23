@@ -94,7 +94,8 @@ two routes never run together.
    battery). A safety trip, stale inputs or a §14a signal stop the charging at once; it goes on when
    the fault clears before the end time. An emergency stop or shadow mode voids the permission in
    the gate at that moment, not at the next tick.
-7. **Planned charging** on the register route stays assisted until `battery.setpoint_measured` is set. The
+7. **Planned charging** on the register route stays assisted until `battery.setpoint_measured` is
+set. The
    existing `fallback_measured` covers register 1288 only, a different timer.
 8. **One writer, no own proxy.** SunCore ships no Modbus proxy. The Home Assistant modbus hub may
    point to one (recommended when several systems read), and SunCore then writes through it; the
