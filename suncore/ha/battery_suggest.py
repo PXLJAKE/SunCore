@@ -8,11 +8,16 @@ second one next to the integration the battery's sensors come from.
   Two inverters of the same integration are a tie: the user has to choose.
 * The generic template requires nothing, so it is judged by its roles' ``prefer`` patterns: only
   entities whose name says what they do count, and all of them must belong to one device.
+
+Integrations put the entities that control a battery into the ``config`` category, which the
+pickers hide by default. Here they are what is looked for, so the category does not count against
+them; disabled, hidden and diagnostic entities stay out.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
+from dataclasses import replace
 from typing import Final
 
 from suncore.core.detection import BatteryAdapterSuggestion
@@ -101,7 +106,9 @@ def suggest_battery_adapters(
 ) -> tuple[BatteryAdapterSuggestion, ...]:
     """The adapters that fit, best first: named integrations before the generic template, those
     that can charge from the grid before the others."""
-    known = list(metas)
+    known = [
+        replace(m, entity_category=None) if m.entity_category == "config" else m for m in metas
+    ]
     named: list[BatteryAdapterSuggestion] = []
     generic: list[BatteryAdapterSuggestion] = []
     for template in templates:

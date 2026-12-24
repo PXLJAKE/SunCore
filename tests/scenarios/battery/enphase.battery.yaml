@@ -1,0 +1,10 @@
+template: enphase.battery
+sim_scenario: summer_day
+extra_entities:
+  - { entity_id: number.envoy_reserve_battery_level, platform: enphase_envoy, translation_key: reserve_soc, unit: "%", state: "20" }
+  - { entity_id: number.relay_cutoff_battery_level, platform: enphase_envoy, translation_key: cutoff_battery_level, unit: "%", state: "25" }
+roles:
+  min_soc_number:
+    entity: number.envoy_reserve_battery_level
+    criteria: [domain, platforms, translation_key, units]
+capabilities: [min_soc]

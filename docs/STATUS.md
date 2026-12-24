@@ -263,6 +263,31 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
     forecast (Volcast, Solar Forecast ML, ...), without integration-specific assumptions.
   - Wizard: the entries are check boxes; one ticked is stored as `config_entry_id`.
 
+## Battery control for other manufacturers (2026-12-23, maintainer request)
+
+- Ten battery templates on the `generic` driver: nine hold energy back (minimum SoC or reserve; Huawei:
+  maximum discharge power), `goodwe.fast_charging` starts a grid charge. Only what the controller uses
+  is mapped (no charge cap, no maximum SoC without a grid charge).
+- Suggestions now accept controls of entity category `config`, where integrations put nearly all of
+  them; before, only integrations without a category were ever suggested.
+- The `generic` driver reads a negative limit (Victron `-1` = none) as unknown, so nothing is written.
+- A forced charge whose power SunCore only assumes (a start switch or mode without a power number) is
+  always only proposed when planned, also with `setpoint_measured` (ADR-0024 decision 7). A manual
+  charge ends with its permission: on an adapter that is not confirmed it never goes on as a planned
+  one unasked.
+- `control-safety` review: approved with notes; its major finding (GoodWe's real power is unknown)
+  led to the rule above. Open: a user who sets a negative "no limit" while SunCore holds a
+  hand-mapped number is not recognised as an override, the baseline comes back at the release.
+- The battery lease also judges a charge whose write was never read back while another state is
+  confirmed (it could start late over a discharge lock and go on). Open: a second failed read-back
+  overwrites `pending_action`, so for a verified battery the first one is forgotten.
+- Open (since before this work, `control-safety`): a failed manual start that lands only after the
+  confirmed release is taken for the user's own setting and goes on charging.
+- `UNVERIFIED`: every one of them on hardware, and whether a floor above the SoC makes a system charge.
+- Not expressible yet: a mode select together with a power number (FoxESS, SolaX, sonnen, Sungrow),
+  percent of the inverter's rating (GoodWe power), a discharge cap that ends at 10 W (Sungrow).
+  Details: `docs/research/integrations.md`, "Battery control entities".
+
 ## Charging from the grid (ADR-0024, one draft PR)
 
 Asked for by the maintainer on 2026-12-22/23. Simulator only; nothing was written on hardware.

@@ -50,6 +50,49 @@ Batterie "Getrennte Sensoren für Laden und Entladen".
 **Cloud-Integrationen**, die nur alle paar Minuten aktualisieren, sind für die
 Überschussregelung zu langsam. Nimm eine lokale Integration, wenn es eine gibt.
 
+## Batterie steuern
+
+SunCore kann die Batterie auch steuern, wenn die Integration passende Zahlen
+oder Schalter hat. Der Assistent schlägt den Adapter im Schritt Batterie vor.
+Übernommen wird er erst, wenn du zustimmst, und danach läuft er im
+Schattenmodus: SunCore zeigt nur, was es tun würde.
+
+| Anlage | Energie zurückhalten über | Aus dem Netz laden |
+| --- | --- | --- |
+| KOSTAL (Plenticore) | Schalter "Block Discharge" oder Mindest-Ladestand | ja, mit einstellbarer Leistung und Ladeziel |
+| GoodWe | nein | ja, "Fast charging" (ab Home Assistant 2027.1); Leistung und Ziel stellst du in Home Assistant ein |
+| Huawei | maximale Entladeleistung (braucht erhöhte Rechte in der Integration) | nein |
+| Fronius (GEN24) | Mindestreserve | nein |
+| Sigenergy | Entladeschluss (Zahl zuerst aktivieren, Nur-Lese-Modus aus) | nein |
+| Victron | Mindest-Ladestand von ESS | nein |
+| Enphase | Reserve | nein |
+| Tesla Powerwall | Reserve (`teslemetry`, `tesla_fleet`, `tessie`) | nein |
+| sonnen | Reserve (Schreibzugriff der JSON-API nötig) | nein |
+| FoxESS | Mindest-Ladestand am Netz | nein |
+| SolaX | Mindest-Ladestand im Eigenverbrauch | nein |
+
+Außer KOSTAL wurde keiner dieser Adapter an einer echten Anlage betrieben.
+Lass sie erst einige Tage im Schattenmodus und nutze danach den assistierten
+Modus.
+
+- **Laden durch die Anlage selbst:** Liegt die Reserve über dem Ladestand,
+  laden manche Anlagen aus dem Netz nach. SunCore setzt beim Zurückhalten den
+  aktuellen Ladestand, auf die Schrittweite der Zahl aufgerundet.
+- **GoodWe:** Stelle "Fast charging power" nicht höher ein als die maximale
+  Ladeleistung in SunCore. Mit diesem Wert prüft SunCore deinen Netzanschluss.
+  Weil SunCore die echte Leistung nicht kennt, startet es geplante Ladungen nie
+  von allein, sondern schlägt sie dir vor.
+- **Huawei mit Notstrom:** Ob die Sperre der Entladung auch im Notstrombetrieb
+  gilt, ist nicht geprüft. Fällt das Netz während einer Sperre aus, könnte das
+  Haus ohne Strom sein.
+- **Noch nicht steuerbar:** Sungrow, SolarEdge, E3/DC, SENEC, SMA und
+  Solarman. Dort gibt es keine passende Zahl, die Steuerung braucht mehrere
+  zusammenhängende Einstellungen, oder häufiges Schreiben kann den Speicher
+  des Wechselrichters abnutzen (SolarEdge). Die Messwerte funktionieren
+  trotzdem.
+- **Andere Anlagen:** Mit "Akku mit Zahlen-Entitäten (generisch)" ordnest du
+  Zahlen und Schalter selbst zu, auch aus einer zweiten Integration.
+
 ## Modbus: nur eine Verbindung
 
 Viele Wechselrichter kommen mit mehr als einer Modbus-Verbindung schlecht

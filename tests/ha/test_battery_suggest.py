@@ -92,3 +92,63 @@ def test_another_manufacturer_by_the_names_of_one_device() -> None:
 )
 def test_nothing_fitting_means_no_suggestion(metas: list[EntityMeta]) -> None:
     assert suggest(metas) == ()
+
+
+def number(entity_id: str, platform: str, **kw: str) -> EntityMeta:
+    """A control as nearly every integration creates it: in the ``config`` category."""
+    return entity(entity_id, platform, entity_category="config", **kw)
+
+
+@pytest.mark.parametrize(
+    ("meta", "template_id", "grid_charge"),
+    [
+        (
+            number(
+                "number.battery_maximum_discharging_power",
+                "huawei_solar",
+                translation_key="storage_maximum_discharging_power",
+                unit="W",
+            ),
+            "huawei.solar_battery",
+            False,
+        ),
+        (
+            number(
+                "number.sigen_plant_ess_discharge_cut_off_state_of_charge",
+                "sigen",
+                unit="%",
+            ),
+            "sigenergy.battery",
+            False,
+        ),
+        (
+            number("switch.goodwe_fast_charging", "goodwe", translation_key="fast_charging"),
+            "goodwe.fast_charging",
+            True,
+        ),
+    ],
+)
+def test_controls_in_the_config_category_are_suggested(
+    meta: EntityMeta, template_id: str, grid_charge: bool
+) -> None:
+    (found,) = suggest([meta])
+    assert (found.template_id, found.grid_charge) == (template_id, grid_charge)
+    assert list(found.entities.values()) == [meta.entity_id]
+
+
+@pytest.mark.parametrize("flags", [{"disabled": True}, {"hidden": True}])
+def test_a_disabled_or_hidden_control_is_not_suggested(flags: dict[str, bool]) -> None:
+    meta = EntityMeta.of(
+        "number.solax_selfuse_discharge_min_soc", platform="solax_modbus", unit="%", **flags
+    )
+    assert suggest([meta]) == ()
+
+
+def test_a_diagnostic_entity_is_not_suggested() -> None:
+    meta = entity(
+        "number.solax_selfuse_discharge_min_soc",
+        "solax_modbus",
+        unit="%",
+        entity_category="diagnostic",
+    )
+    assert suggest([meta]) == ()

@@ -311,6 +311,8 @@ REASON_BATTERY_INPUTS_STALE: Final = Reason(key="safety.battery_inputs_stale")
 """The controller's inputs are too old to renew the battery's lease."""
 BATTERY_SCOPE: Final = BATTERY_ASSET_ID
 """The watchdog scope of the battery (its own faults; site faults pause it too)."""
+_LATE_START: Final = timedelta(minutes=2)
+"""A charge whose write was not read back may still start this long after it was sent."""
 
 MAX_CONSECUTIVE_FAILURES: Final = 3
 """After this many failed writes in a row the device scope trips (watchdog)."""
@@ -398,6 +400,10 @@ class SafetyGate:
             battery.watch if battery is not None and battery.watch is not None else BatteryWatch()
         )
         self._battery_beat: datetime | None = None
+        self._sent_charges: tuple[tuple[BatteryAction, bool, datetime], ...] = ()
+        """Unverified charges that may be running, oldest first: whether the user confirmed each as
+        a proposal, and when it was sent. A read-back drops everything sent before the state it
+        proves."""
         self._release_attempts: dict[str, int] = {}
         self._sink = sink
         self._actuators: Mapping[str, Actuator] = MappingProxyType(dict(actuators or {}))
@@ -1216,6 +1222,8 @@ class SafetyGate:
         violations = evaluate_battery(ctx)
         if violations:
             return await self._decide(intent, DecisionKind.REJECTED, now, violations, mode)
+        unverified = self._setpoint_unverified(action)
+        confirmed = intent.origin is Origin.USER and REASON_CONFIRMED in intent.reasons
         fields = readable_fields(actuator.capabilities)
         held = runtime.last_written if runtime.under_control else None
         # A §3.5-style limit is in force only while SunCore keeps writing it: registers that
@@ -1231,12 +1239,20 @@ class SafetyGate:
             and (not runtime.under_control or held == action)
         ):
             # Write only on change (B7): the battery already holds this state.
+            if intent.origin is Origin.USER:  # but whose charge it is may have changed
+                self._sent_charges = tuple(
+                    (sent, confirmed if sent == action else agreed, ts)
+                    for sent, agreed, ts in self._sent_charges
+                )
             return await self._decide(
                 intent, DecisionKind.REJECTED, now, (REASON_BATTERY_NO_CHANGE,), mode
             )
-        if (
-            mode is OperatingMode.ASSISTED or self._setpoint_unverified(action)
-        ) and intent.origin is not Origin.USER:
+        # The controller marks a manual charge as the user's; if the permission ended meanwhile,
+        # an unverified charge needs the user's confirmation like any planned one.
+        asked = intent.origin is Origin.USER and (
+            not unverified or confirmed or manual_grant(ctx) is not None
+        )
+        if (mode is OperatingMode.ASSISTED or unverified) and not asked:
             expires = now + timedelta(seconds=self._settings.proposal_ttl_s)
             decision = await self._decide(
                 intent, DecisionKind.PROPOSED, now, (REASON_PROPOSED,), mode, expires_at=expires
@@ -1253,6 +1269,34 @@ class SafetyGate:
             and (action.grid_charge_w or 0.0) > 0
             and self._battery is not None
             and not self._battery.setpoint_verified
+        )
+
+    def _note_sent_charge(self, intent: Intent, action: BatteryAction, now: datetime) -> None:
+        """Remember an unverified charge right before its write. SunCore's own repeat of a held
+        charge keeps the user's word on it."""
+        if not self._setpoint_unverified(action):
+            return
+        agreed = (
+            REASON_CONFIRMED in intent.reasons
+            if intent.origin is Origin.USER
+            else self._charge_agreed(action)
+        )
+        others = tuple(entry for entry in self._sent_charges if entry[0] != action)
+        self._sent_charges = (*others, (action, agreed, now))
+
+    def _note_proven(self, action: BatteryAction) -> None:
+        """The read-back showed ``action``: charges sent before it are over, later ones are not."""
+        if (action.grid_charge_w or 0.0) <= 0:
+            self._sent_charges = ()
+            return
+        sent = [charge for charge, _, _ in self._sent_charges]
+        if action in sent:
+            self._sent_charges = self._sent_charges[sent.index(action) :]
+
+    def _charge_agreed(self, action: BatteryAction) -> bool:
+        """The user confirmed this unverified charge and every other one that may be running."""
+        return any(sent == action for sent, _, _ in self._sent_charges) and all(
+            agreed for _, agreed, _ in self._sent_charges
         )
 
     def _battery_live(self) -> BatteryLive:
@@ -1404,6 +1448,10 @@ class SafetyGate:
                         }
                     )
                     took_over = True
+                    # A charge sent just before the last release may still start.
+                    self._sent_charges = tuple(
+                        entry for entry in self._sent_charges if now - entry[2] < _LATE_START
+                    )
             if failed is None:
                 ctx = self._battery_context(requested, actuator, runtime.baseline, now)
                 violations = evaluate_battery(ctx)
@@ -1421,6 +1469,7 @@ class SafetyGate:
                             update={"attempted": (*runtime.attempted, ctx.target)}
                         )
                     await self._save(runtime)
+                self._note_sent_charge(intent, requested, now)
                 written = intent.model_copy(update={"action": ctx.target})
                 try:
                     context_id = await actuator.apply(written)
@@ -1481,6 +1530,7 @@ class SafetyGate:
                 )
             else:
                 self._failures.pop(BATTERY_ASSET_ID, None)
+                self._note_proven(requested)
                 runtime = runtime.model_copy(
                     update={
                         "last_written": requested,
@@ -1547,7 +1597,12 @@ class SafetyGate:
         if reason is None:
             ctx = self._battery_context(held, actuator, runtime.baseline, now)
             granted = manual_grant(ctx) is not None and grid_charge_w(ctx) > 0
-            if (
+            if self._setpoint_unverified(held) and not granted and not self._charge_agreed(held):
+                # The manual charge ended: a plan that wants to go on charging has to ask first.
+                # Behind an unproven write an earlier charge may still be running, so the user must
+                # have confirmed every one of them.
+                reason = REASON_BATTERY_PLAN_ENDED
+            elif (
                 (ctx.band is None or not ctx.plan_fresh)
                 and not (ctx.ev_lock and is_discharge_lock(ctx))
                 and not granted
@@ -1559,6 +1614,8 @@ class SafetyGate:
             else:
                 violations = lease_violations(ctx)
                 reason = violations[0] if violations else None
+        if reason is None:
+            reason = self._pending_charge_ended(actuator, runtime, now)
         if reason is not None:
             return await self.release_device(BATTERY_ASSET_ID, reason, origin=Origin.SAFETY)
         if runtime.pending_action is None and runtime.last_written is not None:
@@ -1581,6 +1638,27 @@ class SafetyGate:
                 log.warning("safety.battery_heartbeat_failed", error=str(exc)[:200])
                 await self._count_failure(BATTERY_ASSET_ID, now)
         return None
+
+    def _pending_charge_ended(
+        self, actuator: BatteryActuator, runtime: DeviceRuntime, now: datetime
+    ) -> Reason | None:
+        """Why a charge whose write was never read back has to be released (``None`` = it may
+        stay). It may still start late or have started in part, while the lease judges the older
+        confirmed state, for example a discharge lock."""
+        pending = runtime.pending_action
+        if not isinstance(pending, BatteryAction) or runtime.last_written is None:
+            return None  # without a confirmed state the lease has judged the pending one itself
+        ctx = self._battery_context(pending, actuator, runtime.baseline, now)
+        if grid_charge_w(ctx) <= 0:
+            return None
+        if manual_grant(ctx) is None and (
+            (self._setpoint_unverified(pending) and not self._charge_agreed(pending))
+            or ctx.band is None
+            or not ctx.plan_fresh
+        ):
+            return REASON_BATTERY_PLAN_ENDED
+        violations = lease_violations(ctx)
+        return violations[0] if violations else None
 
     async def _battery_override(
         self, actuator: BatteryActuator, runtime: DeviceRuntime, now: datetime

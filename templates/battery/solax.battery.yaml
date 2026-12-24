@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=../schema/battery.schema.json
+# SolaX hybrid inverters through the custom integration `solax_modbus`: the self-use minimum SoC
+# (Gen4 and newer) or the grid-tied minimum capacity (Gen3). It acts in the self-use mode. Forced
+# charging needs a mode select together with a power number, which the generic driver cannot
+# express yet.
+id: solax.battery
+kind: battery
+schema_version: 1
+name: template.solax.battery.name
+source:
+  - title: "wills106/homeassistant-solax-modbus 2026.12.01: plugin_solax.py (selfuse_discharge_min_soc 0x61, battery_minimum_capacity_gridtied 0xA7)"
+    url: "https://github.com/wills106/homeassistant-solax-modbus/blob/main/custom_components/solax_modbus/plugin_solax.py"
+    date: 2026-12-23
+tested_with: []
+capabilities: [min_soc_limit]
+unverified:
+  - "Read from source only; SunCore has not written to this integration on hardware yet."
+  - "Whether the inverter stores this register in memory with limited write cycles; a lock rewrites it at most once per percent of rising charge."
+  - "Writing may need the inverter to be unlocked in the integration."
+  - "A floor above the current state of charge may make the system charge from the grid; SunCore writes the current state of charge rounded up to the entity step."
+driver: generic
+settle_s: 30
+roles:
+  min_soc_number:
+    matcher:
+      domain: number
+      platforms: [solax_modbus]
+      units: ["%"]
+      entity_id_pattern: 'number\.(.+_)?(selfuse_discharge_min_soc|battery_minimum_capacity_grid_?tied)(_\d+)?'
+    description: template.solax.battery.role.min_soc_number
+controls:
+  min_soc_number: { kind: min_soc, unit: "%", min: 10, max: 100, step: 1 }

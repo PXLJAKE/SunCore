@@ -1,0 +1,10 @@
+template: fronius.solar_battery
+sim_scenario: summer_day
+extra_entities:
+  - { entity_id: number.gen24_battery_minimum_reserve, platform: fronius, translation_key: battery_minimum_reserve, unit: "%", state: "7" }
+  - { entity_id: number.gen24_battery_discharge_power_limit, platform: fronius, translation_key: battery_discharge_power_limit, unit: "%", state: "100" }
+roles:
+  min_soc_number:
+    entity: number.gen24_battery_minimum_reserve
+    criteria: [domain, platforms, translation_key, units]
+capabilities: [min_soc]

@@ -1,0 +1,10 @@
+template: huawei.solar_battery
+sim_scenario: summer_day
+extra_entities:
+  - { entity_id: number.battery_maximum_discharging_power, platform: huawei_solar, translation_key: storage_maximum_discharging_power, unit: W, state: "5000" }
+  - { entity_id: number.battery_maximum_charging_power, platform: huawei_solar, translation_key: storage_maximum_charging_power, unit: W, state: "5000" }
+roles:
+  max_discharge_number:
+    entity: number.battery_maximum_discharging_power
+    criteria: [domain, platforms, translation_key, units]
+capabilities: [discharge_limit]

@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=../schema/battery.schema.json
+# GoodWe hybrid inverters through the core integration (from Home Assistant 2027.1): the switch
+# "Fast charging" charges at once until "Fast charging target SoC". Power and target are set by the
+# user in Home Assistant: the power is a percentage of the INVERTER's rating, which SunCore does not
+# know, and the inverter rejects a target at or below the current state of charge. Set the power so
+# that it does not exceed the maximum charge power configured in SunCore: SunCore plans, and checks
+# the grid connection, with that value. Planned charges are therefore only proposed, never automatic.
+id: goodwe.fast_charging
+kind: battery
+schema_version: 1
+name: template.goodwe.fast_charging.name
+source:
+  - title: "home-assistant/core goodwe/switch.py (fast_charging)"
+    url: "https://github.com/home-assistant/core/blob/dev/homeassistant/components/goodwe/switch.py"
+    date: 2026-12-23
+  - title: "home-assistant/core goodwe/number.py (fast_charging_power, % of the rated power; fast_charging_soc)"
+    url: "https://github.com/home-assistant/core/blob/dev/homeassistant/components/goodwe/number.py"
+    date: 2026-12-23
+tested_with: []
+capabilities: [grid_charge]
+unverified:
+  - "Read from source only; SunCore has not written to this integration on hardware yet."
+  - "The inverter ends the charge at its own target; SunCore then sees the switch off."
+  - "If the fast charging power is set higher than the maximum charge power in SunCore, the import is higher than SunCore expects."
+  - "The entities exist only if the inverter reports the setting."
+driver: generic
+settle_s: 30
+roles:
+  force_charge_switch:
+    matcher:
+      domain: switch
+      platforms: [goodwe]
+      translation_key: fast_charging
+    description: template.goodwe.fast_charging.role.force_charge_switch
+controls:
+  force_charge_switch: { kind: force_charge }

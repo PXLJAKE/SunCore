@@ -1,0 +1,10 @@
+template: victron.ess
+sim_scenario: summer_day
+extra_entities:
+  - { entity_id: number.gx_ess_min_soc_limit, platform: victron_gx, translation_key: system_ess_min_soc_limit, device_class: battery, unit: "%", state: "10" }
+  - { entity_id: number.gx_ess_schedule_charge_1_soc, platform: victron_gx, translation_key: system_ess_schedule_charge_slot_soc, device_class: battery, unit: "%", state: "100" }
+roles:
+  min_soc_number:
+    entity: number.gx_ess_min_soc_limit
+    criteria: [domain, platforms, translation_key, units]
+capabilities: [min_soc]

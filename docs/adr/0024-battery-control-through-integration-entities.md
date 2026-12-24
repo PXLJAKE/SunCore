@@ -105,6 +105,8 @@ two routes never run together.
    Setting it changes the battery's identity, so the battery returns to shadow. The existing
    `fallback_measured` covers register 1288 only, a different timer. (Amended 2026-12-23: before, only
    the register route was held back.)
+   With a start switch or mode but no power number, SunCore only assumes the charge power and cannot
+   vouch for the import limit; a planned charge stays proposed there even when the end is confirmed.
    A planned charge ends at the plan's target SoC in the gate and in the controller, also on an
    adapter that cannot take the target over.
 8. **One writer, no own proxy.** SunCore ships no Modbus proxy. The Home Assistant modbus hub may

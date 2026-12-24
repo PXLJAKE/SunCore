@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=../schema/battery.schema.json
+# Fronius GEN24 with a battery through the core integration (Modbus settings). Only the minimum
+# reserve is used: the charge and discharge power limits act only while a second switch enables
+# them, are signed (a negative limit forces the opposite direction) and revert after a timeout,
+# none of which the generic driver can express.
+id: fronius.solar_battery
+kind: battery
+schema_version: 1
+name: template.fronius.solar_battery.name
+source:
+  - title: "home-assistant/core fronius/number.py (battery_minimum_reserve, 0-100 %)"
+    url: "https://github.com/home-assistant/core/blob/dev/homeassistant/components/fronius/number.py"
+    date: 2026-12-23
+  - title: "home-assistant/core fronius/coordinator.py (writes need the Modbus interface)"
+    url: "https://github.com/home-assistant/core/blob/dev/homeassistant/components/fronius/coordinator.py"
+    date: 2026-12-23
+tested_with: []
+capabilities: [min_soc_limit]
+unverified:
+  - "Read from source only; SunCore has not written to this integration on hardware yet."
+  - "Whether the inverter honours the minimum reserve while no other Modbus limit is enabled."
+  - "A floor above the current state of charge may make the system charge from the grid; SunCore writes the current state of charge rounded up to the entity step."
+driver: generic
+settle_s: 30
+roles:
+  min_soc_number:
+    matcher:
+      domain: number
+      platforms: [fronius]
+      units: ["%"]
+      translation_key: battery_minimum_reserve
+    description: template.fronius.solar_battery.role.min_soc_number
+controls:
+  min_soc_number: { kind: min_soc, unit: "%", min: 0, max: 100, step: 1 }

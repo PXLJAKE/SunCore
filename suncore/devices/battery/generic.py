@@ -179,6 +179,12 @@ class GenericBatteryDriver(BatteryDriver):
         """The charge power number of a power + start switch pair (ADR-0024)."""
         return None if self._switch is None else self._numbers.get("grid_charge_w")
 
+    def charge_power_assumed(self) -> bool:
+        return (
+            BatteryCapability.GRID_CHARGE in self._capabilities
+            and "grid_charge_w" not in self._numbers
+        )
+
     def _own_switches(self) -> tuple[str, ...]:
         """The switches that say who controls the battery. A lone ``force_charge`` switch keeps
         its older meaning: the user's position is remembered and restored."""
@@ -221,7 +227,8 @@ class GenericBatteryDriver(BatteryDriver):
         low = max(control.min, as_float(view.attributes.get("min")) or control.min)
         high_attr = as_float(view.attributes.get("max"))
         high = min(control.max, high_attr if high_attr is not None else control.max)
-        step = as_float(view.attributes.get("step")) or control.step
+        # The coarser of the two: a template keeps a 0.01 % entity from being written all day.
+        step = max(as_float(view.attributes.get("step")) or 0.0, control.step or 0.0) or None
         if low > high:
             return None
         return FieldRange(low * factor, high * factor, None if step is None else step * factor)
@@ -256,7 +263,11 @@ class GenericBatteryDriver(BatteryDriver):
         view = self.lookup(number.entity_id)
         factor = self._factor(number)
         raw = None if view is None else as_float(view.state)
-        return None if raw is None or factor is None else raw * factor
+        if raw is None or factor is None or raw < 0:
+            # Below zero is a meaning of the integration's own (Victron -1 = no limit, Fronius
+            # negative = the opposite direction): not a limit SunCore could give back.
+            return None
+        return raw * factor
 
     def _mode_meaning(self) -> BatteryModeMeaning | None:
         if self._mode is None:
