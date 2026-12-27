@@ -4320,6 +4320,7 @@ export interface components {
             };
             /** Fixed Price */
             fixed_price?: number | null;
+            forecast_entity?: components["schemas"]["EntityRef"] | null;
             formula?: components["schemas"]["PriceFormula"] | null;
             /**
              * Kind

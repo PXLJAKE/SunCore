@@ -544,6 +544,8 @@
   "planner.input.no_battery_soc": "The battery's state of charge is unknown: the battery is left out of the plan.",
   "planner.input.no_load_forecast": "No load forecast yet: the plan assumes a flat base load of {load_w, number, ::0} W and plans no consumers.",
   "planner.input.no_pv_forecast": "No solar forecast: the plan assumes no solar power.",
+  "planner.input.price_forecast_unusable": "The price forecast cannot be used at the moment; later prices are estimated from the last days.",
+  "planner.input.prices_forecast": "{slots} quarter hours without a published price are planned with the price forecast (learned: exchange price × {factor} + {surcharge} per kWh).",
   "planner.input.prices_partial": "Prices are known until {known_until}; {filled_slots} later quarter hours are planned with the median price.",
   "planner.interval.balanced": "Nothing to plan: solar power and consumption balance.",
   "planner.job.deadline_infeasible": "{device} cannot be finished by {deadline}: it is planned to start as soon as possible.",

@@ -71,6 +71,7 @@ from suncore.tariff import (
     TemplatePriceSource,
     TouPriceSource,
 )
+from suncore.tariff.price_forecast import entity_forecast
 from suncore.templates import RegionTemplate, TariffTemplate, TemplateCatalog
 from suncore.templates.models import NegativePriceRule
 
@@ -365,6 +366,13 @@ def build_tariff_plan(
             if reference is None
             else CurrentPriceSource(
                 reference.entity_id, cache_reader(cache), price_includes="spot_only", clock=clock
+            )
+        ),
+        forecast=(
+            None
+            if tariff.import_.forecast_entity is None
+            else entity_forecast(
+                tariff.import_.forecast_entity.entity_id, cache_reader(cache), region.currency
             )
         ),
         tz=tz,

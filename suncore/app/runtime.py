@@ -648,6 +648,7 @@ class Runtime:
             load_reasons=load_reasons,
             flex=flex,
             price_history=price_history,
+            price_forecast=None if self.tariff is None else self.tariff.price_forecast(now),
             pv_outlook=None if self.pv_service is None else self.pv_service.outlook(now),
         )
         complete = (

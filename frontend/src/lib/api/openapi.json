@@ -7793,6 +7793,23 @@
             ],
             "title": "Fixed Price"
           },
+          "forecast_entity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntityRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "param": {
+              "group": "tariff",
+              "see": "docs/user/planning-and-battery.md",
+              "tags": [
+                "expert"
+              ]
+            }
+          },
           "formula": {
             "anyOf": [
               {

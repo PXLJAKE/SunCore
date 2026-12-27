@@ -59,6 +59,8 @@
   "param.planner.net_deviation_w.help": "A new plan is requested when PV minus load stays this far from the forecast for the deviation time.",
   "param.planner.net_deviation_s.name": "Duration of the net power deviation",
   "param.planner.net_deviation_s.help": "How long the net power deviation must last before a new plan is requested.",
+  "param.tariff.import.forecast_entity.name": "Price forecast sensor",
+  "param.tariff.import.forecast_entity.help": "Optional sensor with an exchange price forecast for the next days, for example EPEX Predictor. The planner uses it for hours whose prices are not published yet. SunCore learns VAT and surcharges by comparing published exchange prices with your end prices, so leave both at 0 in the integration. Published prices always win, and the battery is never charged from the grid on a forecast price. Only for a dynamic tariff. Empty keeps the estimate from the last days.",
   "param.tariff.export.remunerate_negative.name": "Remunerated at negative prices",
   "param.tariff.export.remunerate_negative.help": "Turn this on when your plant is paid for feed-in even in hours with a negative spot price (for example older plants not affected by section 51 EEG). Then the region's no-remuneration rule is not applied to your export price. Off keeps the region's rule.",
   "param.tariff.export.negative_reference_entity.name": "Spot price sensor for the negative-price rule",

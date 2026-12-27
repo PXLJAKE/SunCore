@@ -66,6 +66,8 @@ export interface TariffForm {
   /** Carried through unchanged (no form fields yet). */
   actionParams: ImportTariff['action_params'];
   seriesKey: ImportTariff['series_key'];
+  /** Expert parameter (price forecast sensor), kept when the wizard saves. */
+  forecastEntity: ImportTariff['forecast_entity'];
   /** Expert parameters of the export side (set on the expert page, kept when the wizard saves). */
   remunerateNegative: boolean;
   negativeReferenceEntity: ExportTariff['negative_reference_entity'];
@@ -99,6 +101,7 @@ export function emptyTariffForm(): TariffForm {
     tiers: [{ upToKwp: null, price: null }],
     actionParams: {},
     seriesKey: null,
+    forecastEntity: null,
     remunerateNegative: false,
     negativeReferenceEntity: null,
   };
@@ -141,6 +144,7 @@ export function tariffFormFromConfig(cfg: TariffConfig | null): TariffForm {
         : [{ upToKwp: null, price: null }],
     actionParams: { ...(imp.action_params ?? {}) },
     seriesKey: imp.series_key ?? null,
+    forecastEntity: imp.forecast_entity ?? null,
     remunerateNegative: exp.remunerate_negative ?? false,
     negativeReferenceEntity: exp.negative_reference_entity ?? null,
   };
@@ -215,6 +219,7 @@ export function tariffFromForm(form: TariffForm): TariffConfig {
     imp.role_entities = roleEntities;
     imp.action_params = { ...form.actionParams };
     imp.series_key = form.seriesKey;
+    imp.forecast_entity = form.forecastEntity;
     imp.price_includes = form.priceIncludes;
   }
   return {

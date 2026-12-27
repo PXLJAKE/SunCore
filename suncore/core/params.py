@@ -33,7 +33,7 @@ from typing import Any, Final, Literal
 from pydantic import BaseModel, ValidationError
 from pydantic_core import PydanticCustomError
 
-from suncore.core.config import ExportTariff, LearningSettings
+from suncore.core.config import ExportTariff, ImportTariff, LearningSettings
 from suncore.core.control import (
     INPUTS_MAX_AGE_LIMIT_S,
     SAFETY_LIMITS,
@@ -292,6 +292,7 @@ def _config_spec(
 
 def _config_specs() -> list[ParamSpec]:
     return [
+        _config_spec("tariff.import.forecast_entity", ImportTariff, "entity"),
         _config_spec("tariff.export.remunerate_negative", ExportTariff, "bool"),
         _config_spec("tariff.export.negative_reference_entity", ExportTariff, "entity"),
         _config_spec("forecast.learning.min_history_days", LearningSettings, "int"),

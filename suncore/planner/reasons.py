@@ -25,6 +25,8 @@ FALLBACK_HEURISTIC_BETTER: Final = "planner.fallback.heuristic_better"
 FALLBACK_NO_PRICES: Final = "planner.fallback.no_prices"
 FALLBACK_SPOT_WITHOUT_FORMULA: Final = "planner.fallback.spot_without_formula"
 INPUT_PRICES_PARTIAL: Final = "planner.input.prices_partial"
+INPUT_PRICES_FORECAST: Final = "planner.input.prices_forecast"
+INPUT_PRICE_FORECAST_UNUSABLE: Final = "planner.input.price_forecast_unusable"
 INPUT_NO_PV_FORECAST: Final = "planner.input.no_pv_forecast"
 INPUT_NO_LOAD_FORECAST: Final = "planner.input.no_load_forecast"
 INPUT_NO_BATTERY_SOC: Final = "planner.input.no_battery_soc"
@@ -150,6 +152,8 @@ STATE_KEYS: Final = frozenset(
         INPUT_NO_LOAD_FORECAST,
         INPUT_NO_PV_FORECAST,
         INPUT_PRICES_PARTIAL,
+        INPUT_PRICES_FORECAST,
+        INPUT_PRICE_FORECAST_UNUSABLE,
         BALANCED,
         JOB_DEADLINE_INFEASIBLE,
         JOB_IGNORED,

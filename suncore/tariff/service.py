@@ -43,13 +43,14 @@ from suncore.core.series import (
     TimeRange,
     floor_to_step,
 )
-from suncore.core.tariff import PriceFormula
+from suncore.core.tariff import PriceForecast, PriceFormula
 from suncore.tariff.errors import (
     SourceThrottledError,
     SourceUnavailableError,
     TariffError,
 )
 from suncore.tariff.parse import ParseReport, clip_series
+from suncore.tariff.price_forecast import EndPriceLearner, ForecastReader
 from suncore.tariff.pricing import export_base_price, planning_prices
 from suncore.tariff.report import (
     PriceErrorOut,
@@ -116,6 +117,9 @@ class TariffPlan:
     reference_source: SegmentSource | None = None
     """Optional spot price sensor for the negative-price rule (``tariff.export.
     negative_reference_entity``); best effort, a failure falls back to the proxy."""
+    forecast: ForecastReader | None = None
+    """Optional exchange price forecast for the slots without a published price (ADR-0025). Read
+    when a plan asks for it, not watched: a new forecast alone starts no replan."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -235,6 +239,7 @@ class TariffService:
         self._listeners: list[Callable[[], None]] = []
         self._export_base = export_base_price(plan.export_tariff, plan.total_kwp)
         self._last_written: tuple[object, ...] | None = None
+        self._learner = EndPriceLearner(plan.tz)
 
     # --- identity ----------------------------------------------------------------------
 
@@ -527,6 +532,19 @@ class TariffService:
         now = now or self._clock()
         prices, _ = self._planning(self._grid(now, timedelta(hours=hours)))
         return prices
+
+    def price_forecast(self, now: datetime | None = None) -> PriceForecast | None:
+        """The end prices expected beyond the published ones (ADR-0025).
+
+        ``None`` = no forecast is configured; one without a series = it cannot be used now.
+        """
+        read = self._plan.forecast
+        if read is None:
+            return None
+        steps = [s.step for s in self._state.segments]
+        if not steps:
+            return PriceForecast()
+        return self._learner.forecast(read(), self.prices(now=now), step=min(steps))
 
     def report(self, hours: float = 48, now: datetime | None = None) -> PriceReport:
         """The API view: prices, source, freshness and quality."""
