@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -15,10 +16,13 @@ from websockets.asyncio.client import ClientConnection, connect
 from suncore.api import create_app
 from suncore.app.main import build_runtime
 from suncore.app.runtime import Runtime
+from suncore.core.battery import RiskLevel
 from suncore.core.config import (
     SECTION_MODELS,
     DevicesConfig,
     ForecastConfig,
+    GoalsConfig,
+    OneOffGoal,
     OperationConfig,
     TariffConfig,
     WizardState,
@@ -463,6 +467,56 @@ async def test_demo_battery_control_flag_wires_a_generic_adapter(tmp_path: Path)
         }
     finally:
         await on.stop()
+
+
+async def test_a_restored_goal_or_battery_reaches_the_gate(tmp_path: Path) -> None:
+    """ADR-0029: a restore or an import that removes a one-off goal also ends its permission to
+    charge from the grid, at once and not at the next restart."""
+    runtime = await build_runtime(
+        demo_settings(tmp_path, demo_battery_control=True),
+        env={},
+        connection=RecordingConnection(6000.0),
+    )
+    await runtime.start()
+    try:
+        await _restore_and_import(runtime)
+    finally:
+        await runtime.stop()
+
+
+async def _restore_and_import(demo_runtime: Runtime) -> None:
+    at = demo_runtime.clock() + timedelta(hours=5)
+    exported = await demo_runtime.export_config()
+
+    def granted() -> bool:
+        assert demo_runtime.stack is not None
+        wiring = demo_runtime.stack.battery_wiring
+        assert wiring is not None
+        return wiring.policy.granted(demo_runtime.clock())
+
+    await demo_runtime.put_section("goals", GoalsConfig())
+    goal = GoalsConfig(one_off=OneOffGoal(soc_pct=100, at=at, allow_grid=True))
+    await demo_runtime.put_section("goals", goal)
+    assert granted()
+    await demo_runtime.restore_section("goals", (await demo_runtime.section_history("goals"))[0].id)
+    assert not granted()
+    await demo_runtime.put_section("goals", goal)
+    assert granted()
+    await demo_runtime.import_config(exported)
+    assert not granted()
+
+    battery = demo_runtime.battery_config
+    assert battery is not None
+    await demo_runtime.put_section("battery", battery.model_copy(update={"phase_limit_a": None}))
+    changed = battery.model_copy(update={"risk": RiskLevel.BOLD})
+    await demo_runtime.put_section("battery", changed)
+    await demo_runtime.restore_section(
+        "battery", (await demo_runtime.section_history("battery"))[0].id
+    )
+    assert demo_runtime.battery_config != changed
+    assert demo_runtime.stack is not None
+    assert demo_runtime.stack.battery_wiring is not None
+    assert demo_runtime.stack.battery_wiring.settings == demo_runtime.battery_config
 
 
 async def test_energy_prefs_label_the_solar_forecast_entries(demo_runtime: Runtime) -> None:

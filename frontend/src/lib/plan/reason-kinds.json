@@ -11,6 +11,8 @@
   "planner.battery.hold_for_next_days": "action",
   "planner.battery.hold_for_price": "action",
   "planner.battery.morning_buffer": "state",
+  "planner.battery.one_off_hold": "action",
+  "planner.battery.one_off_target": "action",
   "planner.battery.prefer_full": "state",
   "planner.battery.shortfall_cause": "state",
   "planner.battery.target_shortfall": "state",

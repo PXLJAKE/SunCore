@@ -288,6 +288,21 @@ you and always win over what is learnt.
 | **Keep the battery as full as possible** (`prefer_full`) | "Battery first" up to the maximum charge, always. Consumers only get surplus the battery cannot take. The battery is also kept for the evening: until then the house buys power. |
 | **Reach a target by a time** (`target_by_time`) | Like self-consumption. The goal of step 8 (target charge and time) is a firm target with **every** strategy. |
 
+### One-off goal: full by, keep until
+
+Under *Settings > Goals and mode* you set a goal that counts only once: "Full today" or "Power cut
+announced" (full by 8:00, keep it until 16:00). You can change the times and the charge level. The
+goal ends by itself and replaces the daily target on its day.
+
+- **Also charge from the grid for it:** in the last 24 hours before the goal SunCore may buy energy,
+  at any price and even if grid charging is otherwise off. It takes the sun first and then the
+  cheapest hours. Connection limit, phase limit and maximum charge level still apply.
+- **Keeping it:** until the end the energy stays in the battery and the house draws from the grid.
+- **During the power cut** SunCore lifts the discharge lock as soon as the sensor for backup power
+  ("Grid connection" step) reports it. Without that sensor, end the goal by hand before the cut.
+
+The card "This applies now" says whether the plan reaches the goal and, if not, why.
+
 ### The self-sufficiency weight
 
 Step 8 has the expert field **Self-sufficiency weight per kWh**, default **0.01** (1 cent per

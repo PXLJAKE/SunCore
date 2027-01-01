@@ -39,10 +39,11 @@ from suncore.planner.model import (
     Schedule,
     economics,
     goal_shortfall_wh,
+    goal_window,
 )
 
 EPS_W: Final = 1e-6
-HOLD_KINDS: Final = ("evening_target", "user_target")
+HOLD_KINDS: Final = ("evening_target", "user_target", "one_off")
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,6 +55,8 @@ class _Goal:
     strict: bool
     """A deficit may be held for it and grid charging may close its gap; ``False`` for a goal
     that only orders the surplus (``SocGoal.orders_only``)."""
+    hold_from: int | None = None
+    """No deficit is served from this slot on until ``slot`` (ADR-0029)."""
 
 
 def _goals(inputs: PlannerInputs, econ: Economics) -> list[_Goal]:
@@ -70,6 +73,7 @@ def _goals(inputs: PlannerInputs, econ: Economics) -> list[_Goal]:
                     battery.model.soc_to_wh(goal.soc_pct),
                     holds,
                     holds and not goal.orders_only,
+                    None if goal.hold_from is None else goal_window(inputs, goal, slot).start,
                 )
             )
     return out
@@ -195,7 +199,9 @@ def _simulate(  # noqa: PLR0912, PLR0915 - one pass over the rules of the module
                 cap = rest if limit is None else min(rest, limit)
                 ex[t] = cap
                 cu[t] = rest - cap
-        hold = any(m < 0 and strict for m, strict in margins)
+        hold = any(m < 0 and strict for m, strict in margins) or any(
+            g.hold_from is not None and g.hold_from <= t and e <= g.target_wh for g in pending
+        )
         if d > 0:
             if battery is not None and not hold:
                 bl[t] = max(0.0, min(d, max_dis, (e - floor) * eta_d / dt))

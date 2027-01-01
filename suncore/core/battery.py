@@ -370,6 +370,31 @@ class GridChargePolicy(_Frozen):
             return import_price is not None and import_price <= self.max_price
         return True
 
+    def granted(self, at: datetime) -> bool:
+        """Whether the user's one-off goal admits charging at ``at`` (ADR-0029); a stored policy
+        never grants anything."""
+        del at
+        return False
+
+
+class GrantedGridChargePolicy(GridChargePolicy):
+    """The effective policy while a one-off goal may charge from the grid (ADR-0029).
+
+    Never stored: :func:`suncore.core.config.effective_grid_charge_policy` builds it. From
+    ``grant_from`` until ``grant_until`` price level, schedule and even an unknown price do not
+    count, because the user asked for the energy whatever it costs. Every other limit
+    of the gate stays.
+    """
+
+    grant_from: AwareDatetime
+    grant_until: AwareDatetime
+
+    def granted(self, at: datetime) -> bool:
+        return self.grant_from <= at < self.grant_until
+
+    def allows(self, at: datetime, import_price: float | None, tz: tzinfo) -> bool:
+        return self.granted(at) or super().allows(at, import_price, tz)
+
 
 class CalibrationCharge(_Frozen):
     """Periodic full charge for the BMS's SoC calibration (off by default, question 11).
@@ -630,6 +655,7 @@ __all__ = [
     "BatteryStrategy",
     "CalibrationCharge",
     "FieldRange",
+    "GrantedGridChargePolicy",
     "GridChargePolicy",
     "ManualCharge",
     "ManualChargeRequest",

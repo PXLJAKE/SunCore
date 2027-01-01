@@ -55,6 +55,7 @@ export type TariffConfig = S['TariffConfig'];
 export type ForecastConfig = S['ForecastConfig'];
 export type DevicesConfig = S['DevicesConfig'];
 export type GoalsConfig = S['GoalsConfig'];
+export type OneOffGoal = S['OneOffGoal'];
 export type BatterySettings = S['BatterySettings'];
 export type OperationConfig = S['OperationConfig'];
 export type WizardState = S['WizardState'];

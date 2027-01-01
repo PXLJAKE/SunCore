@@ -51,6 +51,16 @@ Asked for before any device leaves shadow mode. No hardware was written.
   are not affected. Limits: nobody watches while SunCore stays shut down, and a charge the user starts
   in those two minutes with exactly the same power is switched off once.
 
+## Goals page and one-off goals (PR 8-H)
+
+- *Settings > Goals and mode* is a page now: what applies and whether the plan reaches it, a one-off
+  goal, battery, grid charging (off / when it pays / own rules) and the order of the devices. It
+  saves through the wizard's store. Every settings row says what it is for.
+- ADR-0029: `goals.one_off` (level, time, hold until, grid charging for it). `UNVERIFIED` on
+  hardware: a hold over a real power cut, and the release of the lock in island operation.
+- Different from the plan: no entry of its own in the main navigation (ADR-0019 keeps four), no
+  switch for the automatic evening target (it only orders surplus since ADR-0025), no weekdays.
+
 ## Air conditioner names (PR 8-G)
 
 - A new device takes its name from Home Assistant; a stored one gets a button for it. The slow LG

@@ -301,6 +301,21 @@ und sie gewinnen immer gegen das Gelernte.
 | **Akku möglichst voll halten** (`prefer_full`) | „Akku zuerst“ bis zum maximalen Ladestand, immer. Verbraucher bekommen nur Überschuss, den der Akku nicht aufnehmen kann. Der Akku wird außerdem für den Abend aufgehoben: So lange kauft das Haus Strom. |
 | **Zielladestand zu einer Uhrzeit erreichen** (`target_by_time`) | Wie Eigenverbrauch. Das Ziel aus Schritt 8 (Ziel-Ladestand und Uhrzeit) ist bei **jeder** Strategie ein festes Ziel. |
 
+### Einmaliges Ziel: voll bis, halten bis
+
+Unter *Einstellungen > Ziele und Betriebsart* setzt du ein Ziel, das nur einmal gilt: „Heute voll“
+oder „Stromausfall angekündigt“ (voll bis 8:00, halten bis 16:00). Uhrzeiten und Ladestand kannst
+du ändern. Das Ziel endet von selbst und ersetzt an seinem Tag das tägliche Ziel.
+
+- **Dafür auch aus dem Netz laden:** SunCore darf in den letzten 24 Stunden vor dem Ziel Strom
+  kaufen, zu jedem Preis und auch wenn Netzladen sonst aus ist. Es nimmt zuerst die Sonne und dann
+  die günstigsten Stunden. Anschlussgrenze, Phasengrenze und maximaler Ladestand gelten weiter.
+- **Halten:** Bis zum Ende bleibt die Energie im Akku, das Haus bezieht so lange aus dem Netz.
+- **Im Stromausfall** hebt SunCore die Entladesperre auf, sobald der Sensor für den Notstrom (Schritt
+  „Netzanschluss“) ihn meldet. Ohne diesen Sensor beende das Ziel von Hand, bevor der Strom ausfällt.
+
+Die Karte „Das gilt gerade“ sagt, ob der Plan das Ziel erreicht, und wenn nicht, warum.
+
 ### Das Autarkie-Gewicht
 
 Schritt 8 hat das Expertenfeld **Autarkie-Gewicht je kWh**, Standard **0,01** (1 Cent je kWh in

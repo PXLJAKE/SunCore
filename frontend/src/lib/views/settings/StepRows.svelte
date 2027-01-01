@@ -19,6 +19,7 @@
     <li data-step={row.step}>
       <div class="text">
         <span class="name">{titleOf(row.step)}</span>
+        <span class="what">{t(`settings.what.${row.step}`)}</span>
         <span class="hint">{row.text}</span>
       </div>
       <a class="btn secondary small" href={stepHash(row.step)}
@@ -55,6 +56,9 @@
   }
   .name {
     font-weight: var(--sc-weight-strong);
+  }
+  .what {
+    font-size: var(--sc-font-sm);
   }
   .hint {
     overflow-wrap: anywhere;

@@ -115,6 +115,7 @@ VALIDATION_KEYS: Final[dict[str, str]] = {
     "suncore.plan_overlap": "api.validation.plan_overlap",
     "suncore.battery_action_empty": "api.validation.battery_action_empty",
     "suncore.battery_corridor": "api.validation.battery_corridor",
+    "suncore.goal_hold_until": "api.validation.goal_hold_until",
     "suncore.battery_min_soc_own_entity": "api.validation.battery_min_soc_own_entity",
     "suncore.battery_seasonal_reserve": "api.validation.battery_seasonal_reserve",
     "suncore.battery_entities_need_adapter": "api.validation.battery_entities_need_adapter",

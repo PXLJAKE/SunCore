@@ -7103,6 +7103,16 @@
               }
             ]
           },
+          "one_off": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OneOffGoal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "schema_version": {
             "default": 2,
             "title": "Schema Version",
@@ -10623,6 +10633,46 @@
           "role"
         ],
         "title": "OnOffControl",
+        "type": "object"
+      },
+      "OneOffGoal": {
+        "additionalProperties": false,
+        "description": "Be at ``soc_pct`` by ``at`` once, and keep it until ``hold_until`` (ADR-0029).\n\nFor a single day (\"full by 18:00 today\") and for an announced power cut (\"full by 8:00, keep\nit until 12:00\"). It ends by itself: after ``hold_until`` (or ``at``) the stored goal has no\neffect any more.",
+        "properties": {
+          "allow_grid": {
+            "default": false,
+            "title": "Allow Grid",
+            "type": "boolean"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "hold_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold Until"
+          },
+          "soc_pct": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Soc Pct",
+            "type": "number"
+          }
+        },
+        "required": [
+          "soc_pct",
+          "at"
+        ],
+        "title": "OneOffGoal",
         "type": "object"
       },
       "OperatingMode": {

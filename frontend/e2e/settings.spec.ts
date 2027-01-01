@@ -36,6 +36,32 @@ test.describe('Settings overview', () => {
     );
   });
 
+  test('goals: a one-off goal starts at once, standing goals are saved together', async ({
+    page,
+    request,
+  }) => {
+    await page.goto('/#/settings/goals');
+    await expect(page.getByTestId('goals-now')).toContainText('Every day: 30 % at 06:00');
+    await page.getByTestId('goal-preset-outage').click();
+    await expect(page.getByTestId('goal-once-grid')).toBeChecked();
+    await page.getByTestId('goal-once-start').click();
+    await expect(page.getByTestId('goals-now').locator('[data-goal="one_off"]')).toContainText(
+      'Once: 100',
+    );
+    const goals = async () => (await request.get('/api/v1/config/goals')).json();
+    expect((await goals()).one_off).toMatchObject({ soc_pct: 100, allow_grid: true });
+    // Another goal is an edit until it is saved, and keeps the one-off goal.
+    await page.getByTestId('goal-daily').uncheck();
+    await page.getByTestId('goals-grid').getByRole('radio', { name: 'Off' }).check();
+    await page.getByTestId('goals-save').click();
+    await expect(page.getByTestId('goals-saved')).toBeVisible();
+    expect(await goals()).toMatchObject({ battery_target: null, one_off: { soc_pct: 100 } });
+    await page.getByTestId('goal-once-end').click();
+    await expect(page.getByTestId('goal-once-start')).toBeVisible();
+    await expect(page.getByTestId('goals-now')).toContainText('No goal of your own');
+    expect((await goals()).one_off).toBeNull();
+  });
+
   test('the index leads to every group and back', async ({ page }) => {
     await page.goto('/#/settings');
     const index = page.getByTestId('settings-index');

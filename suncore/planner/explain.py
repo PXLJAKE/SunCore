@@ -47,7 +47,9 @@ TIGHT_HOLD_PCT: Final = 3.0
 tight while the target is within this many percent (and the device budget within
 :data:`TIGHT_HOLD_WH`), so consecutive plans do not flip a band allowed/throttled."""
 TIGHT_HOLD_WH: Final = 100.0
-HOLD_KINDS: Final = ("evening_target", "user_target")
+HOLD_KINDS: Final = ("evening_target", "user_target", "one_off")
+USER_KINDS: Final = ("user_target", "one_off")
+"""Targets the user set: only these warn when they are out of reach."""
 
 
 def _hhmm(at: datetime, tz: tzinfo) -> str:
@@ -233,7 +235,7 @@ def interval_reasons(  # noqa: PLR0912, PLR0915 - one branch per rule of the mod
         if slot != t:
             continue
         out.append(goal.reason)
-        if short > 1.0 and goal.kind == "user_target":
+        if short > 1.0 and goal.kind in USER_KINDS:
             out.append(
                 Reason(
                     key=rk.TARGET_SHORTFALL,
@@ -245,7 +247,9 @@ def interval_reasons(  # noqa: PLR0912, PLR0915 - one branch per rule of the mod
                     },
                 )
             )
-            cause = "limits" if inputs.grid_charge_policy.enabled else "grid_off"
+            policy = inputs.grid_charge_policy
+            allowed = policy.enabled or policy.granted(goal.at - inputs.step)
+            cause = "limits" if allowed else "grid_off"
             out.append(Reason(key=rk.SHORTFALL_CAUSE, args={"cause": cause}))
     prev = battery.soc_wh if battery is not None and t == 0 else schedule.soc_wh[max(0, t - 1)]
     if schedule.grid_charge_w[t] > EPS_W:
@@ -266,7 +270,10 @@ def interval_reasons(  # noqa: PLR0912, PLR0915 - one branch per rule of the mod
     if fact.discharge_lock:
         if fact.hold_goal is not None:
             out.append(
-                Reason(
+                fact.hold_goal.reason
+                if fact.hold_goal.hold_from is not None
+                and fact.hold_goal.hold_from <= inputs.starts[t]
+                else Reason(
                     key=rk.HOLD_FOR_EVENING,
                     args={
                         "soc_pct": round(fact.hold_goal.soc_pct, 1),

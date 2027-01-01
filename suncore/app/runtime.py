@@ -231,6 +231,10 @@ PLANNING_SECTIONS = frozenset(
     {"site", "region", "tariff", "forecast", "battery", "goals", "devices", "expert"}
 )
 """Configuration sections whose change asks for a new plan."""
+RESUBSCRIBE_SECTIONS = frozenset({"site", "devices", "forecast", "tariff", "battery", "inverter"})
+"""Sections that name entities."""
+LIVE_SECTIONS = PLANNING_SECTIONS | {"operation", "inverter"}
+"""Sections the running process works on: a restored one is applied like a saved one."""
 DEFAULT_INVERTER_TEMPLATES: dict[str, str] = {
     "generic_number": "generic.inverter_limit",
     "kostal_rest": "kostal.plenticore_power_limit",
@@ -1988,7 +1992,7 @@ class Runtime:
             self._store_planning_input(name, stored)
         if name == "site":
             await self._load_modes()  # the site's battery entities are battery identity
-        if name in ("site", "devices", "forecast", "tariff", "battery", "inverter"):
+        if name in RESUBSCRIBE_SECTIONS:
             await self._resubscribe()
         if name in ("battery", "inverter") or (name == "goals" and self._battery_policy_changed()):
             await self._rebuild_stack()  # adapter, reserve or grid-charge policy changed
@@ -2478,8 +2482,8 @@ class Runtime:
     async def restore_section(self, name: str, entry_id: int) -> BaseModel:
         """Restore a history entry; live sections are reloaded like after a normal save."""
         restored = await self.config.restore(name, entry_id)
-        if name in ("site", "devices", "region", "goals", "operation", "forecast", "expert"):
-            await self._reload_live_sections(resubscribe=name in ("site", "devices", "forecast"))
+        if name in LIVE_SECTIONS:
+            await self._reload_live_sections(resubscribe=name in RESUBSCRIBE_SECTIONS)
         self._notify()
         return restored
 
@@ -2635,6 +2639,7 @@ class Runtime:
         devices_before = self.devices
         tariff_before = self.tariff_config
         controller_before = overrides_for(self.expert, "controller")
+        assets_before = (self.battery_config, self.inverter_config)
         await self._load_live_sections()
         if resubscribe:
             await self._resubscribe()
@@ -2644,12 +2649,17 @@ class Runtime:
             self.planning.update_settings(self._planning_settings())
         # A restored or imported ``expert`` section takes effect through the same hand-over as
         # a ``PUT`` (control-safety review of PR 5-E): never only at the next restart.
-        if (self.site, self.devices, self.region) != before or overrides_for(
-            self.expert, "controller"
-        ) != controller_before:
+        # So does a battery, an inverter or a goal that changes what grid charging may do: the gate
+        # keeps its own copy of that policy (ADR-0029).
+        if (
+            (self.site, self.devices, self.region) != before
+            or (self.battery_config, self.inverter_config) != assets_before
+            or overrides_for(self.expert, "controller") != controller_before
+            or self._battery_policy_changed()
+        ):
             await self._rebuild_stack()
-        elif self.stack is not None and self.goals is not None:
-            self.stack.set_goals(self.goals)
+        elif self.stack is not None:
+            self.stack.set_goals(self.goals or GoalsConfig())
         if self.forecast != forecast_before:
             await self._rebuild_pv_service()
         if self.forecast != forecast_before or self.devices != devices_before:

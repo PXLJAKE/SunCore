@@ -6,7 +6,7 @@
 // to any view. `role-texts.test.mjs` checks that no source of the start page uses such a key.
 
 /** Key prefixes of the lazy views. */
-const LATE = /^(api\.validation|verify|signcheck|pvf|fc|backtest|whatif|plan\.(term|today))\./;
+const LATE = /^(api\.validation|verify|signcheck|pvf|fc|backtest|whatif|goal|plan\.(term|today))\./;
 
 export const isRoleText = (key) =>
     LATE.test(key) ||

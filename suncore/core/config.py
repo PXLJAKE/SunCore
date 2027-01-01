@@ -12,6 +12,7 @@ import itertools
 import json
 import re
 from collections.abc import Collection, Mapping
+from datetime import datetime, timedelta
 from typing import Annotated, Any, Final, Literal, Self
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -29,7 +30,7 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
-from suncore.core.battery import BatterySettings, GridChargePolicy
+from suncore.core.battery import BatterySettings, GrantedGridChargePolicy, GridChargePolicy
 from suncore.core.decisions import OperatingMode
 from suncore.core.devices import DeviceConfig, DeviceId, RoleName, TemplateId
 from suncore.core.expert import ExpertConfig
@@ -565,6 +566,47 @@ class BatteryTarget(_Frozen):
     time: Annotated[str, StringConstraints(pattern=TIME_PATTERN)]
 
 
+ONE_OFF_HOLD_MAX: Final = timedelta(days=7)
+"""Longest time a one-off goal may hold the battery."""
+ONE_OFF_GRANT: Final = timedelta(hours=24)
+"""Grid charging for a one-off goal is admitted at most this long before its time."""
+
+
+class OneOffGoal(_Frozen):
+    """Be at ``soc_pct`` by ``at`` once, and keep it until ``hold_until`` (ADR-0029).
+
+    For a single day ("full by 18:00 today") and for an announced power cut ("full by 8:00, keep
+    it until 12:00"). It ends by itself: after ``hold_until`` (or ``at``) the stored goal has no
+    effect any more.
+    """
+
+    soc_pct: Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]
+    at: AwareDatetime
+    hold_until: AwareDatetime | None = None
+    allow_grid: bool = False
+    """In the last 24 h before ``at`` the battery may be charged from the grid for this goal,
+    also where the grid-charge policy says no. The limits of the gate (import, phases, SoC)
+    always apply."""
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        if self.hold_until is not None and not (
+            self.at < self.hold_until <= self.at + ONE_OFF_HOLD_MAX
+        ):
+            raise invalid(
+                "goal_hold_until",
+                "goals.one_off: hold_until must be after at and at most 7 days later",
+            )
+        return self
+
+    @property
+    def end(self) -> datetime:
+        return self.at if self.hold_until is None else self.hold_until
+
+    def active(self, now: datetime) -> bool:
+        return now < self.end
+
+
 class GoalsConfig(_Frozen):
     """User goals (schema v2).
 
@@ -582,6 +624,8 @@ class GoalsConfig(_Frozen):
     battery_target: BatteryTarget | None = None
     climate_before_export: bool = False
     grid_charge_schedule: WeeklySchedule | None = None
+    one_off: OneOffGoal | None = None
+    """Additive in v2 (ADR-0029)."""
 
 
 def effective_grid_charge_policy(goals: GoalsConfig, battery: BatterySettings) -> GridChargePolicy:
@@ -600,7 +644,20 @@ def effective_grid_charge_policy(goals: GoalsConfig, battery: BatterySettings) -
     :class:`GridChargePolicy` validation matches this: an enabled policy must carry its
     own limit (price level or schedule), so it is complete without ``goals`` and the goals
     schedule can only narrow it, never be its only limit.
+
+    5. A one-off goal with ``allow_grid`` adds its permission for the last
+       24 h before the time of the goal (ADR-0029). It is explicit, bounded and ends by itself.
     """
+    policy = _standing_policy(goals, battery)
+    one_off = goals.one_off
+    if one_off is None or not one_off.allow_grid:
+        return policy
+    return GrantedGridChargePolicy(
+        **dict(policy), grant_from=one_off.at - ONE_OFF_GRANT, grant_until=one_off.at
+    )
+
+
+def _standing_policy(goals: GoalsConfig, battery: BatterySettings) -> GridChargePolicy:
     policy = battery.grid_charge
     if not policy.enabled or policy.schedule is not None or goals.grid_charge_schedule is None:
         return policy
