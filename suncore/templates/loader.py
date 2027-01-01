@@ -138,11 +138,16 @@ def version_key(text: str) -> tuple[tuple[int, ...], int, int]:
 class _NoAliasLoader(yaml.SafeLoader):
     """SafeLoader that rejects anchors/aliases (alias expansion could blow up a small file)."""
 
-    def compose_node(self, parent: yaml.Node | None, index: object) -> yaml.Node | None:
+    def compose_node(self, parent: yaml.Node | None, index: object) -> yaml.Node:
         if self.check_event(yaml.AliasEvent):
             msg = "aliases are not allowed in templates"
             raise yaml.YAMLError(msg)
-        return super().compose_node(parent, index)  # type: ignore[arg-type]
+        # Older types-PyYAML stubs declare ``Node | None`` here, newer ones ``Node``.
+        node: yaml.Node | None = super().compose_node(parent, index)  # type: ignore[arg-type]
+        if node is None:
+            msg = "no node"
+            raise yaml.YAMLError(msg)
+        return node
 
 
 def _check_min_version(raw: dict[str, object], app_version: str | None) -> None:
