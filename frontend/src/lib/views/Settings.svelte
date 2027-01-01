@@ -4,6 +4,7 @@
   import { t, tDynamic, type MessageKey } from '../i18n/index.svelte';
   import { router, settingsHash, type SettingsPage } from '../router.svelte';
   import { stepSummary } from '../settings/summary';
+  import { app } from '../stores/app.svelte';
   import { wizard } from '../stores/wizard.svelte';
   import Icon from '../ui/Icon.svelte';
   import type { IconName } from '../ui/icons';
@@ -11,6 +12,7 @@
   import DevicesPage from './settings/DevicesPage.svelte';
   import GoalsPage from './settings/GoalsPage.svelte';
   import HaPage from './settings/HaPage.svelte';
+  import LabsPage from './settings/LabsPage.svelte';
   import SystemPage from './settings/SystemPage.svelte';
 
   /*
@@ -52,6 +54,12 @@
       description: 'settings.page.ha.description',
     },
     {
+      id: 'labs',
+      icon: 'flask',
+      title: 'settings.page.labs',
+      description: 'settings.page.labs.description',
+    },
+    {
       id: 'advanced',
       icon: 'expert',
       title: 'settings.page.advanced',
@@ -66,6 +74,7 @@
     devices: DevicesPage,
     goals: GoalsPage,
     ha: HaPage,
+    labs: LabsPage,
     advanced: AdvancedPage,
   };
 
@@ -99,6 +108,7 @@
     devices: stepSummary('devices', s),
     goals: stepSummary('mode', s),
     ha: t('settings.page.ha.hint'),
+    labs: t('settings.page.labs.hint'),
     advanced: t('settings.page.advanced.hint'),
   });
 
@@ -159,7 +169,7 @@
     {#if showIndex}
       <nav class="index" aria-label={t('settings.index_label')} data-testid="settings-index">
         <ul class="card">
-          {#each PAGES as p (p.id)}
+          {#each PAGES.filter((p) => p.id !== 'labs' || !app.info?.lab) as p (p.id)}
             <li>
               <a
                 href={settingsHash(p.id)}

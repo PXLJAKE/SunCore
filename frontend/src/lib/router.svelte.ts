@@ -26,7 +26,7 @@ export function destinationOf(route: Route): Destination {
 }
 
 /** The sub-pages of *Settings* (`#/settings/<page>`), plan phase-7 WP5. */
-export const SETTINGS_PAGES = ['system', 'devices', 'goals', 'ha', 'advanced'] as const;
+export const SETTINGS_PAGES = ['system', 'devices', 'goals', 'ha', 'labs', 'advanced'] as const;
 export type SettingsPage = (typeof SETTINGS_PAGES)[number];
 
 export function isSettingsPage(value: string): value is SettingsPage {

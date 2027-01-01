@@ -97,6 +97,8 @@ class HealthOut(_Model):
 class InfoOut(_Model):
     version: str
     demo: bool
+    lab: bool
+    """The lab (ADR-0030): a simulation on live values, the UI shows it on every page."""
     mode: Literal["shadow", "assisted", "automatic"]
 
 

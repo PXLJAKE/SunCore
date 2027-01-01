@@ -65,6 +65,7 @@ from suncore.app.evcc_link import EvccLink
 from suncore.app.grid import GridMonitor
 from suncore.app.ha_entities import SiteEventBuffer, build_ha_entities
 from suncore.app.history import backfill_history, rebuild_history
+from suncore.app.lab import LabService
 from suncore.app.modes import ConfigModes
 from suncore.app.notifications import build_notifications
 from suncore.app.planning import (
@@ -383,6 +384,11 @@ class Runtime:
     site_events: SiteEventBuffer | None = None
     """Events for the MQTT ``events`` entity (the notification rules fill it)."""
     """The MQTT entity surface (``None`` in demo mode); never needed by anything else."""
+    lab: LabService | None = None
+    """Labs (ADR-0030); ``None`` in tests without it and in the lab itself."""
+    _lab_task: asyncio.Task[None] | None = None
+    is_lab: bool = False
+    """This runtime *is* the lab: nothing of it may leave the process (MQTT, evcc, notify)."""
     evcc_link: EvccLink | None = None
     """The MQTT link to evcc (PR 6-J); built with the first stack when a loadpoint exists."""
     _verification: InverterVerification | None = None
@@ -462,6 +468,8 @@ class Runtime:
             self._maintenance_task = asyncio.create_task(
                 self._maintenance_loop(), name="suncore-ts-maintenance"
             )
+        if self.lab is not None:
+            self._lab_task = asyncio.create_task(self.lab.resume(), name="suncore-lab-resume")
 
     async def _start_ha_entities(self) -> None:
         """The MQTT entity surface runs beside the control layer and never blocks it."""
@@ -921,7 +929,7 @@ class Runtime:
         No loadpoint, demo mode or no learned store: no link (a loadpoint driver then reports
         its state unavailable and is never written).
         """
-        if self.demo:
+        if self.demo or self.is_lab:
             return None
         if self.evcc_link is None:
             if not any(isinstance(d.control, LoadpointControl) for d in devices):
@@ -1715,7 +1723,19 @@ class Runtime:
         if self.evcc_link is not None:
             await self.evcc_link.stop()
 
-    async def stop(self) -> None:
+    async def _stop_lab(self) -> None:
+        """After the real devices are released; whatever the lab does, the rest is closed too."""
+        task, self._lab_task = self._lab_task, None
+        if task is not None:
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await task
+        if self.lab is not None:
+            try:
+                await self.lab.shutdown()
+            except Exception:
+                log.exception("lab.shutdown_failed")
+
+    async def stop(self) -> None:  # noqa: PLR0912 - one branch per owned object
         """Close in reverse order: release hardware control, connection, then database.
 
         ``ControlStack.shutdown()`` stops the tick loop, restores the takeover baselines within
@@ -1723,6 +1743,8 @@ class Runtime:
         saves the learned power models.
         """
         self._started = False
+        if self._lab_task is not None:
+            self._lab_task.cancel()  # awaited in ``_stop_lab``, after the hardware release
         for unsubscribe in self._unsubscribers:
             unsubscribe()
         self._unsubscribers.clear()
@@ -1758,6 +1780,7 @@ class Runtime:
         async with self._stack_lock:
             if self.stack is not None:
                 await self.stack.shutdown()
+        await self._stop_lab()
         if self.backtest_jobs is not None:
             await self.backtest_jobs.shutdown()
         for task in storage_tasks:

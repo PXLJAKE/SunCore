@@ -53,6 +53,7 @@ class Config:
 def runtime(*, started: bool, demo: bool = False) -> Any:
     return SimpleNamespace(
         demo=demo,
+        is_lab=False,
         evcc_link=None,
         config=Config(),
         clock=lambda: datetime(2026, 11, 24, tzinfo=UTC),

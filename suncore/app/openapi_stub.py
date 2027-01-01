@@ -59,6 +59,8 @@ from suncore.templates import TemplateCatalog
 class StubServices:
     version = __version__
     demo = False
+    is_lab = False
+    lab = None
     mode = "shadow"
     max_import_bytes = 1
     peer_policy = PeerPolicy(enforce=False)

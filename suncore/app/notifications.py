@@ -260,7 +260,7 @@ class RuntimeObservationSource:
 
 def build_notifications(runtime: Runtime) -> NotificationService | None:
     """The service for ``runtime`` (``None`` in demo mode: nothing may leave the demo)."""
-    if runtime.demo:
+    if runtime.demo or runtime.is_lab:
         return None
 
     async def load_config() -> NotificationsConfig | None:

@@ -32,6 +32,7 @@ from suncore.api.backtests import register_backtests
 from suncore.api.diagnostics import register_diagnostics
 from suncore.api.flex import register_flex
 from suncore.api.history import register_decisions, register_history
+from suncore.api.lab import LAB_PREFIX, LabGateway, register_lab
 from suncore.api.limits import BodyLimitMiddleware
 from suncore.api.models import (
     BatteryAdapterSuggestionOut,
@@ -190,6 +191,7 @@ BODY_LIMITS: Final = [
     ("PUT", re.compile(rf"{re.escape(API_PREFIX)}/operation/inverter"), BODY_MAX_BYTES),
     ("POST", re.compile(rf"{re.escape(API_PREFIX)}/battery/charge"), BODY_MAX_BYTES),
     ("POST", re.compile(rf"{re.escape(API_PREFIX)}/backtests"), BODY_MAX_BYTES),
+    ("PUT", re.compile(rf"{re.escape(API_PREFIX)}/lab"), BODY_MAX_BYTES),
 ]
 SNAPSHOT_DECISIONS: Final = 20
 
@@ -223,6 +225,9 @@ def create_app(
     register_params(app, services)
     register_backtests(app, services)
     _register_live(app, services, live_min_interval_s, live_health_interval_s)
+    register_lab(app, services, API_PREFIX)
+    if services.lab is not None:
+        app.mount(LAB_PREFIX, LabGateway(services.lab, create_app))
     _mount_spa(app, services)
     app.openapi = lambda: _openapi(app)  # type: ignore[method-assign]
     return app
@@ -238,7 +243,12 @@ def _register_http(app: FastAPI, services: Services) -> None:
     @app.get(f"{API_PREFIX}/info", response_model=InfoOut)
     async def info() -> InfoOut:
         return InfoOut.model_validate(
-            {"version": services.version, "demo": services.demo, "mode": services.mode}
+            {
+                "version": services.version,
+                "demo": services.demo,
+                "lab": services.is_lab,
+                "mode": services.mode,
+            }
         )
 
     _register_sections(app, services)

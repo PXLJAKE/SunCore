@@ -20,6 +20,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = ROOT / "suncore"
 NOTIFY = PACKAGE / "notify"
+LAB_CONNECTION = PACKAGE / "lab" / "connection.py"
 LOCALES = ROOT / "frontend" / "src" / "lib" / "i18n" / "locales"
 
 FORBIDDEN = frozenset(
@@ -149,6 +150,10 @@ def test_ha_connection_notify_is_used_only_by_the_notify_package() -> None:
                     and node.name == "notify"
                 )
             )
+            # Labs implements the connection as well; its ``notify`` only refuses (ADR-0030).
+            if path == LAB_CONNECTION and isinstance(node, ast.AsyncFunctionDef):
+                assert isinstance(node.body[-1], ast.Raise) or node.name != "notify"
+                continue
             if hit:
                 offenders.append(f"{path.relative_to(ROOT)}:{node.lineno}")
     assert not offenders, offenders
