@@ -5,9 +5,14 @@
 
   interface Props {
     outlook: DayOutlook;
+    /** Shadow mode, or no battery control at all: the plan is worked out, nothing is switched. */
+    watching?: boolean;
   }
-  let { outlook }: Props = $props();
+  let { outlook, watching = false }: Props = $props();
 
+  const action = $derived(
+    watching && outlook.action !== 'none' ? (`would_${outlook.action}` as const) : outlook.action,
+  );
   const kwh = (value: number): string => tNumber(value, { maximumFractionDigits: 1 });
 </script>
 
@@ -20,7 +25,7 @@
     })}
   {/if}
   {t('plan.today.action', {
-    action: outlook.action,
+    action,
     time: outlook.at ? tTime(outlook.at) : '',
   })}
 </p>

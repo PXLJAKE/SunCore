@@ -190,18 +190,20 @@
   <fieldset class="card stack" data-testid="goals-grid">
     <legend>{t('goal.grid.title')}</legend>
     {#each GRID_MODES as mode (mode)}
-      <label class="radio">
-        <input
-          type="radio"
-          name="{uid}-grid"
-          value={mode}
-          checked={gridMode === mode}
-          aria-describedby="{uid}-grid-{mode}"
-          onchange={() => setGrid(mode)}
-        />
-        {t(`goal.grid.${mode}`)}
-      </label>
-      <p class="hint" id="{uid}-grid-{mode}">{t(`goal.grid.${mode}_hint`)}</p>
+      <div class="option">
+        <label class="radio">
+          <input
+            type="radio"
+            name="{uid}-grid"
+            value={mode}
+            checked={gridMode === mode}
+            aria-describedby="{uid}-grid-{mode}"
+            onchange={() => setGrid(mode)}
+          />
+          {t(`goal.grid.${mode}`)}
+        </label>
+        <p class="hint" id="{uid}-grid-{mode}">{t(`goal.grid.${mode}_hint`)}</p>
+      </div>
     {/each}
     {#if gridMode === 'rules'}
       <label class="check">
@@ -263,6 +265,10 @@
   .goal {
     display: grid;
     gap: 2px;
+  }
+  /* The explanation belongs to its option: close to it and in line with its text. */
+  .option .hint {
+    margin-inline-start: calc(20px + var(--sc-space-2));
   }
   .name {
     font-weight: var(--sc-weight-strong);

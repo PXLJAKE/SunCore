@@ -136,7 +136,7 @@ Standardmäßig darf Home Assistant die Autonomie **nicht erhöhen**: Ein Gerät
 System auf Automatik zu stellen oder den Not-Aus aufzuheben, wird abgelehnt, und der wahre
 Zustand wird neu veröffentlicht. SunCore meldet das höchstens einmal pro Stunde und Entität in
 einer Benachrichtigung. Zum Erlauben schaltest du unter **Einstellungen →
-Home-Assistant-Entitäten** **Home Assistant darf einen Modus erhöhen oder den Notaus aufheben**
+Home-Assistant-Entitäten** **Home Assistant darf einen Modus erhöhen oder den Not-Aus aufheben**
 ein. Tu das nur, wenn du jedem vertraust, der auf deinen Broker veröffentlichen kann.
 
 Schutzmaßnahmen, alle getestet:

@@ -5,6 +5,7 @@
   import { parseDeadline, toLocalInput } from '../flex/present';
   import { t, tDynamic, tPercent, tPower, tTime } from '../i18n/index.svelte';
   import { BATTERY_SCOPE, control } from '../stores/control.svelte';
+  import Disclosure from '../ui/Disclosure.svelte';
   import NumberField from './NumberField.svelte';
 
   interface Props {
@@ -38,9 +39,17 @@
   }
 </script>
 
-<section class="manual" aria-labelledby="{uid}-title" data-testid="manual-charge">
-  <h4 id="{uid}-title">{t('bcard.manual.title')}</h4>
+{#snippet handover()}
+  {#if !hasFallback}
+    <p class="hint" data-testid="manual-charge-handover">
+      {t(handsOver ? 'bcard.manual.handover' : 'bcard.manual.no_handover')}
+    </p>
+  {/if}
+{/snippet}
+
+<section class="manual" aria-label={t('bcard.manual.title')} data-testid="manual-charge">
   {#if charge}
+    <h4>{t('bcard.manual.title')}</h4>
     <p role="status" data-testid="manual-charge-running">
       {t('bcard.manual.running', {
         power: tPower(charge.power_w),
@@ -57,61 +66,61 @@
         onclick={() => void control.cancelBatteryCharge()}>{t('bcard.manual.stop')}</button
       >
     </div>
+    {@render handover()}
   {:else}
     {#if ended}
       <p class="hint" data-testid="manual-charge-ended">
         {tDynamic(ended.key, ended.args, 'reason.unknown')}
       </p>
     {/if}
-    <form onsubmit={start} novalidate data-testid="manual-charge-form">
-      <div class="cols">
-        <NumberField
-          label={t('bcard.manual.power')}
-          bind:value={power}
-          unit={UNIT.w}
-          min={100}
-          step={100}
-        />
-        <NumberField
-          label={t('bcard.manual.target')}
-          bind:value={target}
-          unit={UNIT.pct}
-          min={1}
-          max={100}
-          step={1}
-        />
-        <div class="field">
-          <label for="{uid}-until">{t('bcard.manual.until')}</label>
-          <input id="{uid}-until" class="input" type="datetime-local" bind:value={until} />
+    <!-- Used now and then: the form opens on demand and leaves the card short. -->
+    <Disclosure summary={t('bcard.manual.title')} testid="manual-charge-open">
+      <form onsubmit={start} novalidate data-testid="manual-charge-form">
+        <div class="cols">
+          <NumberField
+            label={t('bcard.manual.power')}
+            bind:value={power}
+            unit={UNIT.w}
+            min={100}
+            step={100}
+          />
+          <NumberField
+            label={t('bcard.manual.target')}
+            bind:value={target}
+            unit={UNIT.pct}
+            min={1}
+            max={100}
+            step={1}
+          />
+          <div class="field">
+            <label for="{uid}-until">{t('bcard.manual.until')}</label>
+            <input id="{uid}-until" class="input" type="datetime-local" bind:value={until} />
+          </div>
         </div>
-      </div>
-      {#if invalid}
-        <p class="err" role="alert" data-testid="manual-charge-invalid">
-          {t('bcard.manual.invalid')}
-        </p>
+        {#if invalid}
+          <p class="err" role="alert" data-testid="manual-charge-invalid">
+            {t('bcard.manual.invalid')}
+          </p>
+        {/if}
+        {#if refusal}
+          <p class="hint" data-testid="manual-charge-refusal">
+            {tDynamic(refusal.key, refusal.args, 'reason.unknown')}
+          </p>
+        {/if}
+        <div>
+          <button
+            type="submit"
+            class="btn small"
+            disabled={busy || refusal !== null}
+            data-testid="manual-charge-start">{t('bcard.manual.start')}</button
+          >
+        </div>
+      </form>
+      {#if battery.effective_mode === 'assisted'}
+        <p class="hint">{t('bcard.manual.assisted')}</p>
       {/if}
-      {#if refusal}
-        <p class="hint" data-testid="manual-charge-refusal">
-          {tDynamic(refusal.key, refusal.args, 'reason.unknown')}
-        </p>
-      {/if}
-      <div>
-        <button
-          type="submit"
-          class="btn small"
-          disabled={busy || refusal !== null}
-          data-testid="manual-charge-start">{t('bcard.manual.start')}</button
-        >
-      </div>
-    </form>
-    {#if battery.effective_mode === 'assisted'}
-      <p class="hint">{t('bcard.manual.assisted')}</p>
-    {/if}
-  {/if}
-  {#if !hasFallback}
-    <p class="hint" data-testid="manual-charge-handover">
-      {t(handsOver ? 'bcard.manual.handover' : 'bcard.manual.no_handover')}
-    </p>
+      {@render handover()}
+    </Disclosure>
   {/if}
 </section>
 

@@ -58,8 +58,19 @@
   }
 </script>
 
+{#snippet saveBar()}
+  <Button disabled={!dirty} {busy} testid="island-save" onclick={() => void save()}>
+    {t('p6.save')}
+  </Button>
+{/snippet}
+
 {#if site && devices.length > 0}
-  <Card title={t('p6.island.title')} level={4} testid="island-keep">
+  <Card
+    title={t('p6.island.title')}
+    level={4}
+    testid="island-keep"
+    footer={stored === null ? undefined : saveBar}
+  >
     <p class="hint">{t('p6.island.intro')}</p>
     {#if stored === null}
       <p class="notice info" data-testid="island-no-backup">{t('p6.island.no_backup')}</p>
@@ -104,13 +115,6 @@
         <p class="notice ok" role="status" data-testid="island-saved">{t('p6.saved')}</p>
       {/if}
     {/if}
-    {#snippet footer()}
-      {#if stored !== null}
-        <Button disabled={!dirty} {busy} testid="island-save" onclick={() => void save()}>
-          {t('p6.save')}
-        </Button>
-      {/if}
-    {/snippet}
   </Card>
 {/if}
 

@@ -55,7 +55,7 @@ wird nie abgeschaltet (siehe [Programme](programs.md)). Verringern ist immer erl
 wird nur das Erhöhen.
 
 Die Reihenfolge stellst du je Gerät unter **Einstellungen → Geräte → Netzschutz je Gerät** im
-Feld **Abschaltreihenfolge (Shed-Rang)** ein: eine ganze Zahl von 0 bis 10.000, die niedrigste
+Feld **Platz in der Abschaltreihenfolge** ein: eine ganze Zahl von 0 bis 10.000, die niedrigste
 Zahl geht zuerst. Über der Importgrenze oder der Monatsspitze gilt: zuerst stufenlose Lasten, dann
 Geräte mit Rang
 (niedrigste Zahl zuerst), dann Geräte ohne Rang in umgekehrter Priorität, sie gehen also zuletzt.
@@ -73,7 +73,7 @@ das Signal aktiv ist, teilen sich die für §14a markierten Geräte die erlaubte
 Badge **§14a-Begrenzung aktiv** und hält die markierten Geräte unter dem Budget.
 
 - Ein Gerät nimmt nur teil, wenn es markiert ist: **Einstellungen → Geräte → Netzschutz je
-  Gerät**, **Steuerbare Verbrauchseinrichtung nach §14a EnWG** aktivieren (Wallbox, Wärmepumpe
+  Gerät**, **Der Netzbetreiber darf dieses Gerät dimmen (§14a EnWG)** aktivieren (Wallbox, Wärmepumpe
   oder Klimaanlage über 4,2 kW, die dein Netzbetreiber dimmen darf). Bei unbekanntem Signal werden
   markierte Geräte
   eingefroren und nach dem Ende des Signals noch eine Weile gehalten.
@@ -160,7 +160,7 @@ Ein Wechselrichter-Adapter schreibt das Limit. Vorlagen: `kostal.plenticore_powe
   möglich. Passt das Verhalten nicht, folgt die Einspeisung nicht, schlägt das Zurücklesen fehl
   oder kommt dein Limit nicht zurück, wird das Limit **unverifiziert**; der Grund steht im Block.
 - Der Test endet sofort und stellt dein Limit wieder her, wenn du den Dialog schließt, den
-  Notaus drückst, die Verbindung zu Home Assistant abreißt, SunCore stoppt oder neu startet, die
+  Not-Aus drückst, die Verbindung zu Home Assistant abreißt, SunCore stoppt oder neu startet, die
   Hauslast so weit steigt, dass das Limit Netzbezug verursachen würde, oder sein Zeitfenster
   (höchstens 10 Minuten) abläuft. Währenddessen schlägt SunCore kein anderes
   Wechselrichter-Limit vor.

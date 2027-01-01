@@ -43,6 +43,13 @@ describe('ManualCharge', () => {
     expect(screen.queryByTestId('manual-charge')).toBeNull();
   });
 
+  it('keeps the form closed until it is wanted, and shows a running charge openly', async () => {
+    await card();
+    expect(screen.getByTestId<HTMLDetailsElement>('manual-charge-open').open).toBe(false);
+    await fireEvent.click(screen.getByText('Charge from the grid'));
+    expect(startButton()).toBeTruthy();
+  });
+
   it('sends power, target and end time', async () => {
     const post = vi.spyOn(controlApi, 'startBatteryCharge').mockResolvedValue({} as never);
     await card();

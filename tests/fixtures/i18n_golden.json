@@ -10023,7 +10023,7 @@
   "lang": "de",
   "key": "controller.battery.ev_lock",
   "args": {},
-  "expected": "Die Hausbatterie wird gesperrt, während das Auto aus dem Netz lädt (sie entlädt nicht ins Auto)."
+  "expected": "Der Hausakku wird gesperrt, während das Auto aus dem Netz lädt (er entlädt nicht ins Auto)."
  },
  {
   "lang": "de",
@@ -10273,7 +10273,7 @@
   "lang": "de",
   "key": "controller.ev.battery_wait",
   "args": {},
-  "expected": "Wartet, bis die Hausbatterie gesperrt ist, bevor aus dem Netz geladen wird."
+  "expected": "Wartet, bis der Hausakku gesperrt ist, bevor aus dem Netz geladen wird."
  },
  {
   "lang": "de",
@@ -10377,7 +10377,7 @@
   "lang": "de",
   "key": "controller.evcc.battery_warning",
   "args": {},
-  "expected": "Der evcc-Modus smart hat keine Entladesperre für die Hausbatterie: Die eigenen Batterieregeln von evcc (Puffer-SoC) können sie ins Auto entladen."
+  "expected": "Der evcc-Modus smart hat keine Entladesperre für den Hausakku: Die eigenen Akkuregeln von evcc (Puffer-SoC) können ihn ins Auto entladen."
  },
  {
   "lang": "de",
@@ -11191,7 +11191,7 @@
   "lang": "de",
   "key": "device.behaviour_hint",
   "args": {},
-  "expected": "Diese Vorlage ist mit echter Hardware ungetestet. Bis Sie bestätigen, dass sich das Gerät wie beschrieben verhält, schlägt SunCore Aktionen nur vor und schaltet es nicht selbst."
+  "expected": "Diese Vorlage ist mit echter Hardware ungetestet. Bis du bestätigst, dass sich das Gerät wie beschrieben verhält, schlägt SunCore Aktionen nur vor und schaltet es nicht selbst."
  },
  {
   "lang": "de",
@@ -11239,7 +11239,7 @@
   "lang": "de",
   "key": "device.control.continuous",
   "args": {},
-  "expected": "SunCore stellt die Leistung über eine Number-Entity ein."
+  "expected": "SunCore stellt die Leistung über eine Number-Entität ein."
  },
  {
   "lang": "de",
@@ -11327,7 +11327,7 @@
   "lang": "de",
   "key": "device.entities",
   "args": {},
-  "expected": "Entities"
+  "expected": "Entitäten"
  },
  {
   "lang": "de",
@@ -11381,7 +11381,7 @@
   "lang": "de",
   "key": "device.error.power_unavailable",
   "args": {},
-  "expected": "Dieses Leistungsmodell braucht eine Entity, die nicht gewählt ist."
+  "expected": "Dieses Leistungsmodell braucht eine Entität, die nicht gewählt ist."
  },
  {
   "lang": "de",
@@ -11413,7 +11413,7 @@
   "args": {
    "role": "abc"
   },
-  "expected": "Entity fehlt noch: abc"
+  "expected": "Entität fehlt noch: abc"
  },
  {
   "lang": "de",
@@ -11421,7 +11421,7 @@
   "args": {
    "role": 42
   },
-  "expected": "Entity fehlt noch: 42"
+  "expected": "Entität fehlt noch: 42"
  },
  {
   "lang": "de",
@@ -11433,7 +11433,7 @@
   "lang": "de",
   "key": "device.ev_capacity",
   "args": {},
-  "expected": "Batteriekapazität des Fahrzeugs"
+  "expected": "Akkukapazität des Fahrzeugs"
  },
  {
   "lang": "de",
@@ -11535,7 +11535,7 @@
   "lang": "de",
   "key": "device.loadpoint_prefix_hint",
   "args": {},
-  "expected": "Meist evcc. Nur ändern, wenn Sie in der evcc-Konfiguration ein anderes Topic gesetzt haben."
+  "expected": "Meist evcc. Nur ändern, wenn du in der evcc-Konfiguration ein anderes Topic gesetzt hast."
  },
  {
   "lang": "de",
@@ -11695,7 +11695,7 @@
   "lang": "de",
   "key": "device.program.notify",
   "args": {},
-  "expected": "SunCore bittet Sie nur, das Gerät zu starten; es schaltet nichts."
+  "expected": "SunCore bittet dich nur, das Gerät zu starten; es schaltet nichts."
  },
  {
   "lang": "de",
@@ -12180,7 +12180,7 @@
   "lang": "de",
   "key": "grid.house_hint",
   "args": {},
-  "expected": "Optional. Die aktuelle Leistung in W oder kW, kein Zähler. Ohne Sensor wird der Verbrauch aus Netz, PV und Batterie berechnet."
+  "expected": "Optional. Die aktuelle Leistung in W oder kW, kein Zähler. Ohne Sensor wird der Verbrauch aus Netz, PV und Akku berechnet."
  },
  {
   "lang": "de",
@@ -12438,7 +12438,7 @@
   "lang": "de",
   "key": "mqtt.command.invalid_payload",
   "args": {},
-  "expected": "Ein Befehl von Home Assistant wurde ignoriert: Der Inhalt ist für diese Entity nicht gültig."
+  "expected": "Ein Befehl von Home Assistant wurde ignoriert: Der Inhalt ist für diese Entität nicht gültig."
  },
  {
   "lang": "de",
@@ -12478,7 +12478,7 @@
   "lang": "de",
   "key": "mqtt.command.unknown_entity",
   "args": {},
-  "expected": "Ein Befehl von Home Assistant wurde ignoriert: SunCore hat keine solche Befehls-Entity."
+  "expected": "Ein Befehl von Home Assistant wurde ignoriert: SunCore hat keine solche Befehls-Entität."
  },
  {
   "lang": "de",
@@ -12508,7 +12508,7 @@
   "args": {
    "count": 0
   },
-  "expected": "Keine Entities"
+  "expected": "Keine Entitäten"
  },
  {
   "lang": "de",
@@ -12516,7 +12516,7 @@
   "args": {
    "count": 1
   },
-  "expected": "1 Entity"
+  "expected": "1 Entität"
  },
  {
   "lang": "de",
@@ -12524,7 +12524,7 @@
   "args": {
    "count": 2
   },
-  "expected": "2 Entities"
+  "expected": "2 Entitäten"
  },
  {
   "lang": "de",
@@ -12532,7 +12532,7 @@
   "args": {
    "count": 5
   },
-  "expected": "5 Entities"
+  "expected": "5 Entitäten"
  },
  {
   "lang": "de",
@@ -12540,7 +12540,7 @@
   "args": {
    "count": 21
   },
-  "expected": "21 Entities"
+  "expected": "21 Entitäten"
  },
  {
   "lang": "de",
@@ -12968,7 +12968,7 @@
   "lang": "de",
   "key": "mqtt.reason.not_enabled",
   "args": {},
-  "expected": "Die Home-Assistant-Entities sind in den Einstellungen ausgeschaltet."
+  "expected": "Die Home-Assistant-Entitäten sind in den Einstellungen ausgeschaltet."
  },
  {
   "lang": "de",
@@ -13602,7 +13602,7 @@
   "args": {
    "minutes": "abc"
   },
-  "expected": "SunCore hat seit abc Minuten keinen MQTT-Broker. Die SunCore-Entities in Home Assistant werden nicht aktualisiert; die Steuerung ist nicht betroffen."
+  "expected": "SunCore hat seit abc Minuten keinen MQTT-Broker. Die SunCore-Entitäten in Home Assistant werden nicht aktualisiert; die Steuerung ist nicht betroffen."
  },
  {
   "lang": "de",
@@ -13610,7 +13610,7 @@
   "args": {
    "minutes": 42
   },
-  "expected": "SunCore hat seit 42 Minuten keinen MQTT-Broker. Die SunCore-Entities in Home Assistant werden nicht aktualisiert; die Steuerung ist nicht betroffen."
+  "expected": "SunCore hat seit 42 Minuten keinen MQTT-Broker. Die SunCore-Entitäten in Home Assistant werden nicht aktualisiert; die Steuerung ist nicht betroffen."
  },
  {
   "lang": "de",
@@ -13636,7 +13636,7 @@
    "minutes": 42,
    "kind": "unavailable"
   },
-  "expected": "SunCore steuert 42 seit 42 Minuten nicht. Ursache: Eine benötigte Entity ist in Home Assistant nicht verfügbar. Welche das ist, steht im SunCore-Panel bei jedem Gerät. Es geht von selbst weiter, sobald die Werte wieder da sind."
+  "expected": "SunCore steuert 42 seit 42 Minuten nicht. Ursache: Eine benötigte Entität ist in Home Assistant nicht verfügbar. Welche das ist, steht im SunCore-Panel bei jedem Gerät. Es geht von selbst weiter, sobald die Werte wieder da sind."
  },
  {
   "lang": "de",
@@ -13646,7 +13646,7 @@
    "minutes": "abc",
    "kind": "stale"
   },
-  "expected": "SunCore steuert abc seit abc Minuten nicht. Ursache: Eine benötigte Entity hat zu lange keinen Wert gesendet. Welche das ist, steht im SunCore-Panel bei jedem Gerät. Es geht von selbst weiter, sobald die Werte wieder da sind."
+  "expected": "SunCore steuert abc seit abc Minuten nicht. Ursache: Eine benötigte Entität hat zu lange keinen Wert gesendet. Welche das ist, steht im SunCore-Panel bei jedem Gerät. Es geht von selbst weiter, sobald die Werte wieder da sind."
  },
  {
   "lang": "de",
@@ -13656,7 +13656,7 @@
    "minutes": 42,
    "kind": "invalid"
   },
-  "expected": "SunCore steuert 42 seit 42 Minuten nicht. Ursache: Eine benötigte Entity meldet einen ungültigen Wert. Welche das ist, steht im SunCore-Panel bei jedem Gerät. Es geht von selbst weiter, sobald die Werte wieder da sind."
+  "expected": "SunCore steuert 42 seit 42 Minuten nicht. Ursache: Eine benötigte Entität meldet einen ungültigen Wert. Welche das ist, steht im SunCore-Panel bei jedem Gerät. Es geht von selbst weiter, sobald die Werte wieder da sind."
  },
  {
   "lang": "de",
@@ -14419,7 +14419,7 @@
   "lang": "de",
   "key": "notify.reason.actions_entity_only",
   "args": {},
-  "expected": "Schaltflächen brauchen einen Companion-App-Dienst wie mobile_app_HANDY. Notify-Entities bekommen einfache Meldungen mit Hinweis auf das SunCore-Panel."
+  "expected": "Schaltflächen brauchen einen Companion-App-Dienst wie mobile_app_HANDY. Notify-Entitäten bekommen einfache Meldungen mit Hinweis auf das SunCore-Panel."
  },
  {
   "lang": "de",
@@ -17928,7 +17928,7 @@
   "lang": "de",
   "key": "planner.status.waiting_for_soc",
   "args": {},
-  "expected": "Warte auf den Ladestand der Batterie, bevor geplant wird."
+  "expected": "Warte auf den Ladestand des Akkus, bevor geplant wird."
  },
  {
   "lang": "de",
@@ -18717,7 +18717,7 @@
   "lang": "de",
   "key": "safety.ev_battery_unlocked",
   "args": {},
-  "expected": "Laden aus dem Netz braucht zuerst eine gesperrte Hausbatterie (sie darf nicht ins Auto entladen); nichts geschrieben."
+  "expected": "Laden aus dem Netz braucht zuerst einen gesperrten Hausakku (er darf nicht ins Auto entladen); nichts geschrieben."
  },
  {
   "lang": "de",
@@ -19078,7 +19078,7 @@
    "value_w": "abc",
    "static_w": "abc"
   },
-  "expected": "Das Limit des Wechselrichters ist abc W und liegt unter dem eingestellten Einspeiselimit von abc W. SunCore übernimmt nur von deinem normalen Wert; prüfe die Entity oder stelle das Limit zuerst zurück."
+  "expected": "Das Limit des Wechselrichters ist abc W und liegt unter dem eingestellten Einspeiselimit von abc W. SunCore übernimmt nur von deinem normalen Wert; prüfe die Entität oder stelle das Limit zuerst zurück."
  },
  {
   "lang": "de",
@@ -19087,7 +19087,7 @@
    "value_w": 42,
    "static_w": 42
   },
-  "expected": "Das Limit des Wechselrichters ist 42 W und liegt unter dem eingestellten Einspeiselimit von 42 W. SunCore übernimmt nur von deinem normalen Wert; prüfe die Entity oder stelle das Limit zuerst zurück."
+  "expected": "Das Limit des Wechselrichters ist 42 W und liegt unter dem eingestellten Einspeiselimit von 42 W. SunCore übernimmt nur von deinem normalen Wert; prüfe die Entität oder stelle das Limit zuerst zurück."
  },
  {
   "lang": "de",

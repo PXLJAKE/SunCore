@@ -136,7 +136,8 @@ export function tDynamic(
 /** Whether the catalogue has `key` (backend ids such as template names may not be translated). */
 export function hasMessage(key: string): boolean {
   void i18n.loaded;
-  return translator.has(key);
+  // The late texts of English are not loaded next to another language.
+  return translator.has(key, i18n.locale) || translator.has(key);
 }
 
 let paramsLoad: Promise<void> | null = null;

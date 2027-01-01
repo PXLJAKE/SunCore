@@ -2,7 +2,6 @@
 <script lang="ts">
   import type { AccuracyRecord, ForecastAccuracyView, PvForecastView } from '../api/types';
   import {
-    hasMessage,
     t,
     tDateTime,
     tDynamic,
@@ -11,6 +10,7 @@
     tPower,
     type MessageKey,
   } from '../i18n/index.svelte';
+  import { sourceName } from '../plan/sourceName';
   import Card from '../ui/Card.svelte';
   import Chip from '../ui/Chip.svelte';
 
@@ -45,14 +45,6 @@
     entry_not_found: 'forecast.status.entry_not_found',
     error: 'forecast.status.error',
   };
-
-  /** Readable name of a source id: a translated label, the template's name, or the id itself. */
-  function sourceName(id: string): string {
-    const own = `fc.source.${id}`;
-    if (hasMessage(own)) return t(own as MessageKey);
-    const tpl = `template.${id}.name`;
-    return hasMessage(tpl) ? t(tpl as MessageKey) : id;
-  }
 
   const minSamples = $derived(accuracy?.min_samples ?? 96);
   const rows = $derived(accuracy?.sources ?? []);

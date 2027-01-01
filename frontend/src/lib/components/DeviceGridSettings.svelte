@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { describeError, type FailedRequest } from '../api/errors';
   import { t, tDynamic } from '../i18n/index.svelte';
   import {
@@ -23,6 +24,12 @@
   let busy = $state(false);
   let failed = $state.raw<FailedRequest | null>(null);
   let saved = $state(false);
+  /** Most homes need none of this: the card opens by itself only where something is set. */
+  let open = $state(
+    untrack(() => wizard.saved.devices?.devices ?? []).some(
+      (d) => d.para14a || d.shed_rank != null,
+    ),
+  );
 
   const view = (id: string): DeviceGridEdit =>
     edits[id] ?? deviceGridEdit(devices.find((d) => d.id === id)!);
@@ -57,7 +64,7 @@
 </script>
 
 {#if devices.length > 0}
-  <Card title={t('p6.devices.title')} level={4} testid="device-grid-settings">
+  <Card title={t('p6.devices.title')} level={4} collapsible bind:open testid="device-grid-settings">
     <p class="hint">{t('p6.devices.intro')}</p>
     <p class="hint">{t('p6.para14a.hint')}</p>
     <p class="hint">{t('p6.shed_rank.hint', { min: SHED_RANK_MIN, max: SHED_RANK_MAX })}</p>

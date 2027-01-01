@@ -18,9 +18,9 @@ export const ICONS = {
   settings: 'M4 7h9 M18 7h2 M4 17h2 M11 17h9 M15.5 4.5v5 M8.5 14.5v5',
   /** Emergency stop: an octagon with a bar. */
   stop: 'M8.3 2.8h7.4l5.5 5.5v7.4l-5.5 5.5H8.3l-5.5-5.5V8.3Z M8 12h8',
-  /** Expert mode: a flask. */
+  /** Expert mode: a spanner. */
   expert:
-    'M9 3h6 M10 3v6.5L4.8 18.2A1.9 1.9 0 0 0 6.4 21h11.2a1.9 1.9 0 0 0 1.6-2.8L14 9.5V3 M7.3 15h9.4',
+    'M14.6 6.4a4.2 4.2 0 0 1 5.3-.9l-2.6 2.6 1.6 1.6 2.6-2.6a4.2 4.2 0 0 1-5.8 5.1L8 20a2.1 2.1 0 0 1-3-3l7.8-7.7a4.2 4.2 0 0 1 1.8-2.9Z',
   info: `${CIRCLE} M12 11v5.5 M12 7.5h.01`,
   ok: `${CIRCLE} M8 12.5l2.7 2.7L16.2 9.6`,
   warn: 'M12 3.5 2.5 20h19Z M12 10v4.5 M12 17.3h.01',

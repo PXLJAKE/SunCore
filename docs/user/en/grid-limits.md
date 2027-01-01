@@ -51,7 +51,7 @@ and air conditioners are never cut this way. A running shiftable program is neve
 (see [Programs](programs.md)). Reductions are always allowed; only increases are checked.
 
 Set the order per device under **Settings → Devices → Grid protection per device**, field
-**Switch-off order (shed rank)**: a whole number from 0 to 10,000, the lowest number goes first.
+**Place in the switch-off order**: a whole number from 0 to 10,000, the lowest number goes first.
 Above the import limit or the monthly peak the order is: continuous loads first, then devices
 with a rank (lowest number first), then devices without a rank in reverse priority, so they go
 last. In island operation the rank does not matter: every device that is not on the keep list is
@@ -67,7 +67,7 @@ signal is active the devices that are flagged for section 14a share the allowed 
 badge and keeps the flagged devices below the budget.
 
 - A device takes part only when it is flagged: **Settings → Devices → Grid protection per
-  device**, tick **Controllable consumer under §14a EnWG** (wallbox, heat pump or air conditioner
+  device**, tick **The grid operator may dim this device (§14a EnWG)** (wallbox, heat pump or air conditioner
   above 4.2 kW that your grid operator may dim). With an unknown signal flagged devices are
   frozen, and they stay held for a while after the signal ends.
 - **Unknown signal** (the entity is unavailable): flagged devices are frozen, nothing is

@@ -91,6 +91,10 @@
 
   const zone = $derived(i18n.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
   const outlook = $derived(dayOutlook(view?.plan.intervals ?? [], now, zone));
+  /** Nothing is switched: the battery is in shadow mode or SunCore only observes it. */
+  const watching = $derived(
+    live.control != null && (live.control.battery?.effective_mode ?? 'shadow') === 'shadow',
+  );
   const target = $derived(parseTarget(router.query, hours, zone));
   const isLive = $derived(target.kind === 'live');
   const todayHash = $derived(targetHash({ kind: 'day', day: todayOf(plan.nowMs, zone) }));
@@ -236,7 +240,7 @@
         <EmptyState icon="plan" title={t('plan.empty')} />
       </Card>
     {:else}
-      {#if outlook}<DayLine {outlook} />{/if}
+      {#if outlook}<DayLine {outlook} {watching} />{/if}
       {#await import('../components/PlanChartPanel.svelte')}
         <Loading />
       {:then mod}

@@ -19,6 +19,8 @@
 
   const socText = (a: PlannedAction): string | null => {
     if (a.socToPct == null) return null;
+    // Nothing to read in "100 % → 100 %": a level that stays gets no chip.
+    if (a.socFromPct != null && tPercent(a.socFromPct) === tPercent(a.socToPct)) return null;
     return a.socFromPct == null
       ? t('plan.next.soc_to', { to: tPercent(a.socToPct) })
       : t('plan.next.soc', { from: tPercent(a.socFromPct), to: tPercent(a.socToPct) });
