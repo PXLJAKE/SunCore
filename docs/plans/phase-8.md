@@ -262,6 +262,13 @@ Order: 6.1 and 6.2, then 6.4, last 6.3. An ADR comes first (two control stacks i
 | 7.3 | One line per device "Why is nothing happening?" (shadow, no surplus, paused because a sensor is missing since …, emergency stop) | the four air conditioners show "emergency stop" or "no surplus" |
 | 7.4 | The design pass planned before 1.0 builds on 7.1 to 7.3, with before/after screenshots | screenshots in the PR |
 
+### 1.5, 7.2 and 7.3 as built (PR 8-F)
+
+- The red banner was there since Phase 7; it now says since when. Clearing stays in the top bar.
+- Order on Now: status line, missing prices, grid badges, "Energy now", "The plan right now" and
+  "Planned next", devices.
+- The line on a device card is left out when a badge already names the cause (paused, held).
+
 ## 8. Pull requests and order
 
 One topic per PR, each with tests, a simulator scenario where behaviour changes, updated docs and

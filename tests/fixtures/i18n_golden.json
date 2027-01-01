@@ -4495,6 +4495,28 @@
  },
  {
   "lang": "en",
+  "key": "notify.safety.emergency_stop_reminder",
+  "args": {
+   "hours": "abc"
+  },
+  "expected": "The emergency stop has been active for abc hours. SunCore switches nothing in the meantime. End it in the SunCore panel when you no longer need it."
+ },
+ {
+  "lang": "en",
+  "key": "notify.safety.emergency_stop_reminder",
+  "args": {
+   "hours": 42
+  },
+  "expected": "The emergency stop has been active for 42 hours. SunCore switches nothing in the meantime. End it in the SunCore panel when you no longer need it."
+ },
+ {
+  "lang": "en",
+  "key": "notify.safety.emergency_stop_reminder.title",
+  "args": {},
+  "expected": "SunCore: emergency stop still active"
+ },
+ {
+  "lang": "en",
   "key": "notify.safety.island_end",
   "args": {},
   "expected": "The house is connected to the grid again. SunCore resumes normal control after a short cool-down."
@@ -14074,6 +14096,28 @@
   "key": "notify.safety.emergency_stop_cleared.title",
   "args": {},
   "expected": "SunCore: Not-Aus aufgehoben"
+ },
+ {
+  "lang": "de",
+  "key": "notify.safety.emergency_stop_reminder",
+  "args": {
+   "hours": "abc"
+  },
+  "expected": "Der Not-Aus ist seit abc Stunden aktiv. SunCore schaltet so lange nichts. Beende ihn im SunCore-Panel, wenn du ihn nicht mehr brauchst."
+ },
+ {
+  "lang": "de",
+  "key": "notify.safety.emergency_stop_reminder",
+  "args": {
+   "hours": 42
+  },
+  "expected": "Der Not-Aus ist seit 42 Stunden aktiv. SunCore schaltet so lange nichts. Beende ihn im SunCore-Panel, wenn du ihn nicht mehr brauchst."
+ },
+ {
+  "lang": "de",
+  "key": "notify.safety.emergency_stop_reminder.title",
+  "args": {},
+  "expected": "SunCore: Not-Aus ist noch aktiv"
  },
  {
   "lang": "de",

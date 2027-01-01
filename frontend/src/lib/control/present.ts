@@ -135,3 +135,15 @@ export function splitSharedReasons(decisions: readonly Decision[]): {
     own: decisions.map((d) => d.reasons.filter((r) => !common.has(reasonId(r)))),
   };
 }
+
+/**
+ * Why SunCore does nothing with this device right now, for the one line on its card: it only
+ * watches, or the controller's first reason. `null` when it is at work, or when a badge on the
+ * card already says so (paused, emergency stop, controlled by hand, waiting for the release).
+ */
+export function idleReason(d: DeviceControlState): Reason | null {
+  if (d.paused || d.held || d.release_pending) return null;
+  if (d.effective_mode === 'shadow') return { key: 'card.idle.shadow', args: {} };
+  if (d.under_control) return null;
+  return d.reasons[0] ?? null;
+}

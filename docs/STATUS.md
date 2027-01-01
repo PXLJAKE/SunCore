@@ -51,6 +51,13 @@ Asked for before any device leaves shadow mode. No hardware was written.
   are not affected. Limits: nobody watches while SunCore stays shut down, and a charge the user starts
   in those two minutes with exactly the same power is switched off once.
 
+## Status line and "why is nothing happening" (PR 8-F)
+
+- Now starts with one line: Home Assistant, mode or emergency stop, prices, solar forecast, paused
+  devices (`StatusLine.svelte`). Each device card says in one sentence why SunCore does nothing.
+- `ControlState.emergency_stop_since` (from `safety_state.updated_at`, display only) fills the red
+  banner; a reminder follows after 24 hours (`emergency_stop_reminder`).
+
 ## Missing prices are visible (PR 8-E)
 
 - `PriceFreshness.missing_since` says since when the present has no price; Now and Plan show it with

@@ -116,6 +116,14 @@ def test_the_planner_error_needs_an_hour() -> None:
     assert "planner_failed" in engine.evaluate(obs(planner_failing_s=None)).resolved
 
 
+def test_a_forgotten_emergency_stop_is_mentioned_after_a_day() -> None:
+    engine = RuleEngine()
+    assert keys(engine, obs(emergency_stop=True, emergency_stop_s=86399.0)) == []
+    late = obs(emergency_stop=True, emergency_stop_s=86400.0)
+    assert keys(engine, late) == ["emergency_stop_reminder"]
+    assert "emergency_stop_reminder" in engine.evaluate(obs(emergency_stop=False)).resolved
+
+
 def test_missing_prices_are_reported_after_six_hours_and_taken_back() -> None:
     engine = RuleEngine()
     assert keys(engine, obs(prices_missing_s=6 * 3600.0 - 1)) == []

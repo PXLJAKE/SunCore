@@ -28,7 +28,7 @@ assistierten Vorschlags, genau wie die Schaltfläche **Bestätigen** im Panel (s
 | Kategorie | Standard | Beispiele | Ruhezeiten |
 | --- | --- | --- | --- |
 | Fehler | an, dauerhaft | ein Gerät, das der Watchdog seit 5 Minuten pausiert, drei Schreibfehler in Folge, der Planer liefert seit 1 h keinen Plan, seit 6 h keine Strompreise, MQTT 15 min weg | nicht zurückgehalten |
-| Sicherheit | an, dauerhaft | Not-Aus und sein Ende, Inselbetrieb und sein Ende, Begrenzung des Netzbetreibers (§14a) und ihr Ende, ein abgelehntes Erhöhen aus Home Assistant | nicht zurückgehalten |
+| Sicherheit | an, dauerhaft | Not-Aus, eine Erinnerung nach 24 h und sein Ende, Inselbetrieb und sein Ende, Begrenzung des Netzbetreibers (§14a) und ihr Ende, ein abgelehntes Erhöhen aus Home Assistant | nicht zurückgehalten |
 | Vorschläge | an | ein assistierter Vorschlag, wo möglich mit Schaltflächen | zurückgehalten |
 | Programme | an | „Waschmaschine jetzt starten“, fertig, verpasst | nur „jetzt starten“ nicht zurückgehalten; „fertig“ und „verpasst“ entfallen |
 | Ladeziel | an | „E-Auto-Ziel in Gefahr“: der Plan erreicht das Ziel nicht bis zur Zielzeit (einmal pro Ziel, nachdem es 10 min lang galt) | zurückgehalten |

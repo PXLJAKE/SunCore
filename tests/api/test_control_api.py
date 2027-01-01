@@ -62,6 +62,7 @@ async def test_control_state_shape(services: FakeServices) -> None:
         "ts",
         "active",
         "emergency_stop",
+        "emergency_stop_since",
         "global_mode",
         "site",
         "devices",

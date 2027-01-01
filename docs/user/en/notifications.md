@@ -26,7 +26,7 @@ Open **Settings → Notifications**.
 | Category | Default | Examples | Quiet hours |
 | --- | --- | --- | --- |
 | Errors | on, persistent | a device the watchdog has paused for 5 minutes, three failed writes in a row, the planner has produced no plan for 1 h, no electricity prices for 6 h, MQTT lost for 15 min | not held back |
-| Safety | on, persistent | emergency stop and its end, island operation and its end, grid operator limit (§14a) and its end, a Home Assistant raise that was refused | not held back |
+| Safety | on, persistent | emergency stop, a reminder after 24 h, and its end, island operation and its end, grid operator limit (§14a) and its end, a Home Assistant raise that was refused | not held back |
 | Proposals | on | an assisted proposal, with buttons where possible | held back |
 | Programs | on | "start the washing machine now", finished, missed | only "start now" is not held back; "finished" and "missed" are dropped |
 | Charging target | on | "EV target at risk": the plan cannot reach the target by its time (once per target, after it held for 10 min) | held back |

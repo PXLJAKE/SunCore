@@ -63,7 +63,9 @@ async def test_control_state_and_the_mode_round_trip(demo_runtime: Runtime) -> N
 async def test_emergency_stop_is_persisted_and_visible(demo_runtime: Runtime) -> None:
     async with client_for(create_app(demo_runtime)) as client:
         assert (await client.post("/api/v1/control/emergency-stop")).json() == {"active": True}
-        assert (await client.get("/api/v1/control/state")).json()["emergency_stop"] is True
+        state = (await client.get("/api/v1/control/state")).json()
+        assert state["emergency_stop"] is True
+        assert state["emergency_stop_since"] is not None
         assert await demo_runtime.runtime_store.load_emergency_stop() is True
         # nothing is accepted any more: the gate rejects with the emergency-stop reason
         decision = await demo_runtime.gate.submit(

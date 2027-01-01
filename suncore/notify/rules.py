@@ -39,6 +39,8 @@ PAUSE_KIND_OTHER: Final = "other"
 PLANNER_FAILED_S: Final = 3600.0
 PRICES_MISSING_S: Final = 6 * 3600.0
 """A dynamic tariff whose source was quiet for an hour or two usually recovers by itself."""
+STOP_REMINDER_S: Final = 24 * 3600.0
+"""An emergency stop that is still active after a day was probably forgotten (Phase 8, 1.5)."""
 MQTT_LOST_S: Final = 900.0
 SUMMARY_HOUR: Final = 20
 FLAG_END_STABLE_S: Final = 120.0
@@ -94,6 +96,8 @@ class Observation:
     """Timezone-aware, in the site's local zone (the summary hour and window labels use it)."""
     emergency_stop: bool
     global_mode: str
+    emergency_stop_s: float | None = None
+    """How long the stop has been active (``None`` = not active, or unknown)."""
     devices: Sequence[DeviceObs] = ()
     proposals: Sequence[ProposalObs] = ()
     planner_failing_s: float | None = None
@@ -382,6 +386,17 @@ class RuleEngine:
                     )
                 )
         self._emergency = obs.emergency_stop
+        stopped = obs.emergency_stop_s if obs.emergency_stop else None
+        if stopped is not None and stopped >= STOP_REMINDER_S:
+            hours = int(stopped // 3600)
+            key = "notify.safety.emergency_stop_reminder"
+            acc.events.append(
+                _event(Category.SAFETY, "emergency_stop_reminder", key, obs.now, hours=hours)
+            )
+            self._active.add("emergency_stop_reminder")
+        elif not obs.emergency_stop and "emergency_stop_reminder" in self._active:
+            self._active.discard("emergency_stop_reminder")
+            acc.resolved.append("emergency_stop_reminder")
         self._flag(obs, acc, "island", obs.island)
         self._flag(obs, acc, "para14a", obs.para14a)
 
