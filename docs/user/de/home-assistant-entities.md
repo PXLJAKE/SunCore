@@ -51,6 +51,8 @@ prüfen, hängen deshalb an der Sprache. Nimm stattdessen die Binärsensoren und
 | Status | Sensor | Startet, läuft, Not-Aus, Home Assistant nicht erreichbar |
 | Betriebsmodus | Sensor | Schatten, assistiert oder automatisch (Gesamtmodus) |
 | Verfügbarer Überschuss | Sensor | Der sichere Überschuss, den die Steuerung sieht, in W |
+| Strom-Ampel | Sensor | Ob sich Stromverbrauch gerade lohnt, als kurzer Satz ([unten](#strom-ampel)) |
+| Strom-Ampel Stufe | Sensor | Dasselbe als Zahl für Farben: 0 rot, 1 gelb, 2 hellgrün, 3 grün |
 | Gesund, Schattenmodus, Not-Aus | Binärsensoren | Für Automationen und Dashboards |
 | Nächste Aktion | Sensor | Das Nächste, was der Plan aktiv tut, in einer Zeile, etwa „14:30 Uhr: Akku halten bei 0,287/kWh“, mit dem Tag für morgen und später. Es zählen nur Aktionen (Netzladen, Akku zurückhalten, ein Gerät laufen lassen oder drosseln, Einspeisung begrenzen, ein von dir gesetztes Ziel), nie eine Beschreibung des aktuellen Zustands. „Nichts geplant“, wenn der Plan keine Aktion enthält; unbekannt ohne gültigen Plan |
 | Geplante Kosten heute | Sensor | Was der Plan für den Rest des Tages an Netzkosten erwartet (Bezug minus Einspeiseerlös), in deiner Währung; unbekannt ohne Preise |
@@ -89,6 +91,29 @@ Die fünf Standort-Sensoren lesen den Plan und den Verlauf; sie schreiben nie. E
 Quelle (kein Plan, keine Preise, kein gemessener Tag) erscheint in Home Assistant als
 unbekannt, nicht als null. Ersparnis, Autarkie und Prognosefehler werden höchstens alle fünf
 Minuten aus dem Verlauf gelesen und hinken dem Panel entsprechend nach.
+
+### Strom-Ampel
+
+Für alle, die Waschmaschine oder Trockner selbst einschalten. Der Sensor gibt nur einen Rat und
+schaltet nichts. Wähle ihn in einer Kachel oder Schaltfläche deines Dashboards aus.
+
+| Anzeige | Stufe | Wann |
+| --- | --- | --- |
+| Jetzt Strom verbrauchen | 3 | Mindestens 2500 W Solarstrom sind frei, oder Strom kostet nichts |
+| Nur ein Gerät | 2 | Mindestens 1000 W frei |
+| Nur kleine Geräte | 2 | Mindestens 300 W frei |
+| Strom ist günstig | 2 | Keine Sonne übrig, aber eine der günstigen Stunden (unteres Viertel der Preisspanne der nächsten 24 Stunden) |
+| Besser warten | 1 | In den nächsten sechs Stunden kommt laut Plan genug Sonne für ein Gerät oder ein günstiger Preis |
+| Normal verbrauchen | 1 | Mittlerer Preis, oder bei festem Preis versorgt der Akku das Haus |
+| Sparsam | 0 | Strom kommt aus dem Netz und ist nicht günstig, oder das Netz ist begrenzt oder ausgefallen |
+
+- **Frei** ist Solarstrom, der gerade eingespeist wird oder in den Akku fließt. Der Ladestand
+  zählt nicht: Ein nachts aus dem Netz geladener Akku macht die Ampel nicht grün.
+- Der Rat gilt für ein **weiteres** Gerät. Läuft die Waschmaschine, sinkt die Stufe meist.
+- Ein neuer Rat erscheint erst, wenn er zwei Minuten gilt. Eine Wolke oder der Wasserkocher
+  ändern nichts.
+- Ohne verlässliche Messwerte zeigt Home Assistant „unbekannt“.
+- Die Texte folgen deiner Sprache. Nimm für Farben und Automationen die **Stufe**.
 
 **Ereignisse.** Jedes Ereignis trägt seinen Typ und einige Attribute (etwa den Gerätenamen oder
 die Zeiten des Fensters). Sie stammen aus denselben Beobachtungen wie die Benachrichtigungen,

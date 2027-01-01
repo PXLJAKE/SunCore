@@ -28,6 +28,7 @@ from suncore.app.ha_site_values import (
     savings_today,
 )
 from suncore.app.notifications import grid_flags
+from suncore.app.power_advice import LEVEL, PowerAdvice
 from suncore.core.config import MqttConfig
 from suncore.core.controlstate import (
     STOP_SOURCE_HA_ENTITY,
@@ -108,6 +109,8 @@ SUPPORTED: Final = frozenset(
         "battery_savings_today",
         "autarky_today",
         "pv_forecast_error",
+        "power_advice",
+        "power_advice_level",
         # command entities (PR 6-D); announced only with a command port
         "auto",
         "replan",
@@ -236,6 +239,7 @@ class RuntimeEntitySource:
         self._day: dict[str, object] = {}
         self._day_at: datetime | None = None
         self._day_task: asyncio.Task[None] | None = None
+        self._advice = PowerAdvice()
 
     def topology(self) -> Topology:
         rt = self._rt
@@ -278,8 +282,18 @@ class RuntimeEntitySource:
         }
         if state.site is not None and state.site.available_w is not None:
             out["available_surplus"] = state.site.available_w
-        out.update(self._grid_values())
+        grid = self._grid_values()
+        out.update(grid)
         out.update(self._site_values())
+        advice = self._advice.update(
+            state.site if ha_ok else None,
+            None if rt.planning is None else rt.planning.plan,
+            rt.clock(),
+            grid_restricted=grid.get("grid_state") in ("island", "limited"),
+        )
+        # ``None`` = unknown in HA: a stale "use power now" would be wrong advice.
+        out["power_advice"] = advice
+        out["power_advice_level"] = None if advice is None else LEVEL[advice]
         out.update(self._battery_values(state.battery))
         for device in state.devices:
             out.update(self._flex_values(device))

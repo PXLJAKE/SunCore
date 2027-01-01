@@ -29,6 +29,8 @@ PLAN_SITE = {
         "month_peak",
         "available_surplus",
         "grid_state",
+        "power_advice",
+        "power_advice_level",
     },
     Platform.BINARY_SENSOR: {
         "healthy",

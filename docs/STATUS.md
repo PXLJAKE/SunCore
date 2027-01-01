@@ -51,6 +51,14 @@ Asked for before any device leaves shadow mode. No hardware was written.
   are not affected. Limits: nobody watches while SunCore stays shut down, and a charge the user starts
   in those two minutes with exactly the same power is switched off once.
 
+## Power advice sensor (one PR)
+
+- Site sensors `power_advice` (seven texts) and `power_advice_level` (0 to 3, language
+  independent), read only, in `suncore/app/power_advice.py`. Free PV power decides first (exported
+  or stored), then the price and what the plan expects; the state of charge never counts.
+- Smoothed over 3 minutes, a change must hold for 2. The thresholds (2500, 1000, 300 W) are fixed
+  and a judgement, not measured. Not seen on a real dashboard yet.
+
 ## Peak shaving with a battery (ADR-0018 addendum 2027-01-01, one PR)
 
 - Checked end to end: limit, shedding, month reset, planner limit and peak price, battery support.

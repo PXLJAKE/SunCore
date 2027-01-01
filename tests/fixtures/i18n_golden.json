@@ -2844,6 +2844,18 @@
  },
  {
   "lang": "en",
+  "key": "mqtt.entity.power_advice.name",
+  "args": {},
+  "expected": "Power advice"
+ },
+ {
+  "lang": "en",
+  "key": "mqtt.entity.power_advice_level.name",
+  "args": {},
+  "expected": "Power advice level"
+ },
+ {
+  "lang": "en",
   "key": "mqtt.entity.pv_forecast_error.name",
   "args": {},
   "expected": "PV forecast error (mean absolute)"
@@ -3191,6 +3203,48 @@
   "key": "mqtt.state.mode.shadow",
   "args": {},
   "expected": "Shadow"
+ },
+ {
+  "lang": "en",
+  "key": "mqtt.state.power_advice.cheap",
+  "args": {},
+  "expected": "Power is cheap"
+ },
+ {
+  "lang": "en",
+  "key": "mqtt.state.power_advice.normal",
+  "args": {},
+  "expected": "Use as usual"
+ },
+ {
+  "lang": "en",
+  "key": "mqtt.state.power_advice.one_device",
+  "args": {},
+  "expected": "Only one appliance"
+ },
+ {
+  "lang": "en",
+  "key": "mqtt.state.power_advice.save",
+  "args": {},
+  "expected": "Save power"
+ },
+ {
+  "lang": "en",
+  "key": "mqtt.state.power_advice.small_devices",
+  "args": {},
+  "expected": "Small appliances only"
+ },
+ {
+  "lang": "en",
+  "key": "mqtt.state.power_advice.use_now",
+  "args": {},
+  "expected": "Use power now"
+ },
+ {
+  "lang": "en",
+  "key": "mqtt.state.power_advice.wait",
+  "args": {},
+  "expected": "Better wait"
  },
  {
   "lang": "en",
@@ -12212,6 +12266,18 @@
  },
  {
   "lang": "de",
+  "key": "mqtt.entity.power_advice.name",
+  "args": {},
+  "expected": "Strom-Ampel"
+ },
+ {
+  "lang": "de",
+  "key": "mqtt.entity.power_advice_level.name",
+  "args": {},
+  "expected": "Strom-Ampel Stufe"
+ },
+ {
+  "lang": "de",
   "key": "mqtt.entity.pv_forecast_error.name",
   "args": {},
   "expected": "PV-Prognosefehler (mittlerer absoluter)"
@@ -12559,6 +12625,48 @@
   "key": "mqtt.state.mode.shadow",
   "args": {},
   "expected": "Schatten"
+ },
+ {
+  "lang": "de",
+  "key": "mqtt.state.power_advice.cheap",
+  "args": {},
+  "expected": "Strom ist günstig"
+ },
+ {
+  "lang": "de",
+  "key": "mqtt.state.power_advice.normal",
+  "args": {},
+  "expected": "Normal verbrauchen"
+ },
+ {
+  "lang": "de",
+  "key": "mqtt.state.power_advice.one_device",
+  "args": {},
+  "expected": "Nur ein Gerät"
+ },
+ {
+  "lang": "de",
+  "key": "mqtt.state.power_advice.save",
+  "args": {},
+  "expected": "Sparsam"
+ },
+ {
+  "lang": "de",
+  "key": "mqtt.state.power_advice.small_devices",
+  "args": {},
+  "expected": "Nur kleine Geräte"
+ },
+ {
+  "lang": "de",
+  "key": "mqtt.state.power_advice.use_now",
+  "args": {},
+  "expected": "Jetzt Strom verbrauchen"
+ },
+ {
+  "lang": "de",
+  "key": "mqtt.state.power_advice.wait",
+  "args": {},
+  "expected": "Besser warten"
  },
  {
   "lang": "de",
