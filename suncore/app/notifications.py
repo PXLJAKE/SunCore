@@ -165,6 +165,9 @@ class RuntimeObservationSource:
         return Observation(
             now=local,
             emergency_stop=state.emergency_stop,
+            emergency_stop_s=None
+            if state.emergency_stop_since is None
+            else max(0.0, (now - state.emergency_stop_since).total_seconds()),
             global_mode=state.global_mode.value,
             devices=devices,
             proposals=proposals,

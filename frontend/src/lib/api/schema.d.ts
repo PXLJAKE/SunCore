@@ -2676,6 +2676,8 @@ export interface components {
             devices: components["schemas"]["DeviceControlState"][];
             /** Emergency Stop */
             emergency_stop: boolean;
+            /** Emergency Stop Since */
+            emergency_stop_since?: string | null;
             global_mode: components["schemas"]["OperatingMode"];
             inverter?: components["schemas"]["InverterControlState"] | null;
             /** Proposals */

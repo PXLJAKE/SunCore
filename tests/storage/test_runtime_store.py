@@ -85,6 +85,21 @@ async def test_store_matches_memory_store_behaviour(db: Database) -> None:
     assert await sql.load_emergency_stop() is await mem.load_emergency_stop() is True
 
 
+async def test_the_store_knows_since_when_the_emergency_stop_is_active(db: Database) -> None:
+    clock = {"now": NOW}
+    store = SqliteRuntimeStore(db, clock=lambda: clock["now"])
+    assert await store.load_emergency_stop() is False
+    assert store.emergency_stop_since is None
+    await store.save_emergency_stop(True)
+    clock["now"] = NOW + timedelta(hours=3)
+    await store.save_emergency_stop(True)  # pressed again: still active since the first time
+    after_restart = SqliteRuntimeStore(db, clock=lambda: clock["now"])
+    assert await after_restart.load_emergency_stop() is True
+    assert store.emergency_stop_since == after_restart.emergency_stop_since == NOW
+    await store.save_emergency_stop(False)
+    assert store.emergency_stop_since is None
+
+
 async def test_runtime_survives_restart(tmp_path: Path) -> None:
     path = tmp_path / "s.db"
     async with await Database.open(path) as db:

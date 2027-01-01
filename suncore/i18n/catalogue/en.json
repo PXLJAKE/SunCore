@@ -497,6 +497,8 @@
   "notify.safety.emergency_stop.title": "SunCore: emergency stop",
   "notify.safety.emergency_stop_cleared": "The emergency stop is cleared. The operating modes are unchanged.",
   "notify.safety.emergency_stop_cleared.title": "SunCore: emergency stop cleared",
+  "notify.safety.emergency_stop_reminder": "The emergency stop has been active for {hours} hours. SunCore switches nothing in the meantime. End it in the SunCore panel when you no longer need it.",
+  "notify.safety.emergency_stop_reminder.title": "SunCore: emergency stop still active",
   "notify.safety.island_end": "The house is connected to the grid again. SunCore resumes normal control after a short cool-down.",
   "notify.safety.island_end.title": "SunCore: grid is back",
   "notify.safety.island_start": "The house runs disconnected from the grid. SunCore only keeps the devices on your keep list running.",

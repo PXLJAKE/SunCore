@@ -2293,7 +2293,12 @@ class Runtime:
                 devices=[],
                 proposals=[],
             )
-        return self._with_heat_pumps(self.stack.control_state())
+        state = self._with_heat_pumps(self.stack.control_state())
+        if not state.emergency_stop:
+            return state
+        return state.model_copy(
+            update={"emergency_stop_since": self.runtime_store.emergency_stop_since}
+        )
 
     def _with_heat_pumps(self, state: ControlState) -> ControlState:
         """Add the live COP and thermal-model quality to the devices with a ``thermal`` section

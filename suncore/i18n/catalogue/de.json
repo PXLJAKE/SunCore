@@ -497,6 +497,8 @@
   "notify.safety.emergency_stop.title": "SunCore: Not-Aus",
   "notify.safety.emergency_stop_cleared": "Der Not-Aus ist aufgehoben. Die Betriebsmodi sind unverändert.",
   "notify.safety.emergency_stop_cleared.title": "SunCore: Not-Aus aufgehoben",
+  "notify.safety.emergency_stop_reminder": "Der Not-Aus ist seit {hours} Stunden aktiv. SunCore schaltet so lange nichts. Beende ihn im SunCore-Panel, wenn du ihn nicht mehr brauchst.",
+  "notify.safety.emergency_stop_reminder.title": "SunCore: Not-Aus ist noch aktiv",
   "notify.safety.island_end": "Das Haus ist wieder am Netz. SunCore steuert nach einer kurzen Wartezeit wieder normal.",
   "notify.safety.island_end.title": "SunCore: Netz ist zurück",
   "notify.safety.island_start": "Das Haus läuft getrennt vom Netz. SunCore hält nur die Geräte deiner Behalte-Liste in Betrieb.",

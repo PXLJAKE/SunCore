@@ -204,6 +204,8 @@ class ControlState(_Frozen):
     active: bool
     """The control loop is ticking (devices recovered, Home Assistant connected)."""
     emergency_stop: bool
+    emergency_stop_since: AwareDatetime | None = None
+    """Since when the stop is active; ``null`` without one or when the time is unknown."""
     global_mode: OperatingMode
     site: SiteControlState | None
     devices: list[DeviceControlState]

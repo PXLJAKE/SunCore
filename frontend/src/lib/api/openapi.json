@@ -2697,6 +2697,18 @@
             "title": "Emergency Stop",
             "type": "boolean"
           },
+          "emergency_stop_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emergency Stop Since"
+          },
           "global_mode": {
             "$ref": "#/components/schemas/OperatingMode"
           },

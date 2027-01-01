@@ -1,9 +1,11 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
   import type { DeviceConfig, DeviceControlState, OperatingMode } from '../api/types';
+  import { tReason } from '../control/reasonText';
   import { startsOnRelease } from '../flex/present';
   import {
     holdDay,
+    idleReason,
     MODE_KEY,
     MODE_ORDER,
     MODE_SHORT_KEY,
@@ -54,6 +56,7 @@
   };
 
   const view = $derived(stateView(device));
+  const idle = $derived(idleReason(device));
   const estimate = $derived(device.estimate);
   const busy = $derived(control.busy[device.device_id] ?? false);
   const error = $derived(control.errors[device.device_id] ?? null);
@@ -196,6 +199,9 @@
     </div>
   </dl>
 
+  {#if idle}
+    <p class="hint idle" data-testid="idle-reason">{tReason(idle)}</p>
+  {/if}
   {#if device.held || device.release_pending || device.paused}
     <ul class="badges">
       {#if device.held}
@@ -289,6 +295,9 @@
 </ConfirmDialog>
 
 <style>
+  .idle {
+    margin: 0;
+  }
   .virtual {
     font-weight: var(--sc-weight-regular);
     font-size: var(--sc-font-xs);
