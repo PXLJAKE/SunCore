@@ -51,6 +51,14 @@ Asked for before any device leaves shadow mode. No hardware was written.
   are not affected. Limits: nobody watches while SunCore stays shut down, and a charge the user starts
   in those two minutes with exactly the same power is switched off once.
 
+## Feed in instead of charging (ADR-0031, one PR)
+
+- `planner/feed_in.py` marks `BatteryBand.charge_lock`; the controller caps charging at 0 W, the gate
+  has the new invariant B10 (a charge cap needs a fresh planned lock, a level above the reserve, no
+  island operation). Only `kostal.plenticore_g3_modbus` and `generic.battery` can do it.
+- `UNVERIFIED` on hardware. The constants (1 cent, two slots, 5 points above the reserve) are
+  reasoned.
+
 ## Estimated prices count less (one PR)
 
 - `outlook.ESTIMATE_DISCOUNT` (10 %): what stored energy saves in an hour whose price is only

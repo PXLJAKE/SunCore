@@ -79,7 +79,7 @@ from suncore.controller.export import (
     ExportControlSettings,
     ExportView,
     absorb_headroom_w,
-    export_over_limit,
+    export_near_limit,
 )
 from suncore.controller.grid import GridHolds, GridInputs, situation_reasons
 from suncore.controller.hysteresis import Phase
@@ -339,7 +339,7 @@ class Controller:
             deficit_w=_house_deficit_w(inputs.flows),
             reserve_w=self._settings.reserve_w,
             ev_lock=(outcome.ev_lock or self._evcc.lock_wanted) and inputs.battery_present,
-            export_over_limit=export_over_limit(inputs.flows, grid),
+            export_over_limit=export_near_limit(inputs.flows, grid),
         )
         grid_flow = None if inputs.flows is None else inputs.flows.grid_w
         programs = self._programs.step(

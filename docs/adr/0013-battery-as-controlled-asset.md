@@ -190,6 +190,7 @@ Proposed: **1A, 2B, 3B, 4B, 5B, 6B.**
 | B7 | write rate, write-on-change; heartbeat only while the lease is valid |
 | B8 | stale SoC/battery power while the grid meter moves, or a hung inverter → release and stop writing |
 | B9 | capability check: no field the adapter cannot execute |
+| B10 | SunCore's own charge cap only from a fresh planned `charge_lock`, at or above the reserve, never in island operation ([ADR-0031](0031-feed-in-instead-of-charging.md)) |
 
 **Not decided here:** §3.4 set-points and MDC; export limiting through
 `ActivePowerLimitation` / register 533 (Phase 6); several batteries; whether forced grid

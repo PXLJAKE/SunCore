@@ -50,7 +50,11 @@ export function batteryParts(
     parts.push({ key: 'action.battery.min_soc', args: { soc: action.min_soc_pct } });
   }
   if (action.max_charge_w != null) {
-    parts.push({ key: 'action.battery.max_charge', args: { power: power(action.max_charge_w) } });
+    parts.push(
+      action.max_charge_w === 0
+        ? { key: 'action.battery.charge_lock', args: {} }
+        : { key: 'action.battery.max_charge', args: { power: power(action.max_charge_w) } },
+    );
   }
   if (action.max_discharge_w != null) {
     parts.push(

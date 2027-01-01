@@ -237,9 +237,20 @@ power and the risk level stay. If you change one of these controls afterwards, i
 
 **Feed in or store?** The plan compares both. Storing pays while the feed-in tariff is below the
 import price less losses and wear. Where feeding in is worth more, **Economical** plans to feed in and
-**Self-consumption** stores anyway. So far this is only in the plan: SunCore does not keep the battery
-from charging yet. House and devices always get solar power before the grid, and the battery never
-feeds into the grid.
+**Self-consumption** stores anyway. House and devices always get solar power before the grid, and the
+battery never feeds into the grid.
+
+SunCore keeps the battery from charging for a while where that pays:
+
+- Feeding in earns less later in the day, and the sun still fills the battery then.
+- The export limit would cut off solar power around noon. The battery keeps room for it.
+- Feeding in earns more than the energy in the battery could save later at all.
+
+The gain must be at least 1 cent per kWh, and the cautious forecast must still fill the battery. A
+battery target of your own always goes first, and close to the reserve the battery always charges.
+With a fixed feed-in tariff below your import price and no export limit nothing changes. The battery
+adapter must be able to limit charging: **KOSTAL PLENTICORE G3 battery limits over Modbus** or
+**Battery with number entities** with a charge limit. With any other it only shows in the plan.
 
 ### Risk level
 

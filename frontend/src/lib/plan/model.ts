@@ -159,7 +159,7 @@ function signature(i: PlanInterval): string {
     .map((r) => r.key)
     .join('|');
   const b = i.battery;
-  return `${keys}#${b?.discharge_lock ? 'L' : ''}${(b?.grid_charge_max_w ?? 0) > 0 ? 'G' : ''}`;
+  return `${keys}#${b?.discharge_lock ? 'L' : ''}${(b?.grid_charge_max_w ?? 0) > 0 ? 'G' : ''}${b?.charge_lock ? 'F' : ''}`;
 }
 
 /**

@@ -43,6 +43,18 @@
  },
  {
   "lang": "en",
+  "key": "controller.battery.charge_lock",
+  "args": {},
+  "expected": "The plan feeds the surplus into the grid; the battery charges later or not at all."
+ },
+ {
+  "lang": "en",
+  "key": "controller.battery.charge_lock_unsupported",
+  "args": {},
+  "expected": "The plan would feed in instead of charging, but the battery adapter cannot limit charging: shown only."
+ },
+ {
+  "lang": "en",
   "key": "controller.battery.charge_no_room",
   "args": {},
   "expected": "The planned charge waits: the house itself needs the power the import limit allows. It starts again after ten quiet minutes."
@@ -5086,6 +5098,166 @@
  },
  {
   "lang": "en",
+  "key": "planner.battery.feed_in_limit",
+  "args": {
+   "later_time": "abc"
+  },
+  "expected": "Feed in instead of charging: around abc the export limit would cut off solar power. The battery keeps room for it."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.feed_in_limit",
+  "args": {
+   "later_time": 42
+  },
+  "expected": "Feed in instead of charging: around 42 the export limit would cut off solar power. The battery keeps room for it."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.feed_in_price",
+  "args": {
+   "price": 0,
+   "later_price": 0,
+   "later_time": "abc"
+  },
+  "expected": "Feed in instead of charging: it pays 0.000/kWh now and only 0.000/kWh around abc. The battery charges then."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.feed_in_price",
+  "args": {
+   "price": 1,
+   "later_price": 1,
+   "later_time": 42
+  },
+  "expected": "Feed in instead of charging: it pays 1.000/kWh now and only 1.000/kWh around 42. The battery charges then."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.feed_in_price",
+  "args": {
+   "price": 2,
+   "later_price": 2,
+   "later_time": "abc"
+  },
+  "expected": "Feed in instead of charging: it pays 2.000/kWh now and only 2.000/kWh around abc. The battery charges then."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.feed_in_price",
+  "args": {
+   "price": 5,
+   "later_price": 5,
+   "later_time": 42
+  },
+  "expected": "Feed in instead of charging: it pays 5.000/kWh now and only 5.000/kWh around 42. The battery charges then."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.feed_in_price",
+  "args": {
+   "price": 21,
+   "later_price": 21,
+   "later_time": "abc"
+  },
+  "expected": "Feed in instead of charging: it pays 21.000/kWh now and only 21.000/kWh around abc. The battery charges then."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.feed_in_price",
+  "args": {
+   "price": 1234.5,
+   "later_price": 1234.5,
+   "later_time": 42
+  },
+  "expected": "Feed in instead of charging: it pays 1,234.500/kWh now and only 1,234.500/kWh around 42. The battery charges then."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.feed_in_price",
+  "args": {
+   "price": -3.25,
+   "later_price": -3.25,
+   "later_time": "abc"
+  },
+  "expected": "Feed in instead of charging: it pays -3.250/kWh now and only -3.250/kWh around abc. The battery charges then."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.feed_in_price",
+  "args": {
+   "price": 0.125,
+   "later_price": 0.125,
+   "later_time": 42
+  },
+  "expected": "Feed in instead of charging: it pays 0.125/kWh now and only 0.125/kWh around 42. The battery charges then."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.feed_in_value",
+  "args": {
+   "price": 0
+  },
+  "expected": "Feed in instead of charging: 0.000/kWh earns more than the energy in the battery would save later."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.feed_in_value",
+  "args": {
+   "price": 1
+  },
+  "expected": "Feed in instead of charging: 1.000/kWh earns more than the energy in the battery would save later."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.feed_in_value",
+  "args": {
+   "price": 2
+  },
+  "expected": "Feed in instead of charging: 2.000/kWh earns more than the energy in the battery would save later."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.feed_in_value",
+  "args": {
+   "price": 5
+  },
+  "expected": "Feed in instead of charging: 5.000/kWh earns more than the energy in the battery would save later."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.feed_in_value",
+  "args": {
+   "price": 21
+  },
+  "expected": "Feed in instead of charging: 21.000/kWh earns more than the energy in the battery would save later."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.feed_in_value",
+  "args": {
+   "price": 1234.5
+  },
+  "expected": "Feed in instead of charging: 1,234.500/kWh earns more than the energy in the battery would save later."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.feed_in_value",
+  "args": {
+   "price": -3.25
+  },
+  "expected": "Feed in instead of charging: -3.250/kWh earns more than the energy in the battery would save later."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.feed_in_value",
+  "args": {
+   "price": 0.125
+  },
+  "expected": "Feed in instead of charging: 0.125/kWh earns more than the energy in the battery would save later."
+ },
+ {
+  "lang": "en",
   "key": "planner.battery.full",
   "args": {
    "soc_pct": 0
@@ -8151,6 +8323,12 @@
  },
  {
   "lang": "en",
+  "key": "safety.battery_charge_lock_reserve",
+  "args": {},
+  "expected": "The battery is below its reserve or its level is unknown: charging is not blocked."
+ },
+ {
+  "lang": "en",
   "key": "safety.battery_external_control_off",
   "args": {
    "value": "abc",
@@ -8476,6 +8654,12 @@
   "key": "safety.battery_soc_unknown",
   "args": {},
   "expected": "The battery's state of charge is unknown."
+ },
+ {
+  "lang": "en",
+  "key": "safety.battery_unplanned_charge_lock",
+  "args": {},
+  "expected": "The plan does not ask to keep the battery from charging."
  },
  {
   "lang": "en",
@@ -9804,6 +9988,18 @@
    "planned_w": 42
   },
   "expected": "Weniger als die geplanten 42 W, weil der Hausanschluss oder die Monatsspitze gerade nicht mehr zulässt."
+ },
+ {
+  "lang": "de",
+  "key": "controller.battery.charge_lock",
+  "args": {},
+  "expected": "Der Plan speist den Überschuss ein, der Akku lädt später oder gar nicht."
+ },
+ {
+  "lang": "de",
+  "key": "controller.battery.charge_lock_unsupported",
+  "args": {},
+  "expected": "Der Plan würde einspeisen statt laden, aber der Akku-Adapter kann das Laden nicht begrenzen: nur angezeigt."
  },
  {
   "lang": "de",
@@ -14850,6 +15046,166 @@
  },
  {
   "lang": "de",
+  "key": "planner.battery.feed_in_limit",
+  "args": {
+   "later_time": "abc"
+  },
+  "expected": "Einspeisen statt laden: Gegen abc würde die Einspeisegrenze Solarstrom abschneiden. Dafür bleibt im Akku Platz."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.feed_in_limit",
+  "args": {
+   "later_time": 42
+  },
+  "expected": "Einspeisen statt laden: Gegen 42 würde die Einspeisegrenze Solarstrom abschneiden. Dafür bleibt im Akku Platz."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.feed_in_price",
+  "args": {
+   "price": 0,
+   "later_time": "abc",
+   "later_price": 0
+  },
+  "expected": "Einspeisen statt laden: Jetzt gibt es 0,000/kWh, gegen abc nur 0,000/kWh. Dann lädt der Akku."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.feed_in_price",
+  "args": {
+   "price": 1,
+   "later_time": 42,
+   "later_price": 1
+  },
+  "expected": "Einspeisen statt laden: Jetzt gibt es 1,000/kWh, gegen 42 nur 1,000/kWh. Dann lädt der Akku."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.feed_in_price",
+  "args": {
+   "price": 2,
+   "later_time": "abc",
+   "later_price": 2
+  },
+  "expected": "Einspeisen statt laden: Jetzt gibt es 2,000/kWh, gegen abc nur 2,000/kWh. Dann lädt der Akku."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.feed_in_price",
+  "args": {
+   "price": 5,
+   "later_time": 42,
+   "later_price": 5
+  },
+  "expected": "Einspeisen statt laden: Jetzt gibt es 5,000/kWh, gegen 42 nur 5,000/kWh. Dann lädt der Akku."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.feed_in_price",
+  "args": {
+   "price": 21,
+   "later_time": "abc",
+   "later_price": 21
+  },
+  "expected": "Einspeisen statt laden: Jetzt gibt es 21,000/kWh, gegen abc nur 21,000/kWh. Dann lädt der Akku."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.feed_in_price",
+  "args": {
+   "price": 1234.5,
+   "later_time": 42,
+   "later_price": 1234.5
+  },
+  "expected": "Einspeisen statt laden: Jetzt gibt es 1.234,500/kWh, gegen 42 nur 1.234,500/kWh. Dann lädt der Akku."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.feed_in_price",
+  "args": {
+   "price": -3.25,
+   "later_time": "abc",
+   "later_price": -3.25
+  },
+  "expected": "Einspeisen statt laden: Jetzt gibt es -3,250/kWh, gegen abc nur -3,250/kWh. Dann lädt der Akku."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.feed_in_price",
+  "args": {
+   "price": 0.125,
+   "later_time": 42,
+   "later_price": 0.125
+  },
+  "expected": "Einspeisen statt laden: Jetzt gibt es 0,125/kWh, gegen 42 nur 0,125/kWh. Dann lädt der Akku."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.feed_in_value",
+  "args": {
+   "price": 0
+  },
+  "expected": "Einspeisen statt laden: 0,000/kWh bringt mehr, als der Strom im Akku später spart."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.feed_in_value",
+  "args": {
+   "price": 1
+  },
+  "expected": "Einspeisen statt laden: 1,000/kWh bringt mehr, als der Strom im Akku später spart."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.feed_in_value",
+  "args": {
+   "price": 2
+  },
+  "expected": "Einspeisen statt laden: 2,000/kWh bringt mehr, als der Strom im Akku später spart."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.feed_in_value",
+  "args": {
+   "price": 5
+  },
+  "expected": "Einspeisen statt laden: 5,000/kWh bringt mehr, als der Strom im Akku später spart."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.feed_in_value",
+  "args": {
+   "price": 21
+  },
+  "expected": "Einspeisen statt laden: 21,000/kWh bringt mehr, als der Strom im Akku später spart."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.feed_in_value",
+  "args": {
+   "price": 1234.5
+  },
+  "expected": "Einspeisen statt laden: 1.234,500/kWh bringt mehr, als der Strom im Akku später spart."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.feed_in_value",
+  "args": {
+   "price": -3.25
+  },
+  "expected": "Einspeisen statt laden: -3,250/kWh bringt mehr, als der Strom im Akku später spart."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.feed_in_value",
+  "args": {
+   "price": 0.125
+  },
+  "expected": "Einspeisen statt laden: 0,125/kWh bringt mehr, als der Strom im Akku später spart."
+ },
+ {
+  "lang": "de",
   "key": "planner.battery.full",
   "args": {
    "soc_pct": 0
@@ -17915,6 +18271,12 @@
  },
  {
   "lang": "de",
+  "key": "safety.battery_charge_lock_reserve",
+  "args": {},
+  "expected": "Der Akku ist unter der Reserve oder sein Ladestand ist unbekannt: Laden wird nicht gesperrt."
+ },
+ {
+  "lang": "de",
   "key": "safety.battery_external_control_off",
   "args": {
    "value": "abc",
@@ -18240,6 +18602,12 @@
   "key": "safety.battery_soc_unknown",
   "args": {},
   "expected": "Der Ladestand des Akkus ist unbekannt."
+ },
+ {
+  "lang": "de",
+  "key": "safety.battery_unplanned_charge_lock",
+  "args": {},
+  "expected": "Der Plan sieht nicht vor, das Laden des Akkus zu sperren."
  },
  {
   "lang": "de",

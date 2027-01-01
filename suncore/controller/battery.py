@@ -12,6 +12,9 @@ wants the battery adapter to hold:
 * ``discharge_lock`` -> ``max_discharge_w = 0`` where the adapter caps discharging, else (a
   ``min_soc`` adapter such as Kostal REST) ``min_soc_pct`` = the live SoC rounded **up** to
   the entity step, never below the effective reserve;
+* ``charge_lock`` -> ``max_charge_w = 0`` where the adapter caps charging (ADR-0031), never below
+  the reserve; off for the rest of the planned lock once the export reached its limit; after any
+  end it returns after ``relock_s`` at the earliest;
 * nothing planned -> ``None`` = the adapter's baseline: a ``ReleaseAction`` while the gate
   still holds something, otherwise no intent at all.
 
@@ -40,6 +43,8 @@ from suncore.controller.grid import GridHolds, GridInputs
 from suncore.controller.reasons import (
     BATTERY_BLOCKED,
     BATTERY_CHARGE_LIMITED,
+    BATTERY_CHARGE_LOCK,
+    BATTERY_CHARGE_LOCK_UNSUPPORTED,
     BATTERY_CHARGE_NO_ROOM,
     BATTERY_DISCHARGE_LOCK,
     BATTERY_DISCHARGE_LOCK_UNSUPPORTED,
@@ -157,6 +162,11 @@ class BatteryIntents:
         self._unlocked_at: datetime | None = None
         self._squeezed_at: datetime | None = None
         """When a planned charge last had to make room below the import limit."""
+        self._capped = False
+        self._needed_at_limit = False
+        """The export reached its limit during this planned charge lock: it is off until it ends."""
+        self._uncapped_at: datetime | None = None
+        """When SunCore last let the battery charge again, for whatever reason."""
         self.view: BatteryView | None = None
 
     @property
@@ -194,6 +204,7 @@ class BatteryIntents:
             inputs.model.max_soc_pct, band.max_soc_pct or 100.0, 100.0 if target is None else target
         )
         self._note_target(now, grid_max, stop, soc_pct)
+        self._needed_at_limit &= band.charge_lock
         if self._locked and not band.discharge_lock:
             self._locked = False
             # A lock that becomes a charge, or stays for the EV, did not free the battery.
@@ -217,7 +228,30 @@ class BatteryIntents:
             return self._lock(inputs, soc_pct, ev=False)
         if grid_max > 0:
             return None, (Reason(key=BATTERY_TARGET_REACHED, args={"target_soc_pct": round(stop)}),)
+        if band.charge_lock:
+            return self._charge_lock(now, inputs, soc_pct)
         return None, ()
+
+    def _charge_lock(
+        self, now: datetime, inputs: BatteryControlInputs, soc_pct: float | None
+    ) -> tuple[BatteryAction | None, tuple[Reason, ...]]:
+        """The surplus goes to the grid, the battery does not charge (it may still discharge)."""
+        allowed = inputs.ranges.max_charge_w
+        if (
+            BatteryCapability.CHARGE_LIMIT not in inputs.capabilities
+            or allowed is None
+            or not allowed.contains(0.0)
+        ):
+            return None, (Reason(key=BATTERY_CHARGE_LOCK_UNSUPPORTED),)
+        if soc_pct is None or soc_pct < inputs.reserve_pct:
+            return None, ()
+        if self._needed_at_limit:
+            return None, (Reason(key=EXPORT_BATTERY_CAP_LIFTED),)
+        if self._within(now, self._uncapped_at):
+            assert self._uncapped_at is not None
+            wait = self._settings.relock_s - (now - self._uncapped_at).total_seconds()
+            return None, (Reason(key=BATTERY_LOCK_WAITS, args={"remaining_s": math.ceil(wait)}),)
+        return BatteryAction(max_charge_w=0.0), (Reason(key=BATTERY_CHARGE_LOCK),)
 
     def _relock_wait_s(self, now: datetime) -> float:
         """Seconds until the plan may hold the battery again (0 = now)."""
@@ -236,6 +270,13 @@ class BatteryIntents:
         only until the oven pauses."""
         if (lifted and self._locked) or (near_limit and self._relock_wait_s(now) > 0):
             self._locked, self._unlocked_at = False, now
+
+    def _note_cap(self, now: datetime, wanted: BatteryAction | None, *, lifted: bool) -> None:
+        capped = wanted is not None and wanted.max_charge_w is not None
+        if lifted or (self._capped and not capped):
+            self._uncapped_at = now
+        self._needed_at_limit |= lifted
+        self._capped = capped
 
     def _note_target(
         self, now: datetime, grid_max: float, stop: float, soc_pct: float | None
@@ -458,7 +499,7 @@ class BatteryIntents:
     ) -> Intent | None:
         """The battery intent of this tick (``None`` = nothing to submit).
 
-        ``export_over_limit`` (PR 6-G, export chain step 2): the site exports more than the
+        ``export_over_limit`` (PR 6-G, export chain step 2): the site's export has reached the
         effective export limit - SunCore's own charge cap is lifted so the battery absorbs
         before the inverter is curtailed (``controller.export.lift_battery_charge_cap``).
         """
@@ -494,6 +535,7 @@ class BatteryIntents:
         wanted, lifted = lift_battery_charge_cap(wanted, over_limit=export_over_limit)
         if lifted:
             reasons = (Reason(key=EXPORT_BATTERY_CAP_LIFTED), *reasons)
+        self._note_cap(now, wanted, lifted=lifted)
         action: BatteryAction | ReleaseAction | None = wanted
         if wanted is None:
             action = ReleaseAction() if inputs.under_control else None

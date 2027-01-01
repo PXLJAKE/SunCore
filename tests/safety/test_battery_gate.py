@@ -891,7 +891,7 @@ async def test_the_takeover_baseline_comes_from_the_adapter_not_the_limit_regist
             own=own,
         )
     )
-    r.plans["now"] = plan()
+    r.plans["now"] = plan(charge_lock=True)
     r.at(grid_w=-2000, battery_w=0, soc_pct=60)  # export: a charge cap cannot cause import
     decision = await r.submit(BatteryAction(max_charge_w=2000))
     assert decision.kind is DecisionKind.ACCEPTED, keys(decision)
@@ -922,7 +922,7 @@ async def test_the_lease_needs_a_fresh_plan_also_for_states_without_import() -> 
     """Review minor 8 (ADR-0013 5B): a charge cap is held only while a plan interval covers it."""
     r = rig()
     r.at(grid_w=-2000, battery_w=0, soc_pct=60)
-    r.plans["now"] = plan(now=r.clock.now)
+    r.plans["now"] = plan(now=r.clock.now, charge_lock=True)
     decision = await r.submit(BatteryAction(max_charge_w=2000))
     assert decision.kind is DecisionKind.ACCEPTED, keys(decision)
     r.plans["now"] = Plan.default()

@@ -247,9 +247,21 @@ steht dort **Eigene Einstellung**.
 
 **Einspeisen oder speichern?** Der Plan vergleicht beides. Liegt die Einspeisevergütung unter dem
 Bezugspreis abzüglich Verlusten und Verschleiß, lohnt sich Speichern. Ist Einspeisen mehr wert, plant
-**Wirtschaftlich** das Einspeisen, **Eigenverbrauch** speichert trotzdem. Bisher steht das nur im Plan:
-SunCore hält den Akku noch nicht vom Laden ab. Haus und Geräte bekommen Solarstrom immer vor dem Netz,
-und der Akku speist nie ins Netz ein.
+**Wirtschaftlich** das Einspeisen, **Eigenverbrauch** speichert trotzdem. Haus und
+Geräte bekommen Solarstrom immer vor dem Netz, und der Akku speist nie ins Netz ein.
+
+SunCore sperrt das Laden des Akkus für eine Weile, wenn sich das lohnt:
+
+- Später am Tag bringt Einspeisen weniger, und die Sonne füllt den Akku dann noch.
+- Mittags würde die Einspeisegrenze Solarstrom abschneiden. Dafür bleibt im Akku Platz.
+- Einspeisen bringt mehr, als der Strom im Akku später überhaupt sparen könnte.
+
+Der Gewinn muss mindestens 1 Cent je kWh sein, und auch die vorsichtige Prognose muss den Akku noch
+füllen. Ein eigenes Akkuziel geht immer vor, und nahe der Reserve lädt der Akku immer. Ist die
+Einspeisevergütung fest und niedriger als dein Strompreis und gibt es keine Einspeisegrenze, ändert
+sich nichts. Der Akku-Adapter muss das Laden begrenzen können: **KOSTAL PLENTICORE G3 Akku-Grenzen
+über Modbus** oder **Akku mit Zahlen-Entitäten** mit Ladegrenze. Bei allen anderen steht es nur im
+Plan.
 
 ### Risikostufe
 

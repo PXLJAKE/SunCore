@@ -450,6 +450,7 @@ def _battery_band(
         grid_charge_max_w=charge_w,
         grid_charge_target_soc_pct=charge_to,
         discharge_lock=fact.discharge_lock,
+        charge_lock=fact.feed_in is not None,
     )
 
 

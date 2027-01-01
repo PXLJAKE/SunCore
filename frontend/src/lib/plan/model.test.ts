@@ -23,7 +23,7 @@ function interval(n: number, over: Partial<PlanInterval> = {}, battery_w = 500):
     start: iso(n),
     end: iso(n + 1),
     devices: {},
-    battery: { charge_from_surplus: true, discharge_lock: false },
+    battery: { charge_from_surplus: true, charge_lock: false, discharge_lock: false },
     expected: {
       pv_p10_w: 1000,
       pv_p50_w: 2000,
@@ -129,7 +129,7 @@ const reserve = (n: number) =>
   interval(n, { reasons: [{ key: 'planner.battery.at_reserve', args: { soc_pct: 6 } }] });
 const lock = (n: number) =>
   interval(n, {
-    battery: { charge_from_surplus: false, discharge_lock: true },
+    battery: { charge_from_surplus: false, charge_lock: false, discharge_lock: true },
     reasons: [
       { key: 'planner.battery.discharge_house', args: {} },
       { key: 'planner.battery.hold_for_evening', args: { soc_pct: 80, time: '19:00' } },
@@ -137,7 +137,12 @@ const lock = (n: number) =>
   });
 const gridCharge = (n: number) =>
   interval(n, {
-    battery: { charge_from_surplus: true, discharge_lock: false, grid_charge_max_w: 3000 },
+    battery: {
+      charge_from_surplus: true,
+      charge_lock: false,
+      discharge_lock: false,
+      grid_charge_max_w: 3000,
+    },
     reasons: [{ key: 'planner.battery.grid_charge', args: { power_w: 3000 } }],
   });
 

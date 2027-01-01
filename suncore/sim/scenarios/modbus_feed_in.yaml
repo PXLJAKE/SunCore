@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: Apache-2.0
+name: modbus_feed_in
+description: A sunny June morning. The plan feeds in instead of charging (charge lock, ADR-0031) through the Kostal §3.5 limits - fallback registers first, then 1280 = 0 with a heartbeat every 20 s. Clouds pass from minute 20 to 41; the battery helps in their shade and the lock stays. After one hour SunCore stops (a crash, no release). The inverter must fall back to its own limits within register 1288 (60 s) and charge the battery from the sun again.
+start: "2026-06-15T10:00:00+02:00"
+duration_s: 5400
+step_s: 10
+house:
+  seed: 7
+  pv: {kwp: 8.0}
+  load: {noise_fraction: 0.05}
+  battery: {capacity_wh: 10000, max_charge_w: 5000, max_discharge_w: 5000, initial_soc_pct: 40}
+  inverter:
+    adapter: kostal_modbus
+    min_soc_pct: 10
+    external_control: 2
+    byte_order: little
+    modbus_scan_s: 10
+clouds:
+  - {at_s: 0, factor: 1.0}
+  - {at_s: 1200, factor: 0.1}
+  - {at_s: 1260, factor: 1.0}
+  - {at_s: 1320, factor: 0.1}
+  - {at_s: 1380, factor: 1.0}
+  - {at_s: 1440, factor: 0.1}
+  - {at_s: 1500, factor: 1.0}
+  - {at_s: 1560, factor: 0.1}
+  - {at_s: 1620, factor: 1.0}
+  - {at_s: 1680, factor: 0.1}
+  - {at_s: 1740, factor: 1.0}
+  - {at_s: 1800, factor: 0.1}
+  - {at_s: 1860, factor: 1.0}
+  - {at_s: 1920, factor: 0.1}
+  - {at_s: 1980, factor: 1.0}
+  - {at_s: 2040, factor: 0.1}
+  - {at_s: 2100, factor: 1.0}
+  - {at_s: 2160, factor: 0.1}
+  - {at_s: 2220, factor: 1.0}
+  - {at_s: 2280, factor: 0.1}
+  - {at_s: 2340, factor: 1.0}
+  - {at_s: 2400, factor: 0.1}
+  - {at_s: 2460, factor: 1.0}
+control:
+  import_limit_w: 12000
+battery:
+  mode: automatic
+  fallback_measured: true
+  heartbeat_s: 20
+  fallback_timeout_s: 60

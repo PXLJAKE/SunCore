@@ -35,7 +35,8 @@ from suncore.core.decisions import Reason
 from suncore.planner import flexmodel as fx
 from suncore.planner import reasons as rk
 from suncore.planner.calm import carry_locks
-from suncore.planner.inputs import PlannerInputs, SocGoal
+from suncore.planner.feed_in import FeedIn, feed_in_slots
+from suncore.planner.inputs import PlannerInputs, ScalarArg, SocGoal
 from suncore.planner.model import BUFFER_KINDS, Economics, Schedule, goal_shortfall_wh
 
 EPS_W: Final = 1.0
@@ -71,6 +72,8 @@ class SlotFacts:
     hold_goal: SocGoal | None
     """The binding evening/user target a lock holds energy for (``None`` = price)."""
     priority_until_pct: float | None
+    feed_in: FeedIn | None = None
+    """The battery leaves the surplus to the grid (``feed_in``)."""
 
 
 def _binding(
@@ -161,9 +164,10 @@ def slot_facts(inputs: PlannerInputs, econ: Economics, schedule: Schedule) -> li
         out.append(SlotFacts(lock, tight, hold, priority))
     locks = [f.discharge_lock for f in out]
     carried = carry_locks(inputs, econ, locks)
+    exports = feed_in_slots(inputs, econ, schedule)
     return [
-        f if f.discharge_lock == lock else replace(f, discharge_lock=lock)
-        for f, lock in zip(out, carried, strict=True)
+        replace(f, discharge_lock=lock, feed_in=feed_in)
+        for f, lock, feed_in in zip(out, carried, exports, strict=True)
     ]
 
 
@@ -208,6 +212,17 @@ def _hold_reason(inputs: PlannerInputs, schedule: Schedule, t: int) -> Reason:
                 },
             )
     return Reason(key=rk.HOLD_FOR_NEXT_DAYS, args={"price": round(price, 4)})
+
+
+def _feed_in_reason(inputs: PlannerInputs, feed_in: FeedIn) -> Reason:
+    args: dict[str, ScalarArg] = {"price": round(feed_in.price, 4)}
+    if feed_in.cause == "value" or feed_in.later_slot is None or feed_in.later_price is None:
+        return Reason(key=rk.FEED_IN_VALUE, args=args)
+    args["later_time"] = _hhmm(inputs.starts[feed_in.later_slot], inputs.tz)
+    if feed_in.cause == "limit":
+        return Reason(key=rk.FEED_IN_LIMIT, args=args)
+    args["later_price"] = round(feed_in.later_price, 4)
+    return Reason(key=rk.FEED_IN_PRICE, args=args)
 
 
 def grid_charge_end(schedule: Schedule, t: int) -> int:
@@ -295,6 +310,8 @@ def interval_reasons(  # noqa: PLR0912, PLR0915 - one branch per rule of the mod
         )
     elif battery is not None and econ.deficit_w[t] > EPS_W:
         out.append(Reason(key=rk.AT_RESERVE, args={"soc_pct": _pct(inputs, prev)}))
+    if fact.feed_in is not None:
+        out.append(_feed_in_reason(inputs, fact.feed_in))
     if schedule.pv_charge_w[t] > EPS_W:
         out.append(
             Reason(

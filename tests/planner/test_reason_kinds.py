@@ -68,6 +68,9 @@ def test_actions_are_what_the_plan_of_phase_8_names() -> None:
     device, limiting export, a target charge. Changing this list changes what users are told
     SunCore is about to do, so it is pinned here."""
     assert sorted(ACTION_KEYS) == [
+        "planner.battery.feed_in_limit",
+        "planner.battery.feed_in_price",
+        "planner.battery.feed_in_value",
         "planner.battery.grid_charge",
         "planner.battery.hold_for_evening",
         "planner.battery.hold_for_expected_price",

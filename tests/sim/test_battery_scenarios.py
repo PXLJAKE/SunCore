@@ -138,6 +138,30 @@ def test_a_dead_suncore_falls_back_within_the_timer(
     assert not [w for w in inverter.log.writes if w[0] > crash + timedelta(seconds=30)]
 
 
+# --- modbus_feed_in --------------------------------------------------------------------------
+
+
+def test_the_sun_goes_to_the_grid_while_planned_and_into_the_battery_after_a_crash() -> None:
+    lock = rolling_plan(lambda _now: BatteryBand(charge_lock=True))
+    result, runner, _ = asyncio.run(play("modbus_feed_in", lock, actions={3600: _crash}))
+    start = runner.scenario.start
+    accepted = battery_actions(runner, DecisionKind.ACCEPTED)
+    assert accepted, [keys(d) for d in runner.battery_decisions()][:5]
+    assert {str(d.intent.action) for d in accepted} == {str(BatteryAction(max_charge_w=0))}
+    held = [
+        s for s in result.steps if start + timedelta(minutes=10) <= s.t < start + timedelta(hours=1)
+    ]
+    assert all(s.battery_w < 50 for s in held)  # never charging, also between the clouds
+    clear = [s for s in held if not 1200 <= (s.t - start).total_seconds() < 2520]
+    assert all(s.grid_w < -500 for s in clear)
+    assert min(s.battery_w for s in held) < -50  # the lock does not keep it from the house
+    assert len(accepted) == 1  # passing clouds switch nothing
+    # Without SunCore the inverter's own limits come back and the sun charges the battery.
+    after = [s for s in result.steps if s.t > start + timedelta(hours=1, minutes=3)]
+    assert after
+    assert all(s.battery_w > 500 for s in after)
+
+
 # --- battery_reserve_drift -----------------------------------------------------------------------
 
 

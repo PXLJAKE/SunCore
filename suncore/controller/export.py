@@ -66,6 +66,9 @@ from suncore.core.inverter import (
 )
 from suncore.core.signals import Quality
 
+NEAR_LIMIT_W: Final = 100.0
+"""An export this close to its limit counts as held down by it."""
+
 
 @dataclass(frozen=True, slots=True)
 class ExportControlSettings:
@@ -151,6 +154,14 @@ def export_over_limit(flows: FlowSnapshot | None, grid: GridInputs) -> bool:
     live = _live(flows)
     limit = grid.export_limit_w
     return live is not None and limit is not None and live.export_w > limit + EXPORT_TOLERANCE_W
+
+
+def export_near_limit(flows: FlowSnapshot | None, grid: GridInputs) -> bool:
+    """The export is at its limit: an inverter that keeps the limit by itself never goes above it,
+    so SunCore's charge cap has to go before PV is curtailed."""
+    live = _live(flows)
+    limit = grid.export_limit_w
+    return live is not None and limit is not None and live.export_w >= limit - NEAR_LIMIT_W
 
 
 def lift_battery_charge_cap(
@@ -399,6 +410,7 @@ __all__ = [
     "ExportControlSettings",
     "ExportView",
     "absorb_headroom_w",
+    "export_near_limit",
     "export_over_limit",
     "lift_battery_charge_cap",
     "needed_limit_w",
