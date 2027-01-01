@@ -103,10 +103,23 @@ export interface TargetLines {
   eveningPct: number | null;
 }
 
-export function targetLines(risk: RiskView | null): TargetLines {
+const EVENING_LIMITED = 'planner.battery.evening_limited';
+
+/**
+ * The evening target the plan works with: when the sun does not reach the derived one, the plan
+ * says so (`evening_limited`) and the line shows what it expects, or nothing at all.
+ */
+export function targetLines(
+  risk: RiskView | null,
+  intervals: readonly PlanInterval[] = [],
+): TargetLines {
+  const limited = intervals
+    .flatMap((i) => i.reasons ?? [])
+    .find((r) => r.key === EVENING_LIMITED)?.args;
+  const reached = limited?.level === 'none' ? null : Number(limited?.soc_pct);
   return {
     morningPct: risk?.morning_buffer?.soc_pct ?? null,
-    eveningPct: risk?.evening_target?.soc_pct ?? null,
+    eveningPct: limited ? reached : (risk?.evening_target?.soc_pct ?? null),
   };
 }
 

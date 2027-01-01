@@ -59,7 +59,10 @@ The **Plan** view shows a chart of the next 24 or 48 hours (solar with its P10 t
 house load, battery power, grid import and export, the planned charge with the morning buffer
 and evening target as lines, and the import and export price), the planner's status (last run,
 trigger, next run, failures), **The plan right now** and **Planned next** with **Why?**, a table
-version of the chart for screen readers and the panel **Forecasts and accuracy**. The plan is a
+version of the chart for screen readers and the panel **Forecasts and accuracy**. Above the chart
+stands what is still to be expected today and whether SunCore intervenes. **What do the terms
+mean?** explains reserve, evening target, morning buffer and risk level with the value that applies
+now. The plan is a
 plan, not a switching command: every device still follows its own operating mode.
 
 ## 2. Forecasts
@@ -267,7 +270,9 @@ large the buffers are: more uncertainty, bigger buffer.
   (the 48-hour horizon shows it), at the chosen risk level, up to your maximum charge. It is
   never below your own target. It only decides whether the battery or the consumers get the
   **surplus**. Whether energy is held back or bought is a matter of price, and on a fixed price
-  the battery simply serves the house. Exception: the strategy "as full as possible".
+  the battery simply serves the house. Exception: the strategy "as full as possible". When the
+  sun is not enough for the evening target, the plan says so in one sentence and draws the level
+  it can reach. This is no warning: there is nothing you need to do.
 - **Your target.** The goal **Have the battery at a target charge by a time** (step 8) is a
   **floor**: the plan keeps the battery at least at that charge at that time, and the real-time
   controller keeps the battery first while it is below. The plan can ask for more, never less.
@@ -707,9 +712,10 @@ measurements.
 - **"The battery's state of charge is unknown: the battery is left out of the plan"**, **"No
   solar forecast"**, **"No load forecast yet"**. Fix the entity or add a forecast source (step 4);
   the plan names every missing input.
-- **A target "cannot be reached".** The plan says "Evening target of 70 % at 18:00 cannot be
-  reached: the plan expects 55 %": the day offers too little energy at your risk level, or your
-  limits (maximum charge power, import limit) are too tight.
+- **Your target "cannot be reached".** The plan says "Your target of 70 % at 18:00 cannot be
+  reached: the plan expects 55 %" and names the cause: the sun is not enough, and charging from the
+  grid is off or limited by price, times or power. Lower the target or allow grid charging. Only a
+  target you set yourself is reported like this.
 - **The battery card says "Paused: …".** Battery control is paused for a reason (frozen
   reading, stale inputs, a failed release, three failed writes). The reason names it; it
   resumes after the values are plausible again.

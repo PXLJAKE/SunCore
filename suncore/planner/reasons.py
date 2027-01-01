@@ -56,6 +56,11 @@ BATTERY_FULL: Final = "planner.battery.full"
 PREFER_FULL: Final = "planner.battery.prefer_full"
 USER_TARGET: Final = "planner.battery.user_target"
 TARGET_SHORTFALL: Final = "planner.battery.target_shortfall"
+"""Only for a target the user set; a derived one that is out of reach says so in
+:data:`EVENING_LIMITED` and is no warning (Phase 8, 4.4)."""
+SHORTFALL_CAUSE: Final = "planner.battery.shortfall_cause"
+"""Why the user's target is out of reach, next to :data:`TARGET_SHORTFALL`."""
+EVENING_LIMITED: Final = "planner.battery.evening_limited"
 DEVICE_SURPLUS: Final = "planner.device.surplus"
 DEVICE_THROTTLED: Final = "planner.device.throttled"
 EXPORT_NEGATIVE_PRICE_AVOIDED: Final = "planner.export.negative_price_avoided"
@@ -125,10 +130,12 @@ STATE_KEYS: Final = frozenset(
         AT_RESERVE,
         CHARGE_SURPLUS,
         DISCHARGE_HOUSE,
+        EVENING_LIMITED,
         EVENING_TARGET,
         BATTERY_FULL,
         MORNING_BUFFER,
         PREFER_FULL,
+        SHORTFALL_CAUSE,
         TARGET_SHORTFALL,
         EV_NEED_UNKNOWN,
         EV_NOT_CONNECTED,

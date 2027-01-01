@@ -17,7 +17,7 @@
   import type { IconName } from './lib/ui/icons';
   import Now from './lib/views/Now.svelte';
 
-  /** Setup and settings show the template roles: their texts come with the view. Without them
+  /** The lazy views bring the texts only they show (`scripts/role-texts.mjs`). Without them
    * (load failed) the view still opens. */
   function withRoleTexts<T>(view: Promise<T>): Promise<T> {
     // untrack: a language change loads its texts itself and must not mount the view again.
@@ -72,9 +72,12 @@
     // The emergency stop must show even before the first live snapshot.
     void control.refresh();
     live.start();
+    // The start page does not need the late texts, but an answer of the backend may.
+    const late = setTimeout(() => void loadRoleTexts().catch(() => undefined), 3000);
     return () => {
       stopRouter();
       live.stop();
+      clearTimeout(late);
     };
   });
 
@@ -186,19 +189,19 @@
       <view.default />
     {/await}
   {:else if router.route === 'plan'}
-    {#await import('./lib/views/Plan.svelte') then view}
+    {#await withRoleTexts(import('./lib/views/Plan.svelte')) then view}
       <view.default />
     {/await}
   {:else if router.route === 'history'}
-    {#await import('./lib/views/History.svelte') then view}
+    {#await withRoleTexts(import('./lib/views/History.svelte')) then view}
       <view.default />
     {/await}
   {:else if router.route === 'whatif'}
-    {#await import('./lib/views/WhatIf.svelte') then view}
+    {#await withRoleTexts(import('./lib/views/WhatIf.svelte')) then view}
       <view.default />
     {/await}
   {:else if router.route === 'decisions'}
-    {#await import('./lib/views/Decisions.svelte') then view}
+    {#await withRoleTexts(import('./lib/views/Decisions.svelte')) then view}
       <view.default />
     {/await}
   {:else}

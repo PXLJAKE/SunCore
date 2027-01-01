@@ -51,6 +51,15 @@ Asked for before any device leaves shadow mode. No hardware was written.
   are not affected. Limits: nobody watches while SunCore stays shut down, and a charge the user starts
   in those two minutes with exactly the same power is switched off once.
 
+## Honest evening target, day line, terms (PR 8-D)
+
+- A derived evening target the sun does not reach is the state `planner.battery.evening_limited`
+  (from a gap of 5 points), not a warning; `target_shortfall` is only for the user's own target and
+  comes with `shortfall_cause`. The chart draws the level the plan expects.
+- Plan view: the rest of the day in three sentences (`plan/outlook.ts`) and the terms with their
+  current values (`PlanTerms.svelte`).
+- The texts of the lazy views left the first paint (`scripts/role-texts.mjs`): 129.9 to 120.3 kB.
+
 ## Price forecast (ADR-0028, one PR)
 
 - Optional expert parameter `tariff.import.forecast_entity` (EPEX Predictor or the same shape).
