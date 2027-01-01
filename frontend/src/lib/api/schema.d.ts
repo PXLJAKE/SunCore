@@ -2036,6 +2036,11 @@ export interface components {
              */
             charge_from_surplus: boolean;
             /**
+             * Charge Lock
+             * @default false
+             */
+            charge_lock: boolean;
+            /**
              * Discharge Lock
              * @default false
              */
@@ -6007,6 +6012,7 @@ export interface components {
             /**
              * @default {
              *       "charge_from_surplus": true,
+             *       "charge_lock": false,
              *       "discharge_lock": false
              *     }
              */

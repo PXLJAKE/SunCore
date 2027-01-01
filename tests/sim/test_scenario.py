@@ -44,6 +44,7 @@ BUNDLED = [
     "kostal_rest_reserve",
     "kostal_setpoint_manual_charge",
     "manual_override",
+    "modbus_feed_in",
     "modbus_heartbeat_lost",
     "negative_price_curtail",
     "negative_prices",

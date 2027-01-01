@@ -380,7 +380,7 @@ def execute_slot(
                 max_d = min(max_d, max(0.0, -band.min_power_w))
             if band.discharge_lock:
                 max_d = 0.0
-            from_surplus = band.charge_from_surplus
+            from_surplus = band.charge_from_surplus and not band.charge_lock
             grid_allowed = band.grid_charge_max_w or 0.0
         floor, ceiling = min(floor, energy), max(ceiling, energy)
         room_w = max(0.0, ceiling - energy) / (dt_h * eta_c)

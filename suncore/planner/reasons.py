@@ -51,6 +51,9 @@ HOLD_FOR_EVENING: Final = "planner.battery.hold_for_evening"
 HOLD_FOR_PRICE: Final = "planner.battery.hold_for_price"
 HOLD_FOR_EXPECTED_PRICE: Final = "planner.battery.hold_for_expected_price"
 HOLD_FOR_NEXT_DAYS: Final = "planner.battery.hold_for_next_days"
+FEED_IN_PRICE: Final = "planner.battery.feed_in_price"
+FEED_IN_LIMIT: Final = "planner.battery.feed_in_limit"
+FEED_IN_VALUE: Final = "planner.battery.feed_in_value"
 AT_RESERVE: Final = "planner.battery.at_reserve"
 BATTERY_FULL: Final = "planner.battery.full"
 PREFER_FULL: Final = "planner.battery.prefer_full"
@@ -112,6 +115,9 @@ ACTION_KEYS: Final = frozenset(
         HOLD_FOR_PRICE,
         HOLD_FOR_EXPECTED_PRICE,
         HOLD_FOR_NEXT_DAYS,
+        FEED_IN_PRICE,
+        FEED_IN_LIMIT,
+        FEED_IN_VALUE,
         USER_TARGET,
         ONE_OFF_TARGET,
         ONE_OFF_HOLD,

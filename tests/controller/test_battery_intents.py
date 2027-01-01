@@ -591,3 +591,76 @@ def test_the_battery_keeps_helping_while_a_load_cycles() -> None:
     again = _at_limit(p, T0 + timedelta(seconds=1810), 700, None, discharge_lock=True)
     assert again is not None
     assert again.action == BatteryAction(max_discharge_w=0)
+
+
+def test_a_charge_lock_caps_charging_only_where_the_adapter_can() -> None:
+    intent = BatteryIntents().step(T0, plan(charge_lock=True), inputs(), 42)
+    assert intent is not None
+    assert intent.action == BatteryAction(max_charge_w=0)
+    p = BatteryIntents()
+    rest = inputs(capabilities=REST_CAPS, ranges=REST_RANGES)
+    assert p.step(T0, plan(charge_lock=True), rest, 42) is None
+    assert keys(p) == ["controller.battery.charge_lock_unsupported"]
+    for soc in (None, 14.9):  # unknown or below the reserve: the battery charges
+        assert BatteryIntents().step(T0, plan(charge_lock=True), inputs(), soc) is None
+
+
+def test_a_charge_lock_ends_with_its_plan_and_gives_way_to_the_discharge_lock() -> None:
+    held = inputs(held=BatteryAction(max_charge_w=0), under_control=True)
+    released = BatteryIntents().step(T0, plan(), held, 42)
+    assert released is not None
+    assert isinstance(released.action, ReleaseAction)
+    both = BatteryIntents().step(T0, plan(charge_lock=True, discharge_lock=True), inputs(), 42)
+    assert both is not None
+    assert both.action == BatteryAction(max_discharge_w=0)
+
+
+def test_a_charge_lock_lifted_for_the_export_limit_stays_off_until_the_plan_ends_it() -> None:
+    p = BatteryIntents()
+    held = inputs(held=BatteryAction(max_charge_w=0), under_control=True)
+    lifted = p.step(T0, plan(charge_lock=True), held, 42, export_over_limit=True)
+    assert lifted is not None
+    assert isinstance(lifted.action, ReleaseAction)
+    p.report(decide(lifted, DecisionKind.ACCEPTED))
+    cap = BatteryAction(max_charge_w=0)
+    for minute, lock, expected in (
+        (2, True, None),
+        (14, True, None),
+        (16, False, None),
+        (17, True, cap),
+    ):
+        at = T0 + timedelta(minutes=minute)
+        intent = p.step(at, plan(at, charge_lock=lock), inputs(), 42)
+        assert (None if intent is None else intent.action) == expected
+
+
+def test_a_charge_lock_at_the_edge_of_the_reserve_does_not_flap() -> None:
+    p = BatteryIntents()
+    held: BatteryAction | None = None
+    sent = 0
+    for minute in range(30):
+        at = T0 + timedelta(minutes=minute)
+        now = inputs(held=held, under_control=held is not None)
+        intent = p.step(at, plan(at, charge_lock=True), now, 15.0 - 0.1 * (minute % 2))
+        if intent is None:
+            continue
+        sent += 1
+        held = intent.action if isinstance(intent.action, BatteryAction) else None
+        p.report(decide(intent, DecisionKind.ACCEPTED))
+    assert sent <= 6  # a lock and its release per ten minutes at most
+
+
+def test_a_plan_that_changes_its_mind_does_not_make_the_charge_lock_flap() -> None:
+    p = BatteryIntents()
+    held: BatteryAction | None = None
+    locks = 0
+    for minute in range(60):
+        at = T0 + timedelta(minutes=minute)
+        now = inputs(held=held, under_control=held is not None)
+        intent = p.step(at, plan(at, charge_lock=minute % 4 < 2), now, 60)
+        if intent is None:
+            continue
+        held = intent.action if isinstance(intent.action, BatteryAction) else None
+        locks += held is not None
+        p.report(decide(intent, DecisionKind.ACCEPTED))
+    assert locks <= 6

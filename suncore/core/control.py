@@ -349,6 +349,9 @@ class BatteryBand(_Frozen):
     the house draws from the grid (hold for the evening target or a later price peak).
     Only a plan interval with this flag allows a discharge lock (invariant B4, WP10);
     until then the controller ignores it."""
+    charge_lock: bool = False
+    """ADR-0031: the plan exports the PV surplus of this interval although the battery has room.
+    Only a plan interval with this flag allows SunCore to cap charging (invariant B10)."""
 
     @model_validator(mode="after")
     def _ordered(self) -> Self:

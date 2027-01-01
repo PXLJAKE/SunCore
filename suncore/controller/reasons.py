@@ -49,6 +49,8 @@ BATTERY_RELEASE: Final = "controller.battery.release"
 BATTERY_GRID_CHARGE_UNSUPPORTED: Final = "controller.battery.grid_charge_unsupported"
 BATTERY_DISCHARGE_LOCK_UNSUPPORTED: Final = "controller.battery.discharge_lock_unsupported"
 BATTERY_LOCK_WAITS: Final = "controller.battery.lock_waits"
+BATTERY_CHARGE_LOCK: Final = "controller.battery.charge_lock"
+BATTERY_CHARGE_LOCK_UNSUPPORTED: Final = "controller.battery.charge_lock_unsupported"
 BATTERY_NO_PLAN: Final = "controller.battery.no_plan"
 BATTERY_BLOCKED: Final = "controller.battery.blocked"
 # ADR-0024: the user's manual charge.
@@ -204,6 +206,8 @@ ALL_KEYS: Final[tuple[str, ...]] = (
     BATTERY_GRID_CHARGE_UNSUPPORTED,
     BATTERY_DISCHARGE_LOCK_UNSUPPORTED,
     BATTERY_LOCK_WAITS,
+    BATTERY_CHARGE_LOCK,
+    BATTERY_CHARGE_LOCK_UNSUPPORTED,
     BATTERY_NO_PLAN,
     BATTERY_BLOCKED,
     BATTERY_MANUAL_CHARGE,

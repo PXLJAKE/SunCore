@@ -160,9 +160,11 @@
         {#if d.intent.action.kind === 'battery' && iv.battery}
           <p>
             {iv.battery.discharge_lock ? t('why.battery.lock') : t('why.battery.free')}
-            · {iv.battery.charge_from_surplus
-              ? t('why.battery.surplus_on')
-              : t('why.battery.surplus_off')}
+            · {iv.battery.charge_lock
+              ? t('why.battery.charge_lock')
+              : iv.battery.charge_from_surplus
+                ? t('why.battery.surplus_on')
+                : t('why.battery.surplus_off')}
             {#if iv.battery.grid_charge_max_w}· {t('why.battery.grid_charge', {
                 power: tPower(iv.battery.grid_charge_max_w),
               })}{/if}

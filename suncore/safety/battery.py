@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Battery invariants B1-B9 (ADR-0013) as pure functions, and the battery actuator protocol.
+"""Battery invariants B1-B10 (ADR-0013, ADR-0031) as pure functions, and the actuator protocol.
 
 The battery is the first asset SunCore writes to that can **cause grid import on purpose**
 (planned grid charging, a discharge lock) and that guards energy the user relies on (the
@@ -47,9 +47,15 @@ from suncore.core.battery import (
 )
 from suncore.core.control import PLAN_FRESH_INTERVALS, BatteryBand, Plan, battery_band_now
 from suncore.core.decisions import Action, Reason
+from suncore.core.grid import GridState
 from suncore.core.signals import Quality
 from suncore.safety.actuator import Actuator
-from suncore.safety.grid import NO_GRID_SAFETY, GridSafety, check_battery_grid
+from suncore.safety.grid import (
+    NO_GRID_SAFETY,
+    REASON_ISLAND_BATTERY,
+    GridSafety,
+    check_battery_grid,
+)
 
 POWER_TOLERANCE_W: Final = 1.0
 """Read-back and bound tolerance for battery powers (the adapters write whole watts)."""
@@ -573,6 +579,24 @@ def check_discharge_lock(ctx: BatteryContext) -> Reason | None:
     return None
 
 
+def check_charge_lock(ctx: BatteryContext) -> Reason | None:
+    """B10 (ADR-0031): SunCore caps charging only while a fresh plan interval carries
+    ``charge_lock``, never below the reserve or with an unknown SoC, and not in island operation
+    (the sun then has nowhere else to go). A forced grid charge brings its own power."""
+    if ctx.requested.max_charge_w is None or (ctx.requested.grid_charge_w or 0.0) > 0:
+        return None
+    if ctx.grid.grid_state is GridState.ISLAND:
+        return REASON_ISLAND_BATTERY
+    if ctx.band is None or not ctx.band.charge_lock:
+        return Reason(key="safety.battery_unplanned_charge_lock")
+    if not ctx.plan_fresh:
+        return Reason(key="safety.battery_plan_stale")
+    soc, reserve = ctx.live.soc_pct, ctx.reserve_pct
+    if soc is None or reserve is None or soc < reserve - SOC_TOLERANCE_PCT:
+        return Reason(key="safety.battery_charge_lock_reserve")
+    return None
+
+
 def check_import_limit(ctx: BatteryContext) -> Reason | None:
     """B5: the site import limit holds for every battery action that can cause import."""
     if not can_cause_import(ctx) or ctx.import_limit_w is None:
@@ -604,13 +628,14 @@ STATE_CHECKS: Final = (
     check_ranges,
     check_grid_charge,
     check_discharge_lock,
+    check_charge_lock,
     check_import_limit,
 )
-"""B1-B6 and B9: judged for every intent and re-judged for the lease every tick."""
+"""B1-B6, B9 and B10: judged for every intent and re-judged for the lease every tick."""
 
 
 def evaluate_battery(ctx: BatteryContext) -> tuple[Reason, ...]:
-    """Every violated battery invariant (B1-B6, B9), in check order; empty = may be written.
+    """Every violated battery invariant (B1-B6, B9, B10), in check order; empty = may be written.
 
     The write rate, write-on-change (B7) and the watchdog (B8) are judged by the gate, which
     owns the runtime and the observed state.
@@ -809,6 +834,7 @@ __all__ = [
     "added_import_w",
     "can_cause_import",
     "check_capabilities",
+    "check_charge_lock",
     "check_discharge_lock",
     "check_grid_charge",
     "check_grid_situation",

@@ -25,6 +25,7 @@ from suncore.core.battery import (
     resolve_battery_action,
 )
 from suncore.core.control import BatteryBand, Plan, PlanInterval
+from suncore.core.grid import GridState
 from suncore.core.tariff import WeeklySchedule
 from suncore.safety.battery import (
     BatteryContext,
@@ -41,6 +42,7 @@ from suncore.safety.battery import (
     same_state,
     user_changed_fields,
 )
+from suncore.safety.grid import GridSafety
 
 NOW = datetime(2026, 10, 24, 2, 0, tzinfo=UTC)
 ALL_CAPS = frozenset(BatteryCapability)
@@ -113,6 +115,7 @@ def bands(draw: st.DrawFn) -> BatteryBand | None:
         discharge_lock=rarely(draw, st.just(False), st.just(True)),
         min_soc_pct=None,
         max_soc_pct=max_soc,
+        charge_lock=rarely(draw, st.just(False), st.just(True)),
     )
 
 
@@ -327,6 +330,43 @@ def test_without_a_model_nothing_passes(ctx: BatteryContext) -> None:
 # --- examples ---------------------------------------------------------------------------------
 
 
+@given(ctx=contexts(baseline=True))
+@settings(max_examples=300)
+def test_b10_charging_is_capped_only_by_a_fresh_planned_charge_lock(ctx: BatteryContext) -> None:
+    """Never on SunCore's own account, below the reserve or with an unknown level."""
+    if not accepted(ctx) or ctx.requested.max_charge_w is None or ctx.requested.grid_charge_w:
+        return
+    assert ctx.plan_fresh
+    assert ctx.band is not None
+    assert ctx.band.charge_lock
+    assert ctx.live.soc_pct is not None
+    assert ctx.reserve_pct is not None
+    assert ctx.live.soc_pct >= ctx.reserve_pct - 0.02
+
+
+@pytest.mark.parametrize(
+    ("change", "key"),
+    [
+        ({"band": BatteryBand()}, "safety.battery_unplanned_charge_lock"),
+        ({"band": None}, "safety.battery_unplanned_charge_lock"),
+        ({"plan_fresh": False}, "safety.battery_plan_stale"),
+        (
+            {"live": BatteryLive(soc_pct=14, grid_w=0, battery_w=0)},
+            "safety.battery_charge_lock_reserve",
+        ),
+        (
+            {"live": BatteryLive(soc_pct=None, grid_w=0, battery_w=0)},
+            "safety.battery_charge_lock_reserve",
+        ),
+        ({"grid": GridSafety(grid_state=GridState.ISLAND)}, "safety.island_battery"),
+    ],
+)
+def test_charge_lock_rejections(change: dict[str, Any], key: str) -> None:
+    lock = {"requested": BatteryAction(max_charge_w=0), "band": BatteryBand(charge_lock=True)}
+    assert keys(_ctx(**lock)) == []
+    assert keys(_ctx(**{**lock, **change})) == [key]
+
+
 def _model() -> BatteryModel:
     return BatteryModel(capacity_wh=10_000, max_charge_w=5000, max_discharge_w=5000)
 
@@ -351,7 +391,7 @@ def _ctx(**kw: Any) -> BatteryContext:
         "model": _model(),
         "reserve_pct": 15.0,
         "live": BatteryLive(soc_pct=40, grid_w=600, battery_w=0),
-        "band": BatteryBand(grid_charge_max_w=3000, discharge_lock=True),
+        "band": BatteryBand(grid_charge_max_w=3000, discharge_lock=True, charge_lock=True),
         "plan_fresh": True,
         "policy": GridChargePolicy(enabled=True, max_price=0.20),
         "import_price": 0.15,

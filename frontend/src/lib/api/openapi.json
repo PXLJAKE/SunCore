@@ -853,6 +853,11 @@
             "title": "Charge From Surplus",
             "type": "boolean"
           },
+          "charge_lock": {
+            "default": false,
+            "title": "Charge Lock",
+            "type": "boolean"
+          },
           "discharge_lock": {
             "default": false,
             "title": "Discharge Lock",
@@ -11551,6 +11556,7 @@
             ],
             "default": {
               "charge_from_surplus": true,
+              "charge_lock": false,
               "discharge_lock": false
             }
           },

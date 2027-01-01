@@ -16,6 +16,7 @@ from suncore.controller.export import (
     ExportControlInputs,
     ExportControlSettings,
     absorb_headroom_w,
+    export_near_limit,
     export_over_limit,
     lift_battery_charge_cap,
     needed_limit_w,
@@ -101,6 +102,15 @@ def test_export_over_limit_uses_ok_readings_only() -> None:
     assert not export_over_limit(site(500.0, quality=Quality.STALE), ZERO_GRID)
     assert not export_over_limit(site(0.5), ZERO_GRID)
     assert not export_over_limit(site(500.0), GridInputs())
+
+
+def test_an_inverter_that_keeps_the_limit_itself_counts_as_at_the_limit() -> None:
+    limit = GridInputs(export_limit_w=5000.0)
+    assert export_near_limit(site(4990.0), limit)
+    assert not export_over_limit(site(4990.0), limit)
+    assert not export_near_limit(site(4500.0), limit)
+    assert not export_near_limit(site(4990.0, quality=Quality.STALE), limit)
+    assert not export_near_limit(site(4990.0), GridInputs())
 
 
 def test_chain_step_2_lifts_only_suncores_own_charge_cap() -> None:
