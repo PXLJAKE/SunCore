@@ -197,7 +197,7 @@ def test_read_only_flex_views_are_announced_per_device_kind() -> None:
     site = payloads[f"suncore_{IID}"]["cmps"]
     assert {"month_peak", "grid_state", "para14a_active", "island"} <= set(site)
     battery = payloads[f"suncore_{IID}_battery"]["cmps"]
-    assert set(battery) == {"battery_action", "battery_lease"}
+    assert set(battery) == {"battery_action", "battery_lease", "battery_savings_today"}
 
 
 def test_flex_state_payloads_are_rendered_text() -> None:

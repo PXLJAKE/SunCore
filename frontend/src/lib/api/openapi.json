@@ -2795,6 +2795,28 @@
             ],
             "title": "Pv Contribution"
           },
+          "savings_battery": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Savings Battery"
+          },
+          "savings_total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Savings Total"
+          },
           "savings_vs_no_pv": {
             "anyOf": [
               {
@@ -2816,6 +2838,39 @@
               }
             ],
             "title": "Savings Vs Pv Only"
+          },
+          "stored_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stored Value"
+          },
+          "stored_wh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stored Wh"
+          },
+          "wear_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wear Cost"
           }
         },
         "required": [
@@ -2828,7 +2883,12 @@
           "baseline_pv_only_cost",
           "savings_vs_no_pv",
           "savings_vs_pv_only",
-          "pv_contribution"
+          "pv_contribution",
+          "stored_wh",
+          "stored_value",
+          "savings_total",
+          "savings_battery",
+          "wear_cost"
         ],
         "title": "CostOut",
         "type": "object"

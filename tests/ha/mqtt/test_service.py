@@ -186,6 +186,20 @@ async def test_changed_values_are_published_on_change_only(harness: Harness) -> 
     assert len(harness.broker.messages(topic)) == 2
 
 
+async def test_a_value_that_is_gone_becomes_unknown_an_absent_one_stays(harness: Harness) -> None:
+    await harness.connected()
+    topic = f"suncore/{harness.iid}/mode/state"
+    await harness.broker.wait_for(lambda: topic in harness.broker.retained)
+    before = harness.broker.messages(topic)[-1].payload
+    del harness.source.data["mode"]
+    harness.service.refresh()
+    await asyncio.sleep(0.2)
+    assert harness.broker.messages(topic)[-1].payload == before
+    harness.source.data["mode"] = None
+    harness.service.refresh()
+    await harness.broker.wait_for(lambda: harness.broker.messages(topic)[-1].payload == b"None")
+
+
 async def test_events_are_published_to_the_event_topic_not_retained(harness: Harness) -> None:
     await harness.connected()
     iid = harness.iid

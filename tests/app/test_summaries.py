@@ -21,8 +21,15 @@ from suncore.app.summaries import (
     record_accuracy_days,
     tariff_fingerprint,
 )
+from suncore.core.battery import BatteryModel
 from suncore.core.config import ExportTariff, ImportTariff, TariffConfig
-from suncore.core.measurements import SITE_BATTERY_W, SITE_GRID_W, SITE_HOUSE_W, SITE_PV_W
+from suncore.core.measurements import (
+    SITE_BATTERY_W,
+    SITE_GRID_W,
+    SITE_HOUSE_W,
+    SITE_PV_W,
+    SITE_SOC_PCT,
+)
 from suncore.core.series import PriceSeries, QuantileSeries, SeriesUnit, TimeSeries
 from suncore.core.site import BatteryConfig, EntityRef, GridConfig, SiteConfig
 from suncore.storage import open_timeseries
@@ -458,3 +465,80 @@ async def test_a_failing_accuracy_source_does_not_stop_the_others(
         r.source_id
         for r in await store.accuracy_days.between(date(2026, 11, 1), date(2026, 11, 30))
     } == {"a"}
+
+
+# --- what the battery holds and wears (ADR-0026) ----------------------------------------------
+
+
+def battery() -> BatteryModel:
+    return BatteryModel(
+        capacity_wh=10_000,
+        max_charge_w=5000,
+        max_discharge_w=5000,
+        reserve_pct=10,
+        degradation_cost_per_kwh=0.04,
+    )
+
+
+async def put_soc(store: TimeseriesStore, day: date, first: float, last: float) -> None:
+    bucket = local_day_bucket(day, BERLIN)
+    count = round(bucket.duration / Q)
+    step = (last - first) / (count - 1)
+    values: list[float | None] = [first + i * step for i in range(count)]
+    await store.store_quarter_hours(SITE_SOC_PCT, ts(bucket.start, values, SeriesUnit.PERCENT))
+
+
+async def test_the_energy_left_in_the_battery_belongs_to_the_day_that_paid_for_it(
+    store: TimeseriesStore,
+) -> None:
+    """Day one charges 12 kWh from the grid, day two uses them: neither a loss nor a gain day."""
+    one, two = date(2026, 11, 10), date(2026, 11, 11)
+    await fill_day(store, one, pv=0, grid=1000, house=500, battery=500, price=0.20)
+    await fill_day(store, two, pv=0, grid=0, house=500, battery=-500, price=0.20)
+    await put_soc(store, one, 10.0, 90.0)
+    await put_soc(store, two, 90.0, 10.0)
+    job = DaySummaryJob(store, clock_at(datetime(2026, 11, 12, 3, tzinfo=BERLIN)))
+    await job.compute_range(one, two, context(has_battery=True, battery=battery()))
+    first, second = await store.day_summaries.between(one, two)
+    assert first.stored_wh == pytest.approx(8000)
+    assert second.stored_wh == pytest.approx(-8000)
+    assert first.stored_price == pytest.approx(0.20 * 0.95)
+    assert first.wear_cost == pytest.approx(12 / 2 * 0.04)
+    assert first.savings_vs_pv_only == pytest.approx(-12 * 0.20)
+    assert first.savings_battery == pytest.approx(-12 * 0.20 + 8 * 0.19)
+    assert second.savings_battery == pytest.approx(12 * 0.20 - 8 * 0.19)
+
+
+async def test_frozen_days_get_the_battery_columns_once_and_keep_their_cost(
+    store: TimeseriesStore,
+) -> None:
+    day = date(2026, 11, 10)
+    await fill_day(store, day)
+    job = DaySummaryJob(store, clock_at(datetime(2026, 11, 11, 3, tzinfo=BERLIN)))
+    await job.compute_range(day, day, context())
+    before = await store.day_summaries.get(day)
+    assert before is not None
+    assert before.stored_wh is None
+    await put_soc(store, day, 20.0, 50.0)
+    after_change = context(has_battery=True, battery=battery(), tariff_fingerprint="fp2")
+    await job.compute_range(day, day, after_change)
+    filled = await store.day_summaries.get(day)
+    assert filled is not None
+    assert filled.stored_wh == pytest.approx(3000)
+    assert (filled.cost_net, filled.tariff_fingerprint) == (before.cost_net, "fp1")
+    await job.compute_range(
+        day,
+        day,
+        context(has_battery=True, battery=battery().model_copy(update={"capacity_wh": 20_000})),
+    )
+    assert await store.day_summaries.get(day) == filled
+
+
+async def test_without_a_charge_level_the_saving_is_the_bill_alone(store: TimeseriesStore) -> None:
+    day = date(2026, 11, 10)
+    await fill_day(store, day, battery=100.0)
+    job = DaySummaryJob(store, clock_at(datetime(2026, 11, 11, 3, tzinfo=BERLIN)))
+    row = await job.preview(day, context(has_battery=True, battery=battery()))
+    assert row is not None
+    assert row.stored_wh is None
+    assert row.savings_battery == row.savings_vs_pv_only

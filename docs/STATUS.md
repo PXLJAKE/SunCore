@@ -26,6 +26,12 @@ sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
 - `UNVERIFIED` on hardware. The battery strategies now each have one honest sentence in step 5;
   `target_by_time` behaves like self-consumption (the goal of step 8 binds with every strategy).
 
+## Honest savings (2027-01-01, after the trial)
+
+- ADR-0026: `day_summary` (timeseries.db schema 4) keeps the change of the stored energy and the
+  wear; history and HA show the battery's share apart from the PV. New HA sensor
+  `battery_savings_today`; day values without data are "unknown" instead of the last figure.
+
 ## Sensor pickers (2027-01-01, maintainer findings)
 
 - Energy counters may report Wh, kWh or MWh (`Unit.MWH` is new); the picker shows the value in kWh

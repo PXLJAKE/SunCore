@@ -54,7 +54,8 @@ prüfen, hängen deshalb an der Sprache. Nimm stattdessen die Binärsensoren und
 | Gesund, Schattenmodus, Not-Aus | Binärsensoren | Für Automationen und Dashboards |
 | Nächste Aktion | Sensor | Das Nächste, was der Plan aktiv tut, in einer Zeile, etwa „14:30 Uhr: Akku halten bei 0,287/kWh“, mit dem Tag für morgen und später. Es zählen nur Aktionen (Netzladen, Akku zurückhalten, ein Gerät laufen lassen oder drosseln, Einspeisung begrenzen, ein von dir gesetztes Ziel), nie eine Beschreibung des aktuellen Zustands. „Nichts geplant“, wenn der Plan keine Aktion enthält; unbekannt ohne gültigen Plan |
 | Geplante Kosten heute | Sensor | Was der Plan für den Rest des Tages an Netzkosten erwartet (Bezug minus Einspeiseerlös), in deiner Währung; unbekannt ohne Preise |
-| Ersparnis heute | Sensor | Was die Anlage heute gegenüber einem Haus ohne PV gespart hat (die erste Spar-Kachel der Verlaufsansicht), in deiner Währung |
+| Ersparnis heute (PV und Akku) | Sensor | Was PV und Akku heute gegenüber einem Haus ohne beides gespart haben, mit der Energie im Akku (die erste Spar-Kachel der Verlaufsansicht), in deiner Währung |
+| Ersparnis heute durch den Akku | Sensor | Der Anteil daran, den Akku und SunCore beitragen. Am Gerät „Akku“, nur mit Akkusteuerung; unbekannt ohne Preise |
 | Autarkie heute | Sensor | Anteil des heutigen Verbrauchs, der nicht aus dem Netz kam, in % |
 | PV-Prognosefehler | Sensor | Mittlerer absoluter Fehler der PV-Prognose am neuesten Tag mit Messung, in W (keine Prozentzahl; gestern, nachts berechnet) |
 | Monatsspitze | Sensor | Der höchste 15-Minuten-Bezug des Monats in W (wenn der Netzabschnitt ihn misst) |

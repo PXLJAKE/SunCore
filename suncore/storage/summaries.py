@@ -70,6 +70,12 @@ class DaySummaryRow:
     currency: str | None
     tariff_fingerprint: str | None
     computed_at: datetime
+    stored_wh: float | None = None
+    """Energy in the battery at the end of the day minus at its start."""
+    stored_price: float | None = None
+    """What a stored kWh is worth (mean import price of the day times discharge efficiency)."""
+    wear_cost: float | None = None
+    """Calculated battery wear of the day; not part of any cost or saving."""
 
     @property
     def savings_vs_no_pv(self) -> float | None:
@@ -85,6 +91,25 @@ class DaySummaryRow:
             return None
         return self.baseline_pv_only_cost - self.cost_net
 
+    @property
+    def stored_value(self) -> float:
+        """Worth of :attr:`stored_wh` (negative when the day used up stored energy); 0 unknown."""
+        if self.stored_wh is None or self.stored_price is None:
+            return 0.0
+        return self.stored_wh / 1000 * self.stored_price
+
+    @property
+    def savings_total(self) -> float | None:
+        """PV and battery together, with the energy left in the battery (ADR-0026)."""
+        saved = self.savings_vs_no_pv
+        return None if saved is None else saved + self.stored_value
+
+    @property
+    def savings_battery(self) -> float | None:
+        """Battery and SunCore alone, with the energy left in the battery (ADR-0026)."""
+        saved = self.savings_vs_pv_only
+        return None if saved is None else saved + self.stored_value
+
 
 _DAY_COLUMNS: Final = (
     "day, start_ts, end_ts, tz, slots, coverage, complete, derived_slots, pv_wh, house_wh, "
@@ -92,7 +117,8 @@ _DAY_COLUMNS: Final = (
     "pv_to_grid_wh, battery_to_house_wh, battery_to_grid_wh, grid_to_house_wh, "
     "grid_to_battery_wh, residual_wh, autarky, self_consumption, equivalent_full_cycles, "
     "priced_slots, import_cost, export_revenue, cost_net, baseline_no_pv_cost, "
-    "baseline_pv_only_cost, currency, tariff_fingerprint, computed_at"
+    "baseline_pv_only_cost, currency, tariff_fingerprint, computed_at, "
+    "stored_wh, stored_price, wear_cost"
 )
 assert len(_DAY_COLUMNS.split(",")) == len(fields(DaySummaryRow))
 
@@ -148,6 +174,9 @@ def _day_row(r: Row) -> DaySummaryRow:
         currency=None if r[31] is None else str(r[31]),
         tariff_fingerprint=None if r[32] is None else str(r[32]),
         computed_at=_from_epoch(r[33]),
+        stored_wh=_opt(r[34]),
+        stored_price=_opt(r[35]),
+        wear_cost=_opt(r[36]),
     )
 
 
@@ -163,6 +192,14 @@ class DaySummaryStore:
         await self._db.execute(
             f"INSERT OR REPLACE INTO day_summary ({_DAY_COLUMNS}) VALUES ({marks})",
             _day_params(row),
+        )
+
+    async def fill_battery(self, row: DaySummaryRow) -> None:
+        """Add the battery columns to a frozen row that does not have them yet."""
+        await self._db.execute(
+            "UPDATE day_summary SET stored_wh = ?, stored_price = ?, wear_cost = ? "
+            "WHERE day = ? AND stored_wh IS NULL AND wear_cost IS NULL",
+            (row.stored_wh, row.stored_price, row.wear_cost, row.day.isoformat()),
         )
 
     async def get(self, day: date) -> DaySummaryRow | None:

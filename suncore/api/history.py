@@ -57,6 +57,7 @@ def _summary_csv(out: SummaryOut, name: str) -> Response:
         "autarky_ratio", "self_consumption_ratio", "equivalent_full_cycles", "currency",
         "import_cost", "export_revenue", "cost_net", "baseline_no_pv_cost",
         "baseline_pv_only_cost", "savings_vs_no_pv", "savings_vs_pv_only",
+        "stored_wh", "stored_value", "savings_total", "savings_battery", "wear_cost",
     ]  # fmt: skip
     rows = [
         [
@@ -67,6 +68,8 @@ def _summary_csv(out: SummaryOut, name: str) -> Response:
             b.cost.currency, b.cost.import_cost, b.cost.export_revenue, b.cost.cost_net,
             b.cost.baseline_no_pv_cost, b.cost.baseline_pv_only_cost,
             b.cost.savings_vs_no_pv, b.cost.savings_vs_pv_only,
+            b.cost.stored_wh, b.cost.stored_value, b.cost.savings_total,
+            b.cost.savings_battery, b.cost.wear_cost,
         ]
         for b in out.buckets
     ]  # fmt: skip

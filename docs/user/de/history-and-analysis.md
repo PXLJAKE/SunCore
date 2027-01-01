@@ -30,8 +30,8 @@ setzen oder den Link teilen.
 | Autarkie | Anteil deines Verbrauchs, der nicht aus dem Netz kam |
 | Eigenverbrauch | Anteil deiner Solarenergie, den du selbst genutzt hast (Haus und Akku) |
 | Netzkosten (netto) | Bezugskosten minus Einspeiseerlös, mit den damals gespeicherten Preisen |
-| Ersparnis ggü. ohne PV | Kosten eines Hauses ohne PV und Akku minus deine tatsächlichen Kosten |
-| Ersparnis ggü. nur PV | Kosten eines Hauses mit deiner PV, aber ohne Akku und ohne SunCore-Steuerung, minus deine tatsächlichen Kosten |
+| Ersparnis PV und Akku | Kosten eines Hauses ohne PV und Akku minus deine tatsächlichen Kosten, plus der Wert der Energie, die im Akku steckt |
+| davon durch den Akku | Kosten eines Hauses mit deiner PV, aber ohne Akku und ohne SunCore-Steuerung, minus deine tatsächlichen Kosten, plus der Wert der Energie, die im Akku steckt |
 | Batteriezyklen | Äquivalente Vollzyklen, gerechnet über die **nutzbare** Kapazität |
 
 Dazu PV-Erzeugung, Verbrauch, Bezug, Einspeisung sowie niedrigster und höchster Ladestand.
@@ -47,11 +47,20 @@ dazwischen:
   was **Akku und SunCore** beitragen. Der Kasten "Woher die Ersparnis kommt" nennt beide Teile in
   Zahlen.
 
-Nicht enthalten: Grundgebühren und Einmalkosten zählen nicht zu den Kosten, Akku-Verschleiß
-ebenfalls nicht, und das Verschieben von Geräten in günstigere Zeiten wird in den Vergleichswerten
-**nicht** rückgängig gemacht (SunCore weiß nicht, wie die unverschobene Last aussähe). Kosten gibt
-es nur für Tage, für die SunCore Preise gespeichert hat. SunCore schätzt nie vergangene Preise aus
-dem heutigen Tarif, und eine Tarifänderung ändert keinen abgeschlossenen Tag.
+**Energie im Akku.** Lädst du nachts für den nächsten Tag, steht der Kauf heute auf der Rechnung und
+der Nutzen erst morgen. SunCore rechnet deshalb an, wie viel mehr (oder weniger) am Ende im Akku
+steckt als am Anfang, zum mittleren Strompreis des Zeitraums und nach Entladeverlust. Das ist eine
+Schätzung. Korrigiert der Akku seine Anzeige selbst, zählt auch dieser Sprung. Den rechnerischen
+**Verschleiß** zeigt SunCore daneben, zieht ihn aber nicht ab.
+
+Ohne Sensor für den **Hausverbrauch** wird der Verbrauch aus den anderen Werten berechnet. Dann
+zählen die Umwandlungsverluste des Akkus als Verbrauch, und die Ersparnis erscheint etwas zu hoch.
+
+Nicht enthalten: Grundgebühren und Einmalkosten zählen nicht zu den Kosten, und das Verschieben von
+Geräten in günstigere Zeiten wird in den Vergleichswerten **nicht** rückgängig gemacht (SunCore
+weiß nicht, wie die unverschobene Last aussähe). Kosten gibt es nur für Tage, für die SunCore
+Preise gespeichert hat. SunCore schätzt nie vergangene Preise aus dem heutigen Tarif, und eine
+Tarifänderung ändert keinen abgeschlossenen Tag.
 
 ## 3. Die Diagramme
 

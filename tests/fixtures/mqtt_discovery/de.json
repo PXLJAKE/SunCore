@@ -151,7 +151,7 @@
    "savings_today": {
     "def_ent_id": "sensor.suncore_savings_today",
     "dev_cla": "monetary",
-    "name": "Ersparnis heute",
+    "name": "Ersparnis heute (PV und Akku)",
     "p": "sensor",
     "stat_t": "suncore/a1b2c3d4/savings_today/state",
     "sug_dsp_prc": 2,
@@ -289,6 +289,16 @@
     "p": "sensor",
     "stat_t": "suncore/a1b2c3d4/battery_lease/state",
     "uniq_id": "suncore_a1b2c3d4_battery_lease"
+   },
+   "battery_savings_today": {
+    "def_ent_id": "sensor.suncore_battery_savings_today",
+    "dev_cla": "monetary",
+    "name": "Ersparnis heute durch den Akku",
+    "p": "sensor",
+    "stat_t": "suncore/a1b2c3d4/battery_savings_today/state",
+    "sug_dsp_prc": 2,
+    "uniq_id": "suncore_a1b2c3d4_battery_savings_today",
+    "unit_of_meas": "EUR"
    }
   },
   "dev": {

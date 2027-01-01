@@ -35,6 +35,7 @@ from suncore.ha.mqtt.broker import (
     SupervisorServices,
     lookup_broker,
 )
+from suncore.ha.mqtt.catalogue import Platform
 from suncore.ha.mqtt.client import LinkState, MqttClient, Will
 from suncore.ha.mqtt.commands import REASON_RAISE_DISABLED, CommandHandler, CommandPort
 from suncore.ha.mqtt.discovery import (
@@ -58,6 +59,8 @@ from suncore.i18n import load_catalogue
 log = structlog.get_logger(__name__)
 
 RETRY_S: Final = 60.0
+PAYLOAD_NONE: Final = "None"
+"""Makes an MQTT sensor unknown (HA core: mqtt/const.py, mqtt/sensor.py, read 2027-01-01)."""
 SYNC_POLL_S: Final = 5.0
 BIRTH_DELAY_S: Final = (1.0, 5.0)
 COMMAND_QUEUE: Final = 64
@@ -87,7 +90,8 @@ class EntitySource(Protocol):
         ...
 
     def values(self) -> Mapping[str, object]:
-        """Object id -> value (enum slug, number, bool); ``None`` / absent = unknown."""
+        """Object id -> value (enum slug, number, bool). ``None`` makes a sensor unknown in HA;
+        an absent key publishes nothing (the retained state stays)."""
         ...
 
     def drain_events(self) -> list[SiteEvent]:
@@ -552,9 +556,11 @@ class HaEntityService:
         for device in session.devices:
             for entity in device.entities:
                 value = values.get(entity.object_id)
-                if value is None:
-                    continue
                 spec = entity.spec
+                if value is None:
+                    if entity.object_id in values and spec.platform is Platform.SENSOR:
+                        items.append(StateItem(entity.object_id, PAYLOAD_NONE))
+                    continue
                 number = (
                     float(value)
                     if isinstance(value, int | float) and not isinstance(value, bool)

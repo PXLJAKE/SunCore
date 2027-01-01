@@ -27,8 +27,8 @@ address (`#/history?period=week&date=2026-06-10`), so you can bookmark or share 
 | Autarky | Share of your consumption that did not come from the grid |
 | Self-consumption | Share of your solar energy that you used yourself (house and battery) |
 | Grid cost (net) | Import cost minus feed-in revenue, from the prices stored at that time |
-| Savings vs. no PV | Cost of a house without PV and battery minus your actual cost |
-| Savings vs. PV only | Cost of a house with your PV but no battery and no SunCore control, minus your actual cost |
+| Savings PV and battery | Cost of a house without PV and battery minus your actual cost, plus the worth of the energy in the battery |
+| of which battery | Cost of a house with your PV but no battery and no SunCore control, minus your actual cost, plus the worth of the energy in the battery |
 | Battery cycles | Equivalent full cycles, counted over the **usable** capacity |
 
 Plus PV generation, consumption, import, export, and the lowest and highest state of charge.
@@ -42,11 +42,20 @@ There is no single "saving", so SunCore shows two baselines and the split betwee
   house load, surplus exported. The difference to your actual cost is what the **battery and
   SunCore** add. The attribution box states both parts in numbers.
 
-What is not in the numbers: standing charges and one-off fees are not part of the cost, battery
-wear is not part of the cost, and shifting devices to cheaper times is **not** undone in the
-baselines (SunCore does not know what the unshifted load would have been). Cost exists only for
-days where SunCore stored prices. SunCore never estimates past prices from today's tariff, and a
-tariff edit does not change a day that is already closed.
+**Energy in the battery.** When you charge at night for the next day, the purchase is on today's
+bill and the benefit comes tomorrow. So SunCore counts how much more (or less) is in the battery at
+the end than at the start, at the mean electricity price of the period and after the discharge
+loss. This is an estimate. When the battery corrects its own reading, that jump counts too. SunCore
+shows the calculated **wear** next to it and does not subtract it.
+
+Without a sensor for the **house consumption** it is calculated from the other values. Then the
+battery's conversion losses count as consumption, and the saving looks slightly too high.
+
+What is not in the numbers: standing charges and one-off fees are not part of the cost, and
+shifting devices to cheaper times is **not** undone in the baselines (SunCore does not know what
+the unshifted load would have been). Cost exists only for days where SunCore stored prices. SunCore
+never estimates past prices from today's tariff, and a tariff edit does not change a day that is
+already closed.
 
 ## 3. The charts
 
