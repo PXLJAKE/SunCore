@@ -558,6 +558,8 @@
   "planner.input.no_battery_soc": "Der Ladestand des Akkus ist unbekannt: Der Akku bleibt aus dem Plan.",
   "planner.input.no_load_forecast": "Noch keine Lastprognose: Der Plan rechnet mit einer flachen Grundlast von {load_w, number, ::0} W und plant keine Verbraucher.",
   "planner.input.no_pv_forecast": "Keine Solarprognose: Der Plan rechnet ohne Solarstrom.",
+  "planner.input.price_forecast_unusable": "Die Preisprognose ist gerade nicht nutzbar; spätere Preise werden aus den letzten Tagen geschätzt.",
+  "planner.input.prices_forecast": "{slots} Viertelstunden ohne veröffentlichten Preis werden mit der Preisprognose geplant (gelernt: Börsenpreis × {factor} + {surcharge} je kWh).",
   "planner.input.prices_partial": "Preise sind bis {known_until} bekannt; {filled_slots} spätere Viertelstunden werden mit dem Medianpreis geplant.",
   "planner.interval.balanced": "Nichts zu planen: Solarstrom und Verbrauch gleichen sich aus.",
   "planner.job.deadline_infeasible": "{device} kann bis {deadline} nicht fertig werden: Der Start ist so früh wie möglich geplant.",

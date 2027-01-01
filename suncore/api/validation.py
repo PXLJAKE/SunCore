@@ -121,6 +121,7 @@ VALIDATION_KEYS: Final[dict[str, str]] = {
     "suncore.battery_modbus_needs_adapter": "api.validation.battery_modbus_needs_adapter",
     "suncore.modbus_heartbeat_too_slow": "api.validation.modbus_heartbeat_too_slow",
     "suncore.export_reference_domain": "api.validation.export_reference_domain",
+    "suncore.import_forecast_domain": "api.validation.import_forecast_domain",
     "suncore.backtest_window_order": "api.validation.backtest_window_order",
     "suncore.backtest_window_too_long": "api.validation.backtest_window_too_long",
     "suncore.param_not_whatif": "api.validation.param_not_whatif",

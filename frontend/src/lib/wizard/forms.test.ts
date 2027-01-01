@@ -253,6 +253,7 @@ describe('tariff form', () => {
       role_entities: {},
       action_params: {},
       series_key: null,
+      forecast_entity: null,
       price_includes: null,
     });
     expect(isTariffComplete(form)).toBe(true);
@@ -294,6 +295,7 @@ describe('tariff form', () => {
         role_entities: {},
         action_params: {},
         series_key: null,
+        forecast_entity: null,
         price_includes: 'spot_only',
         formula: {
           spot_multiplier: 1,

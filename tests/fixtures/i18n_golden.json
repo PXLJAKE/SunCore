@@ -6956,6 +6956,32 @@
  },
  {
   "lang": "en",
+  "key": "planner.input.price_forecast_unusable",
+  "args": {},
+  "expected": "The price forecast cannot be used at the moment; later prices are estimated from the last days."
+ },
+ {
+  "lang": "en",
+  "key": "planner.input.prices_forecast",
+  "args": {
+   "slots": "abc",
+   "factor": "abc",
+   "surcharge": "abc"
+  },
+  "expected": "abc quarter hours without a published price are planned with the price forecast (learned: exchange price × abc + abc per kWh)."
+ },
+ {
+  "lang": "en",
+  "key": "planner.input.prices_forecast",
+  "args": {
+   "slots": 42,
+   "factor": 42,
+   "surcharge": 42
+  },
+  "expected": "42 quarter hours without a published price are planned with the price forecast (learned: exchange price × 42 + 42 per kWh)."
+ },
+ {
+  "lang": "en",
   "key": "planner.input.prices_partial",
   "args": {
    "known_until": "abc",
@@ -16375,6 +16401,32 @@
   "key": "planner.input.no_pv_forecast",
   "args": {},
   "expected": "Keine Solarprognose: Der Plan rechnet ohne Solarstrom."
+ },
+ {
+  "lang": "de",
+  "key": "planner.input.price_forecast_unusable",
+  "args": {},
+  "expected": "Die Preisprognose ist gerade nicht nutzbar; spätere Preise werden aus den letzten Tagen geschätzt."
+ },
+ {
+  "lang": "de",
+  "key": "planner.input.prices_forecast",
+  "args": {
+   "slots": "abc",
+   "factor": "abc",
+   "surcharge": "abc"
+  },
+  "expected": "abc Viertelstunden ohne veröffentlichten Preis werden mit der Preisprognose geplant (gelernt: Börsenpreis × abc + abc je kWh)."
+ },
+ {
+  "lang": "de",
+  "key": "planner.input.prices_forecast",
+  "args": {
+   "slots": 42,
+   "factor": 42,
+   "surcharge": 42
+  },
+  "expected": "42 Viertelstunden ohne veröffentlichten Preis werden mit der Preisprognose geplant (gelernt: Börsenpreis × 42 + 42 je kWh)."
  },
  {
   "lang": "de",

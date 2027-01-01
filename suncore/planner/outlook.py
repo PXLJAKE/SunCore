@@ -2,7 +2,8 @@
 """What the plan assumes beyond the published prices and beyond its horizon (ADR-0023).
 
 **Price estimate** (:class:`PriceEstimate`). Day-ahead prices end tomorrow at midnight at the
-latest. A slot without a published price takes the median price of the same local quarter hour
+latest. A slot without a published price takes the configured price forecast where it reaches
+(ADR-0028), else the median price of the same local quarter hour
 over the last days (:data:`HISTORY_DAYS`, from the price history) and the published prices, once
 at least :data:`MIN_PROFILE_DAYS` days are known; before that the median of the published prices.
 A tariff whose published prices do not vary is assumed to stay as it is, whatever the history
@@ -33,6 +34,7 @@ import numpy.typing as npt
 
 from suncore.core.battery import BatteryModel
 from suncore.core.series import PriceSeries
+from suncore.core.tariff import PriceForecast
 
 FloatArray = npt.NDArray[np.float64]
 
@@ -62,8 +64,13 @@ class PriceEstimate:
     by_quarter: dict[int, float]
     """Local quarter hour of the day (0..95) -> price; empty = always ``default``."""
     tz: tzinfo
+    forecast: PriceForecast | None = None
+    """Expected end prices; they go before the profile where they reach (ADR-0028)."""
 
     def at(self, moment: datetime) -> float:
+        expected = None if self.forecast is None else self.forecast.at(moment)
+        if expected is not None:
+            return expected
         return self.by_quarter.get(_quarter(moment, self.tz)[1], self.default)
 
 
@@ -72,6 +79,7 @@ def price_estimate(
     known: Sequence[float | None],
     history: Sequence[PriceSeries],
     tz: tzinfo,
+    forecast: PriceForecast | None = None,
 ) -> PriceEstimate:
     """The estimate of the module doc; ``known`` needs at least one price."""
     published = [v for v in known if v is not None]
@@ -100,7 +108,7 @@ def price_estimate(
         for quarter, by_day in days.items()
         if len(by_day) >= MIN_PROFILE_DAYS
     }
-    return PriceEstimate(default, profile, tz)
+    return PriceEstimate(default, profile, tz, forecast)
 
 
 @dataclass(frozen=True, slots=True)

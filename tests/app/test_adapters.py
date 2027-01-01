@@ -175,6 +175,28 @@ def test_a_reference_entity_builds_a_spot_source_and_is_watched() -> None:
         ExportTariff(kind="none", negative_reference_entity=EntityRef(entity_id="light.kitchen"))
 
 
+def test_the_price_forecast_sensor_is_read_when_a_plan_asks_not_watched() -> None:
+    forecast = EntityRef(entity_id="sensor.epex_forecast")
+    tariff = TariffConfig(
+        import_=ImportTariff(
+            kind="dynamic",
+            template_id="generic.price_list",
+            price_entity=EntityRef(entity_id="sensor.prices"),
+            forecast_entity=forecast,
+        ),
+        export=EXPORT,
+    )
+    plan = build(tariff)
+    assert plan.forecast is not None
+    assert plan.forecast() is None  # nothing in the cache yet
+    assert forecast in tariff.entity_refs()
+    assert "sensor.epex_forecast" not in plan.source.watched_entities
+    with pytest.raises(ValueError, match="not a sensor"):
+        ImportTariff(kind="dynamic", forecast_entity=EntityRef(entity_id="light.kitchen"))
+    with pytest.raises(ValueError, match="dynamic"):
+        ImportTariff(kind="fixed", fixed_price=0.3, forecast_entity=forecast)
+
+
 def test_a_tou_tariff_builds_a_tou_source() -> None:
     tou = TouTariff(
         base_price=0.35,

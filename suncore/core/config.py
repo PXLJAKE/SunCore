@@ -118,6 +118,30 @@ class ImportTariff(_Frozen):
     price_includes: PriceIncludes | None = None
     """The user's statement about a source whose content depends on their setup (ENTSO-E
     with a modifier template): overrides the template's ``price_includes``."""
+    forecast_entity: EntityRef | None = Field(
+        default=None,
+        json_schema_extra={
+            "param": {
+                "group": "tariff",
+                "tags": ["expert"],
+                "see": "docs/user/planning-and-battery.md",
+            }
+        },
+    )
+    """Optional sensor with an exchange price forecast (EPEX Predictor) for the hours whose
+    prices are not published yet; SunCore learns the surcharges itself (ADR-0028, additive in
+    ``tariff`` v3). ``None`` (default) = the estimate from the last days (ADR-0023)."""
+
+    @field_validator("forecast_entity")
+    @classmethod
+    def _forecast_domain(cls, value: EntityRef | None) -> EntityRef | None:
+        if value is not None and not value.entity_id.startswith("sensor."):
+            raise invalid(
+                "import_forecast_domain",
+                "tariff.import.forecast_entity: {entity_id} is not a sensor",
+                entity_id=value.entity_id,
+            )
+        return value
 
     @model_validator(mode="after")
     def _source_settings(self) -> Self:
@@ -126,11 +150,12 @@ class ImportTariff(_Frozen):
             or self.action_params
             or self.series_key is not None
             or self.price_includes is not None
+            or self.forecast_entity is not None
         ):
             raise invalid(
                 "import_source_dynamic_only",
                 "tariff.import: source settings (`role_entities`, `action_params`, "
-                "`series_key`, `price_includes`) need kind `dynamic`",
+                "`series_key`, `price_includes`, `forecast_entity`) need kind `dynamic`",
             )
         if "price" in self.role_entities:
             raise invalid("import_role_price", "tariff.import: the role `price` is `price_entity`")
@@ -272,6 +297,8 @@ class TariffConfig(_Frozen):
         refs = [self.import_.price_entity] if self.import_.price_entity is not None else []
         if self.export.negative_reference_entity is not None:
             refs.append(self.export.negative_reference_entity)
+        if self.import_.forecast_entity is not None:
+            refs.append(self.import_.forecast_entity)
         return [*refs, *self.import_.role_entities.values()]
 
 

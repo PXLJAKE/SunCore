@@ -51,6 +51,14 @@ Asked for before any device leaves shadow mode. No hardware was written.
   are not affected. Limits: nobody watches while SunCore stays shut down, and a charge the user starts
   in those two minutes with exactly the same power is switched off once.
 
+## Price forecast (ADR-0028, one PR)
+
+- Optional expert parameter `tariff.import.forecast_entity` (EPEX Predictor or the same shape).
+  `suncore/tariff/price_forecast.py` learns factor and surcharge from published prices; the forecast
+  replaces the median of the last days. Published prices win, no grid charging on a forecast.
+- The sensor's shape is confirmed on a running installation (EPEX Predictor 1.0.6, 1 Jan 2027:
+  EUR/kWh, 481 quarter hours). The gain in money is not measured.
+
 ## Power advice sensor (one PR)
 
 - Site sensors `power_advice` (seven texts) and `power_advice_level` (0 to 3, language

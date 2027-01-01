@@ -187,6 +187,27 @@ without a price are estimated from the same time of day over the last week (with
 of history: the median of the known prices) and marked as estimated, and
 **grid charging never relies on an estimated or unknown price**.
 
+### Price forecast for the days after (optional)
+
+With a dynamic tariff SunCore can use a forecast that knows the weather instead of this estimate. The
+free project [EPEX Predictor](https://github.com/b3nn0/EpexPredictor) fits well. There are two ways:
+
+- **Public server, no key:** install the EpexPredictor integration as its own guide describes and
+  choose **Public EpexPredictor server** during setup. Its operator gives no guarantee and may switch
+  the server off at any time.
+- **Your own server:** also install the EpexPredictor app, enter a free ENTSO-E API key there and
+  choose **Local App** in the integration. Without a key the forecast for Germany and Austria is
+  much worse, says the project.
+
+Choose your country and leave surcharge and tax at 0. Then enter the sensor **Price prediction** in
+the expert mode under **Tariff**, **Price forecast sensor**. SunCore learns VAT and surcharges itself
+by comparing published exchange prices with your end prices. The plan then says which hours use the
+forecast and what was learned.
+
+Published prices always win, and the battery is never charged from the grid on a forecast. If the
+sensor is unavailable or does not fit your prices, the estimate from the last week applies again.
+With a fixed price the forecast brings nothing.
+
 ## 4. Targets and strategies
 
 All of this is set in step 5 (**Battery**: sections **Battery model for the planner** and
