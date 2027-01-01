@@ -12,7 +12,7 @@ import pytest
 
 from suncore.core.battery import GridChargePolicy
 from suncore.planner.blocks import charge_blocks
-from suncore.planner.calm import GAP_SLOTS, carry_locks
+from suncore.planner.calm import GAP_SLOTS, _simulate, carry_locks, held_slots
 from suncore.planner.inputs import PlannerInputs
 from suncore.planner.model import economics, objective, violations
 from suncore.planner.run import PlannerRun, _charge_band, run
@@ -174,3 +174,25 @@ def test_the_charging_power_leaves_room_for_the_car(fuse: float) -> None:
         seen += result.schedule.flex_grid_w(t) > 1
         assert band.grid_charge_max_w + other <= limit + 1
     assert seen, "the car and the battery charge together at least once"
+
+
+def test_a_battery_held_longer_does_not_export_at_a_negative_price() -> None:
+    """Held through the morning it is full earlier; the PV left over is curtailed, as the solver
+    would, and never exported while the export costs money."""
+    inputs = situation_inputs(
+        _situation(
+            near_ties,
+            kwp=12.0,
+            day_factors=(1.0, 1.0, 1.0),
+            soc_pct=100.0,
+            export_price=lambda _at: -0.05,
+        )
+    )
+    econ = economics(inputs)
+    schedule = run(inputs).schedule
+    held = [None if state is None else True for state in held_slots(inputs, econ, schedule)]
+    longer = _simulate(inputs, econ, schedule, held)
+    assert sum(schedule.pv_charge_w) > sum(longer.pv_charge_w)  # there is PV left over
+    assert max(longer.export_w) <= 1.0
+    assert sum(longer.curtail_w) > sum(schedule.curtail_w)
+    assert violations(inputs, longer, econ) == []

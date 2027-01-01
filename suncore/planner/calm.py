@@ -109,7 +109,10 @@ def _simulate(
         pv[t] = min(schedule.pv_charge_w[t], room)
         bought[t] = min(schedule.grid_charge_w[t], room - pv[t])
         rest = schedule.export_w[t] + schedule.pv_charge_w[t] - pv[t]
-        limit = inputs.export_limit_at(t)
+        # Like the solver: PV the fuller battery cannot take is not exported at a price below zero
+        # or where the export counts for nothing, but curtailed.
+        unwanted = inputs.export_price[t] < 0 or inputs.discouraged(t)
+        limit = 0.0 if unwanted else inputs.export_limit_at(t)
         export[t] = rest if limit is None else min(rest, max(limit, schedule.export_w[t]))
         curtail[t] = schedule.curtail_w[t] + rest - export[t]
         energy += hours * (
