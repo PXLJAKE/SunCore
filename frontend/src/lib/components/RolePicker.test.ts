@@ -24,6 +24,30 @@ afterEach(() => {
 });
 
 describe('RolePicker', () => {
+  it('offers no best match by unit alone where the name has to fit', async () => {
+    const show = (criteria: string[]) => {
+      vi.spyOn(api, 'entitiesForRole').mockResolvedValue([
+        { ...candidate('sensor.a'), criteria, available: true, value: 1 },
+      ]);
+      return render(RolePicker, {
+        props: {
+          label: 'House',
+          role: 'house_power',
+          namedOnly: true,
+          field: { entity_id: '', invert_sign: false },
+        },
+      });
+    };
+    const plug = show(['detect.criterion.units']);
+    await waitFor(() => expect(plug.container.querySelector('[data-entity]')).not.toBeNull());
+    expect(plug.container.querySelector('.best-row')).toBeNull();
+    cleanup();
+    clearCandidateCache();
+    const house = show(['detect.criterion.units', 'detect.criterion.name']);
+    await waitFor(() => expect(house.container.querySelector('.best-row')).not.toBeNull());
+    expect(house.container.querySelector('.best-row')?.textContent).toContain('W');
+  });
+
   it('takes over the known sign of a recognised sensor and keeps it otherwise', async () => {
     vi.spyOn(api, 'entitiesForRole').mockResolvedValue([
       { ...candidate('sensor.known'), suggested_invert: true },

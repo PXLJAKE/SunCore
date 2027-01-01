@@ -315,6 +315,7 @@
         role="house_power"
         bind:field={wizard.site.house}
         optional
+        namedOnly
         signed
         issues={issuesAt(save.issues, 'house')}
       />

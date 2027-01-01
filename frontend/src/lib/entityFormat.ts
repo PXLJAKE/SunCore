@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// Text for the value of an entity candidate: W/kW as power, % as percent, anything else with its
-// own unit. Raw states of non-numeric entities (climate, switch) are shown as they are.
+// Text for the value of an entity candidate: W/kW as power, % as percent, energy in kWh (with the
+// reading itself when that is in another unit), anything else with its own unit. Raw states of non-numeric entities (climate, switch) are shown as they are.
 import type { EntityCandidate } from './api/types';
 import { t, tNumber, tPercent, tPower } from './i18n/index.svelte';
 
@@ -12,6 +12,10 @@ export function candidateValueText(c: EntityCandidate): string {
     if (lower === 'kw') return tPower(c.value * 1000);
     if (unit === '%') return tPercent(c.value);
     const n = tNumber(c.value, { maximumFractionDigits: 2 });
+    const perKwh = { Wh: 0.001, MWh: 1000 }[unit];
+    if (perKwh !== undefined) {
+      return `${tNumber(c.value * perKwh, { maximumFractionDigits: 2 })} kWh (${n} ${unit})`;
+    }
     return unit === '' ? n : `${n} ${unit}`;
   }
   if (c.available && c.state !== '' && c.state !== 'unknown') return c.state;

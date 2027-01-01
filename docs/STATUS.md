@@ -26,6 +26,15 @@ sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
 - `UNVERIFIED` on hardware. The battery strategies now each have one honest sentence in step 5;
   `target_by_time` behaves like self-consumption (the goal of step 8 binds with every strategy).
 
+## Sensor pickers (2027-01-01, maintainer findings)
+
+- Energy counters may report Wh, kWh or MWh (`Unit.MWH` is new); the picker shows the value in kWh
+  next to the reading. Nothing calculates with `grid.energy_import`/`energy_export` yet.
+- House consumption: names such as "home power" or "Hausverbrauch" rank above a bare "home"; a server
+  or "from battery" in the name takes the bonus away. Without a fitting name no best match is offered.
+- Bundle budget of the standard path raised from 270 to 300 kB for the cards that follow (maintainer,
+  2027-01-01).
+
 ## Trial run on the maintainer's system (2026-12-23)
 
 `main` at `9c75429` (PRs #111 to #114 together) was reviewed by `control-safety` and installed as

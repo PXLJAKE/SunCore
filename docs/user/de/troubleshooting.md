@@ -29,7 +29,7 @@ SunCore markiert solche Werte, statt zu raten.
   ein Vorzeichen stimmt nicht. Der Systemcheck nennt den Teil; gehe zu diesem Schritt zurück und
   antworte mit **Nein, Vorzeichen umkehren**.
 - **Ein Sensor wird wegen der Einheit abgelehnt.** Leistungssensoren müssen W oder kW melden,
-  Energiezähler Wh oder kWh, Ladestände %. SunCore rät nie Einheiten.
+  Energiezähler Wh, kWh oder MWh, Ladestände %. SunCore rät nie Einheiten.
 - **Der Assistent findet keine Vorschläge.** Ist das Register von Home Assistant nicht verfügbar,
   fällt SunCore auf eine einfache Liste von Entitäten mit schlichteren Regeln zurück. Nutze das
   Suchfeld.

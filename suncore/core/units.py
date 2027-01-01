@@ -26,6 +26,7 @@ class Unit(StrEnum):
     KW = "kW"
     WH = "Wh"
     KWH = "kWh"
+    MWH = "MWh"
     PERCENT = "%"
 
     @property
@@ -48,6 +49,7 @@ _DIMENSION: dict[Unit, Dimension] = {
     Unit.KW: Dimension.POWER,
     Unit.WH: Dimension.ENERGY,
     Unit.KWH: Dimension.ENERGY,
+    Unit.MWH: Dimension.ENERGY,
     Unit.PERCENT: Dimension.RATIO,
 }
 _BASE: dict[Dimension, Unit] = {
@@ -60,6 +62,7 @@ _FACTOR: dict[Unit, float] = {
     Unit.KW: 1000.0,
     Unit.WH: 1.0,
     Unit.KWH: 1000.0,
+    Unit.MWH: 1_000_000.0,
     Unit.PERCENT: 1.0,
 }
 

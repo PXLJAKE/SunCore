@@ -29,6 +29,8 @@
     signed?: boolean;
     hint?: string;
     optional?: boolean;
+    /** Offer a best match only if its name or a known system says so: any plug fits by unit. */
+    namedOnly?: boolean;
     issues?: readonly ValidationIssue[];
     /** Called with the candidate that matches the field (or `null`) whenever it changes. */
     oncandidate?: (candidate: EntityCandidate | null) => void;
@@ -44,6 +46,7 @@
     signed = false,
     hint,
     optional = false,
+    namedOnly = false,
     issues = [],
     oncandidate,
     onremove,
@@ -89,8 +92,10 @@
     candidate === undefined && field.entity_id.trim() !== '' && loadedOnce && loadError === null,
   );
   const suggestions = $derived(filterCandidates(candidates, filtering ? field.entity_id : ''));
+  const sure = (c: EntityCandidate): boolean =>
+    c.score > 0 && (!namedOnly || c.criteria.some((k) => /\.(name|system)$/.test(k)));
   const best = $derived(candidates[0]);
-  const showBest = $derived(field.entity_id.trim() === '' && best !== undefined && best.score > 0);
+  const showBest = $derived(field.entity_id.trim() === '' && best !== undefined && sure(best));
 
   let lastReported: string | null | undefined;
   $effect(() => {
@@ -211,7 +216,7 @@
           >
             <span class="name">
               {c.name}
-              {#if i === 0 && c.score > 0 && !filtering}<span class="best">{t('picker.best')}</span
+              {#if i === 0 && sure(c) && !filtering}<span class="best">{t('picker.best')}</span
                 >{/if}
             </span>
             <span class="value">{candidateValueText(c)}</span>
@@ -246,6 +251,7 @@
       <button type="button" class="btn secondary small" onclick={() => select(best)}>
         {t('picker.use_best', { name: best.name })}
       </button>
+      <span class="value">{candidateValueText(best)}</span>
     </div>
   {/if}
 
