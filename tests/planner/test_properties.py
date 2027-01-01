@@ -59,7 +59,9 @@ def _common(inputs: PlannerInputs, schedule: Schedule) -> None:
         assert schedule.device_total_w(t) <= surplus + TOL_W
         # Grid charging only inside the effective policy (price level, schedule) and limits.
         if schedule.grid_charge_w[t] > TOL_W:
-            assert inputs.price_mode is PriceMode.MARKET
+            # A one-off goal may buy at any price, known or not (ADR-0029).
+            granted = policy.granted(inputs.starts[t])
+            assert granted or inputs.price_mode is PriceMode.MARKET
             assert policy.allows(inputs.starts[t], inputs.import_known[t], inputs.tz)
             if inputs.import_limit_w is not None:
                 cap = max(inputs.import_limit_w, inputs.load_p50[t])
@@ -69,7 +71,7 @@ def _common(inputs: PlannerInputs, schedule: Schedule) -> None:
         if inputs.export_price[t] < 0 or inputs.discouraged(t):
             assert schedule.export_w[t] <= TOL_W
         # Review D2: no grid charging without a known price (flat mode included).
-        if inputs.import_known[t] is None:
+        if inputs.import_known[t] is None and not policy.granted(inputs.starts[t]):
             assert schedule.grid_charge_w[t] <= TOL_W
         if battery is not None:
             low = min(battery.reserve_wh, battery.soc_wh) - TOL_WH

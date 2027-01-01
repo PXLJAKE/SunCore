@@ -47,6 +47,7 @@ BUNDLED = [
     "modbus_heartbeat_lost",
     "negative_price_curtail",
     "negative_prices",
+    "one_off_hold_outage",
     "para14a_dimming",
     "peak_shaving_battery",
     "peak_shaving_month",

@@ -98,7 +98,7 @@ DISCOURAGED_EXPORT_PER_KWH: Final = 1e-3
 """Penalty on export where the negative-price rule zeroed the export price (review D3); ten
 times the curtailment tie-breaker, so curtailing (informational until Phase 6) wins."""
 BUFFER_KINDS: Final = ("morning_buffer", "prefer_full")
-TARGET_KINDS: Final = ("evening_target", "user_target")
+TARGET_KINDS: Final = ("evening_target", "user_target", "one_off")
 SOC_TOL_WH: Final = 1.0
 
 
@@ -537,7 +537,8 @@ def build_problem(  # noqa: PLR0912, PLR0915 - one block per constraint family
                 continue
             upper[g] = target
             cost[g] = econ.goal_penalty[k]
-            rows.add([(layout.var(slot, SOC), 1.0), (g, 1.0)], target, INF)
+            for s in goal_window(inputs, goal, slot):
+                rows.add([(layout.var(s, SOC), 1.0), (g, 1.0)], target, INF)
     if flex is not None and econ.flex is not None:
         fx.add_rows(inputs, econ.flex, flex, base_cols, cost, lower, upper, rows, integrality)
     problem = LinearProblem(
@@ -581,8 +582,17 @@ def schedule_from_vector(
     )
 
 
+def goal_window(inputs: PlannerInputs, goal: SocGoal, slot: int) -> range:
+    """The slots a goal binds in: its own, or from ``hold_from`` on (ADR-0029)."""
+    if goal.hold_from is None:
+        return range(slot, slot + 1)
+    first = inputs.slot_of(goal.hold_from)
+    return range(0 if first is None else min(first, slot), slot + 1)
+
+
 def goal_shortfall_wh(inputs: PlannerInputs, econ: Economics, schedule: Schedule) -> list[float]:
-    """Per goal: Wh the planned SoC misses the target by (0 = met; outside the grid: 0)."""
+    """Per goal: Wh the planned SoC misses the target by (0 = met; outside the grid: 0). A goal
+    that holds counts its worst slot."""
     out: list[float] = []
     battery = inputs.battery
     for goal, slot in zip(inputs.goals, econ.goal_slots, strict=True):
@@ -590,7 +600,8 @@ def goal_shortfall_wh(inputs: PlannerInputs, econ: Economics, schedule: Schedule
             out.append(0.0)
             continue
         target = battery.model.soc_to_wh(goal.soc_pct)
-        out.append(max(0.0, target - schedule.soc_wh[slot]))
+        lowest = min(schedule.soc_wh[s] for s in goal_window(inputs, goal, slot))
+        out.append(max(0.0, target - lowest))
     return out
 
 
@@ -900,6 +911,7 @@ __all__ = [
     "build_problem",
     "economics",
     "goal_shortfall_wh",
+    "goal_window",
     "idle_flex",
     "objective",
     "schedule_from_vector",

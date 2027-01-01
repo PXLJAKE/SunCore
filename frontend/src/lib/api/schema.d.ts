@@ -4081,6 +4081,7 @@ export interface components {
              */
             climate_before_export: boolean;
             grid_charge_schedule?: components["schemas"]["WeeklySchedule"] | null;
+            one_off?: components["schemas"]["OneOffGoal"] | null;
             /**
              * Schema Version
              * @default 2
@@ -5558,6 +5559,30 @@ export interface components {
             kind: "on_off";
             /** Role */
             role: string;
+        };
+        /**
+         * OneOffGoal
+         * @description Be at ``soc_pct`` by ``at`` once, and keep it until ``hold_until`` (ADR-0029).
+         *
+         *     For a single day ("full by 18:00 today") and for an announced power cut ("full by 8:00, keep
+         *     it until 12:00"). It ends by itself: after ``hold_until`` (or ``at``) the stored goal has no
+         *     effect any more.
+         */
+        OneOffGoal: {
+            /**
+             * Allow Grid
+             * @default false
+             */
+            allow_grid: boolean;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Hold Until */
+            hold_until?: string | null;
+            /** Soc Pct */
+            soc_pct: number;
         };
         /**
          * OperatingMode

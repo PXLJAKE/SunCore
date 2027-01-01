@@ -475,6 +475,26 @@ def test_a_flapping_plan_does_not_make_the_lock_flap() -> None:
         assert lift - lock <= timedelta(minutes=2)
 
 
+# --- a held battery and a power cut (ADR-0029) ------------------------------------------------
+
+
+def test_a_held_battery_feeds_the_house_in_the_power_cut() -> None:
+    hold = rolling_plan(lambda _now: BatteryBand(discharge_lock=True))
+    result, runner, _ = asyncio.run(play("one_off_hold_outage", hold))
+    held = [s for s in result.steps[6:] if not s.island]
+    before = [s for s in held if s.t < result.steps[0].t + timedelta(hours=1)]
+    assert all(s.battery_w >= -50 for s in before)
+    island = [s for s in result.steps if s.island]
+    assert all(s.battery_w < -50 for s in island[6:] if s.pv_w < 100)
+    accepted = battery_actions(runner, DecisionKind.ACCEPTED)
+    locks = [d.ts for d in accepted if d.intent.action == BatteryAction(max_discharge_w=0)]
+    lifts = [d.ts for d in accepted if isinstance(d.intent.action, ReleaseAction)]
+    # One lock before the cut (the clouds change nothing), one after it, lifted in the first minute.
+    assert len(locks) == 2
+    assert lifts[0] - island[0].t <= timedelta(minutes=1)
+    assert locks[1] > island[-1].t
+
+
 # --- peak_shaving_battery --------------------------------------------------------------------
 
 

@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0
+name: one_off_hold_outage
+description: An announced power cut (ADR-0029) on a cloudy winter morning. The battery is full and held by the plan while clouds flicker and the house draws from the grid. At 10:00 the grid fails for an hour; the backup entity reports island. SunCore lifts the discharge lock at once so that the battery feeds the house, and locks again only after the grid is back.
+start: "2026-12-08T09:00:00+01:00"
+duration_s: 9000
+step_s: 10
+house:
+  seed: 7
+  pv: {kwp: 8.0}
+  load: {noise_fraction: 0.05}
+  battery: {capacity_wh: 10000, max_charge_w: 5000, max_discharge_w: 5000, initial_soc_pct: 98}
+  inverter:
+    adapter: battery_control
+clouds:
+  - {at_s: 0, factor: 0.1}
+  - {at_s: 900, factor: 0.9}
+  - {at_s: 960, factor: 0.1}
+  - {at_s: 1020, factor: 0.9}
+  - {at_s: 1080, factor: 0.1}
+  - {at_s: 1140, factor: 0.9}
+  - {at_s: 1200, factor: 0.1}
+control:
+  import_limit_w: 12000
+grid:
+  backup: true
+  outages:
+    - {from_s: 3600, to_s: 7200}
+battery:
+  mode: automatic

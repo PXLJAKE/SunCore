@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 from hypothesis import strategies as st
 
 from suncore.core.battery import BatteryStrategy, GridChargePolicy, RiskLevel
-from suncore.core.config import BatteryTarget, GoalsConfig
+from suncore.core.config import BatteryTarget, GoalsConfig, OneOffGoal
 from suncore.core.tariff import WeeklySchedule
 from suncore.sim.planner_scenarios import (
     SUMMER,
@@ -109,6 +109,20 @@ def situations(draw: st.DrawFn) -> Situation:
             ),
         )
     )
+    at = now + timedelta(hours=draw(st.integers(1, 40)))
+    one_off = draw(
+        st.one_of(
+            st.none(),
+            st.none(),
+            st.builds(
+                OneOffGoal,
+                soc_pct=st.floats(20, 100),
+                at=st.just(at),
+                hold_until=st.sampled_from([None, at + timedelta(hours=5)]),
+                allow_grid=st.booleans(),
+            ),
+        )
+    )
     situation = Situation(
         now=now,
         kwp=draw(st.floats(0.0, 20.0)),
@@ -125,7 +139,7 @@ def situations(draw: st.DrawFn) -> Situation:
         strategy=draw(st.sampled_from(list(BatteryStrategy))),
         risk=draw(st.sampled_from(list(RiskLevel))),
         grid_charge=policy,
-        goals=GoalsConfig(battery_target=target),
+        goals=GoalsConfig(battery_target=target, one_off=one_off),
         devices=devices,
         export_limit_w=draw(st.one_of(st.none(), st.floats(0, 15_000))),
         # Review D2: flat mode (no prices, or spot prices without a formula) is generated too.

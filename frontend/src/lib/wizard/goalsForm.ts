@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Goals and operating-mode sections <-> forms.
-import type { GoalsConfig, OperatingMode, OperationConfig } from '../api/types';
+import type { GoalsConfig, OneOffGoal, OperatingMode, OperationConfig } from '../api/types';
 
 export interface GoalsForm {
   targetEnabled: boolean;
@@ -13,6 +13,8 @@ export interface GoalsForm {
   /** The stored schedule (may be a custom one); sent back unchanged while the checkbox stays
    * on. Only switching the checkbox off replaces it (with `null`). */
   storedSchedule: GoalsConfig['grid_charge_schedule'] | null;
+  /** The one-off goal; set on the goals page only and carried through unchanged here. */
+  oneOff: OneOffGoal | null;
 }
 
 /** The night window goals v1's `grid_charge_night_only` migrates to (22:00-06:00 daily). */
@@ -30,6 +32,7 @@ export function goalsFormFromConfig(cfg: GoalsConfig | null): GoalsForm {
     climateBeforeExport: cfg?.climate_before_export ?? false,
     gridChargeNightOnly: cfg ? cfg.grid_charge_schedule != null : true,
     storedSchedule: cfg?.grid_charge_schedule ?? null,
+    oneOff: cfg?.one_off ?? null,
   };
 }
 
@@ -42,6 +45,7 @@ export function goalsFromForm(form: GoalsForm): GoalsConfig {
         : null,
     climate_before_export: form.climateBeforeExport,
     grid_charge_schedule: form.gridChargeNightOnly ? (form.storedSchedule ?? NIGHT_SCHEDULE) : null,
+    one_off: form.oneOff,
   };
 }
 

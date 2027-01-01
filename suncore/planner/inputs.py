@@ -55,7 +55,7 @@ from suncore.core.battery import (
     GridChargePolicy,
     effective_reserve_pct,
 )
-from suncore.core.config import GoalsConfig, effective_grid_charge_policy
+from suncore.core.config import GoalsConfig, OneOffGoal, effective_grid_charge_policy
 from suncore.core.control import Plan
 from suncore.core.decisions import Reason
 from suncore.core.devices import (
@@ -127,7 +127,7 @@ class PriceMode(StrEnum):
     FLAT = "flat"
 
 
-GoalKind = Literal["morning_buffer", "evening_target", "user_target", "prefer_full"]
+GoalKind = Literal["morning_buffer", "evening_target", "user_target", "one_off", "prefer_full"]
 
 
 class TargetLike(Protocol):
@@ -151,6 +151,9 @@ class SocGoal:
     orders_only: bool = False
     """The goal only puts the battery before the devices; it never holds energy back or buys it
     (derived evening target, except with ``prefer_full``; ADR-0023, ADR-0025)."""
+    hold_from: datetime | None = None
+    """The bound holds in every slot from the one that contains this time until ``at``, not only
+    at its end (a one-off goal that keeps the energy, ADR-0029)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -574,9 +577,12 @@ def grid_charge_allowance(
     (ADR-0013: the site import limit always holds). An ``economic`` policy needs a price that
     varies: on a flat tariff buying ahead only loses energy. A slot without a known price (flat
     mode, unpublished prices) never allows grid charging, even under a schedule-only policy.
+
+    While a one-off goal grants it (:meth:`GridChargePolicy.granted`, ADR-0029) a slot is allowed
+    whatever its price, known or not.
     """
     n = len(starts)
-    if battery is None or not policy.enabled:
+    if battery is None or not (policy.enabled or any(policy.granted(s) for s in starts)):
         return [0.0] * n
     distinct = {round(v, 6) for v in known if v is not None}
     dynamic = len(distinct) > 1
@@ -590,6 +596,9 @@ def grid_charge_allowance(
     out: list[float] = []
     for t in range(n):
         price = known[t]
+        if policy.granted(starts[t]):
+            out.append(_grid_charge_cap(battery, policy, import_limit_w, load_w[t]))
+            continue
         if price is None or not policy.allows(starts[t], price, tz):
             # No grid charging without a known price, whatever the policy (review D2).
             out.append(0.0)
@@ -829,24 +838,77 @@ def _soc_goals(
                 args["soc_pct"] = round(reach[1], 1)
                 buffer_reason = Reason(key=buffer_reason.key, args=args)
             out.append(SocGoal(kind, reach[1], reach[0], buffer_reason))
-    target = goals.battery_target
-    if target is not None:
-        hh, mm = (int(x) for x in target.time.split(":"))
-        for moment in _local_occurrences(time(hh, mm), begin + step, end, tz):
-            soc = min(cap, max(battery.reserve_pct, target.soc_pct))
-            out.append(
-                SocGoal(
-                    "user_target",
-                    soc,
-                    moment,
-                    Reason(
-                        key=rk.USER_TARGET,
-                        args={"soc_pct": round(soc, 1), "time": target.time},
-                    ),
-                )
-            )
+    out.extend(_daily_goals(battery, goals, now=now, begin=begin + step, end=end, tz=tz))
+    out.extend(_one_off_goals(battery, goals.one_off, now=now, begin=begin, end=end, tz=tz))
     out.sort(key=lambda g: g.at)
     return out, buffer_pct
+
+
+def _daily_goals(
+    battery: PlannerBattery,
+    goals: GoalsConfig,
+    *,
+    now: datetime,
+    begin: datetime,
+    end: datetime,
+    tz: tzinfo,
+) -> list[SocGoal]:
+    """The daily target at every occurrence of its time; a one-off goal stands in for it on its
+    day (ADR-0029)."""
+    target, one_off = goals.battery_target, goals.one_off
+    if target is None:
+        return []
+    skipped = (
+        None if one_off is None or not one_off.active(now) else one_off.at.astimezone(tz).date()
+    )
+    hh, mm = (int(x) for x in target.time.split(":"))
+    soc = min(battery.max_soc_pct, max(battery.reserve_pct, target.soc_pct))
+    reason = Reason(key=rk.USER_TARGET, args={"soc_pct": round(soc, 1), "time": target.time})
+    return [
+        SocGoal("user_target", soc, moment, reason)
+        for moment in _local_occurrences(time(hh, mm), begin, end, tz)
+        if moment.astimezone(tz).date() != skipped
+    ]
+
+
+def _one_off_goals(
+    battery: PlannerBattery,
+    goal: OneOffGoal | None,
+    *,
+    now: datetime,
+    begin: datetime,
+    end: datetime,
+    tz: tzinfo,
+) -> list[SocGoal]:
+    """The one-off goal (ADR-0029): the charge at its time, and with ``hold_until`` a second goal
+    at the end of the hold that binds in every slot between."""
+    if goal is None or not goal.active(now):
+        return []
+    soc = min(battery.max_soc_pct, max(battery.reserve_pct, goal.soc_pct))
+
+    def local(at: datetime) -> str:
+        return at.astimezone(tz).strftime("%H:%M")
+
+    out: list[SocGoal] = []
+    if begin < goal.at <= end:
+        reason = Reason(
+            key=rk.ONE_OFF_TARGET, args={"soc_pct": round(soc, 1), "time": local(goal.at)}
+        )
+        out.append(SocGoal("one_off", soc, goal.at, reason))
+    if goal.hold_until is not None and goal.at < end:
+        reason = Reason(
+            key=rk.ONE_OFF_HOLD, args={"soc_pct": round(soc, 1), "time": local(goal.hold_until)}
+        )
+        out.append(
+            SocGoal(
+                "one_off",
+                soc,
+                min(goal.hold_until, end),
+                reason,
+                hold_from=max(goal.at, begin),
+            )
+        )
+    return out
 
 
 def _storage_value(

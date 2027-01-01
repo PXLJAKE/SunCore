@@ -73,6 +73,8 @@ def test_actions_are_what_the_plan_of_phase_8_names() -> None:
         "planner.battery.hold_for_expected_price",
         "planner.battery.hold_for_next_days",
         "planner.battery.hold_for_price",
+        "planner.battery.one_off_hold",
+        "planner.battery.one_off_target",
         "planner.battery.user_target",
         "planner.device.surplus",
         "planner.device.throttled",

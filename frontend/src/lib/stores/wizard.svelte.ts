@@ -9,6 +9,7 @@ import type {
   DevicesConfig,
   ForecastConfig,
   GoalsConfig,
+  OneOffGoal,
   OperatingMode,
   OperationConfig,
   RegionConfig,
@@ -308,6 +309,15 @@ export class WizardStore {
     const saved = await api.putSection<GoalsConfig>('goals', goalsFromForm(this.goals));
     this.saved = { ...this.saved, goals: saved };
     this.goals = goalsFormFromConfig(saved);
+  }
+
+  /** Store or end the one-off goal at once; unsaved edits of the other goals stay edits. */
+  async saveOneOff(goal: OneOffGoal | null): Promise<void> {
+    const latest = await api.getSection<GoalsConfig>('goals');
+    const stored = goalsFromForm(goalsFormFromConfig(latest));
+    const saved = await api.putSection<GoalsConfig>('goals', { ...stored, one_off: goal });
+    this.saved = { ...this.saved, goals: saved };
+    this.goals = { ...this.goals, oneOff: saved.one_off ?? null };
   }
 
   /**

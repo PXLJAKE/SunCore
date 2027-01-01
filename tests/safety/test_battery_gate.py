@@ -5,7 +5,7 @@ heartbeat, release paths, override, watchdog - with a fake battery adapter."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import UTC, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -17,6 +17,7 @@ from suncore.core.battery import (
     BatteryModel,
     BatteryRanges,
     FieldRange,
+    GrantedGridChargePolicy,
     GridChargePolicy,
     resolve_battery_action,
 )
@@ -988,3 +989,27 @@ async def test_letting_go_of_a_lock_leaves_nothing_of_suncore_behind(fallback: b
         return
     assert r.battery.released == [BASE.model_copy(update={"min_soc_pct": 30})]
     assert r.battery.state == BASE.model_copy(update={"min_soc_pct": 30})
+
+
+async def test_a_one_off_goal_opens_the_policy_but_no_other_limit() -> None:
+    """ADR-0029: until its time the user's goal may charge at any price, known or not; the plan,
+    the import limit and the end of the grant still bound it."""
+    for price in (0.35, None):
+        r = rig(policy=effective_policy_until(T0 + timedelta(hours=1)))
+        r.plans["now"] = plan(grid_charge_max_w=3000)
+        r.prices["now"] = price
+        assert (await r.submit(BatteryAction(grid_charge_w=2000))).kind is not DecisionKind.REJECTED
+    r.plans["now"] = plan()
+    assert keys(await r.submit(BatteryAction(grid_charge_w=2000))) == [
+        "safety.battery_grid_charge_unplanned"
+    ]
+    over = rig(policy=effective_policy_until(T0 - timedelta(seconds=1)))
+    over.plans["now"] = plan(grid_charge_max_w=3000)
+    over.prices["now"] = 0.35
+    assert keys(await over.submit(BatteryAction(grid_charge_w=2000))) == [
+        "safety.battery_grid_charge_policy"
+    ]
+
+
+def effective_policy_until(end: datetime) -> GridChargePolicy:
+    return GrantedGridChargePolicy(grant_from=end - timedelta(hours=24), grant_until=end)

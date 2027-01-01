@@ -55,6 +55,9 @@ AT_RESERVE: Final = "planner.battery.at_reserve"
 BATTERY_FULL: Final = "planner.battery.full"
 PREFER_FULL: Final = "planner.battery.prefer_full"
 USER_TARGET: Final = "planner.battery.user_target"
+ONE_OFF_TARGET: Final = "planner.battery.one_off_target"
+ONE_OFF_HOLD: Final = "planner.battery.one_off_hold"
+"""A one-off goal: the charge at its time, and the time it is kept until (ADR-0029)."""
 TARGET_SHORTFALL: Final = "planner.battery.target_shortfall"
 """Only for a target the user set; a derived one that is out of reach says so in
 :data:`EVENING_LIMITED` and is no warning (Phase 8, 4.4)."""
@@ -110,6 +113,8 @@ ACTION_KEYS: Final = frozenset(
         HOLD_FOR_EXPECTED_PRICE,
         HOLD_FOR_NEXT_DAYS,
         USER_TARGET,
+        ONE_OFF_TARGET,
+        ONE_OFF_HOLD,
         DEVICE_SURPLUS,
         DEVICE_THROTTLED,
         EXPORT_NEGATIVE_PRICE_AVOIDED,

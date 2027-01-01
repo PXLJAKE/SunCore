@@ -102,7 +102,11 @@
     advanced: t('settings.page.advanced.hint'),
   });
 
-  const unsaved = $derived(wizard.dirty().length > 0);
+  /** The goals page edits its own sections and has its own save bar. */
+  const OWN: readonly string[] = ['battery', 'goals'];
+  const unsaved = $derived(
+    wizard.dirty().some((section) => page !== 'goals' || !OWN.includes(section)),
+  );
 
   // Opening a page moves the focus to its heading (the shell only does that between views).
   let heading: HTMLHeadingElement | undefined = $state();

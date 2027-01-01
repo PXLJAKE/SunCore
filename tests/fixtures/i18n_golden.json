@@ -5630,6 +5630,150 @@
  },
  {
   "lang": "en",
+  "key": "planner.battery.one_off_hold",
+  "args": {
+   "time": "abc",
+   "soc_pct": 0
+  },
+  "expected": "Hold the battery until abc: you set this as a one-off goal (0.0 %)."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.one_off_hold",
+  "args": {
+   "time": 42,
+   "soc_pct": 1
+  },
+  "expected": "Hold the battery until 42: you set this as a one-off goal (1.0 %)."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.one_off_hold",
+  "args": {
+   "time": "abc",
+   "soc_pct": 2
+  },
+  "expected": "Hold the battery until abc: you set this as a one-off goal (2.0 %)."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.one_off_hold",
+  "args": {
+   "time": 42,
+   "soc_pct": 5
+  },
+  "expected": "Hold the battery until 42: you set this as a one-off goal (5.0 %)."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.one_off_hold",
+  "args": {
+   "time": "abc",
+   "soc_pct": 21
+  },
+  "expected": "Hold the battery until abc: you set this as a one-off goal (21.0 %)."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.one_off_hold",
+  "args": {
+   "time": 42,
+   "soc_pct": 1234.5
+  },
+  "expected": "Hold the battery until 42: you set this as a one-off goal (1,234.5 %)."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.one_off_hold",
+  "args": {
+   "time": "abc",
+   "soc_pct": -3.25
+  },
+  "expected": "Hold the battery until abc: you set this as a one-off goal (-3.3 %)."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.one_off_hold",
+  "args": {
+   "time": 42,
+   "soc_pct": 0.125
+  },
+  "expected": "Hold the battery until 42: you set this as a one-off goal (0.1 %)."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.one_off_target",
+  "args": {
+   "soc_pct": 0,
+   "time": "abc"
+  },
+  "expected": "Your one-off goal: 0.0 % at abc."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.one_off_target",
+  "args": {
+   "soc_pct": 1,
+   "time": 42
+  },
+  "expected": "Your one-off goal: 1.0 % at 42."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.one_off_target",
+  "args": {
+   "soc_pct": 2,
+   "time": "abc"
+  },
+  "expected": "Your one-off goal: 2.0 % at abc."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.one_off_target",
+  "args": {
+   "soc_pct": 5,
+   "time": 42
+  },
+  "expected": "Your one-off goal: 5.0 % at 42."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.one_off_target",
+  "args": {
+   "soc_pct": 21,
+   "time": "abc"
+  },
+  "expected": "Your one-off goal: 21.0 % at abc."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.one_off_target",
+  "args": {
+   "soc_pct": 1234.5,
+   "time": 42
+  },
+  "expected": "Your one-off goal: 1,234.5 % at 42."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.one_off_target",
+  "args": {
+   "soc_pct": -3.25,
+   "time": "abc"
+  },
+  "expected": "Your one-off goal: -3.3 % at abc."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.one_off_target",
+  "args": {
+   "soc_pct": 0.125,
+   "time": 42
+  },
+  "expected": "Your one-off goal: 0.1 % at 42."
+ },
+ {
+  "lang": "en",
   "key": "planner.battery.prefer_full",
   "args": {
    "soc_pct": 0
@@ -5772,18 +5916,18 @@
   "lang": "en",
   "key": "planner.battery.target_shortfall",
   "args": {
-   "goal": "other",
+   "goal": "one_off",
    "target_pct": 21,
    "time": "abc",
    "planned_pct": 21
   },
-  "expected": "The evening target of 21.0 % at abc cannot be reached: the plan expects 21.0 %."
+  "expected": "Your one-off goal of 21.0 % at abc cannot be reached: the plan expects 21.0 %."
  },
  {
   "lang": "en",
   "key": "planner.battery.target_shortfall",
   "args": {
-   "goal": "zzz",
+   "goal": "other",
    "target_pct": 1234.5,
    "time": 42,
    "planned_pct": 1234.5
@@ -5794,23 +5938,23 @@
   "lang": "en",
   "key": "planner.battery.target_shortfall",
   "args": {
-   "goal": "morning_buffer",
+   "goal": "zzz",
    "target_pct": -3.25,
    "time": "abc",
    "planned_pct": -3.25
   },
-  "expected": "The morning buffer of -3.3 % at abc cannot be reached: the plan expects -3.3 %."
+  "expected": "The evening target of -3.3 % at abc cannot be reached: the plan expects -3.3 %."
  },
  {
   "lang": "en",
   "key": "planner.battery.target_shortfall",
   "args": {
-   "goal": "prefer_full",
+   "goal": "morning_buffer",
    "target_pct": 0.125,
    "time": 42,
    "planned_pct": 0.125
   },
-  "expected": "Full battery of 0.1 % at 42 cannot be reached: the plan expects 0.1 %."
+  "expected": "The morning buffer of 0.1 % at 42 cannot be reached: the plan expects 0.1 %."
  },
  {
   "lang": "en",
@@ -15250,6 +15394,150 @@
  },
  {
   "lang": "de",
+  "key": "planner.battery.one_off_hold",
+  "args": {
+   "time": "abc",
+   "soc_pct": 0
+  },
+  "expected": "Akku halten bis abc: Du hast das als einmaliges Ziel gesetzt (0,0 %)."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.one_off_hold",
+  "args": {
+   "time": 42,
+   "soc_pct": 1
+  },
+  "expected": "Akku halten bis 42: Du hast das als einmaliges Ziel gesetzt (1,0 %)."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.one_off_hold",
+  "args": {
+   "time": "abc",
+   "soc_pct": 2
+  },
+  "expected": "Akku halten bis abc: Du hast das als einmaliges Ziel gesetzt (2,0 %)."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.one_off_hold",
+  "args": {
+   "time": 42,
+   "soc_pct": 5
+  },
+  "expected": "Akku halten bis 42: Du hast das als einmaliges Ziel gesetzt (5,0 %)."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.one_off_hold",
+  "args": {
+   "time": "abc",
+   "soc_pct": 21
+  },
+  "expected": "Akku halten bis abc: Du hast das als einmaliges Ziel gesetzt (21,0 %)."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.one_off_hold",
+  "args": {
+   "time": 42,
+   "soc_pct": 1234.5
+  },
+  "expected": "Akku halten bis 42: Du hast das als einmaliges Ziel gesetzt (1.234,5 %)."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.one_off_hold",
+  "args": {
+   "time": "abc",
+   "soc_pct": -3.25
+  },
+  "expected": "Akku halten bis abc: Du hast das als einmaliges Ziel gesetzt (-3,3 %)."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.one_off_hold",
+  "args": {
+   "time": 42,
+   "soc_pct": 0.125
+  },
+  "expected": "Akku halten bis 42: Du hast das als einmaliges Ziel gesetzt (0,1 %)."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.one_off_target",
+  "args": {
+   "soc_pct": 0,
+   "time": "abc"
+  },
+  "expected": "Dein einmaliges Ziel: 0,0 % um abc."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.one_off_target",
+  "args": {
+   "soc_pct": 1,
+   "time": 42
+  },
+  "expected": "Dein einmaliges Ziel: 1,0 % um 42."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.one_off_target",
+  "args": {
+   "soc_pct": 2,
+   "time": "abc"
+  },
+  "expected": "Dein einmaliges Ziel: 2,0 % um abc."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.one_off_target",
+  "args": {
+   "soc_pct": 5,
+   "time": 42
+  },
+  "expected": "Dein einmaliges Ziel: 5,0 % um 42."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.one_off_target",
+  "args": {
+   "soc_pct": 21,
+   "time": "abc"
+  },
+  "expected": "Dein einmaliges Ziel: 21,0 % um abc."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.one_off_target",
+  "args": {
+   "soc_pct": 1234.5,
+   "time": 42
+  },
+  "expected": "Dein einmaliges Ziel: 1.234,5 % um 42."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.one_off_target",
+  "args": {
+   "soc_pct": -3.25,
+   "time": "abc"
+  },
+  "expected": "Dein einmaliges Ziel: -3,3 % um abc."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.one_off_target",
+  "args": {
+   "soc_pct": 0.125,
+   "time": 42
+  },
+  "expected": "Dein einmaliges Ziel: 0,1 % um 42."
+ },
+ {
+  "lang": "de",
   "key": "planner.battery.prefer_full",
   "args": {
    "soc_pct": 0
@@ -15392,18 +15680,18 @@
   "lang": "de",
   "key": "planner.battery.target_shortfall",
   "args": {
-   "goal": "other",
+   "goal": "one_off",
    "target_pct": 21,
    "time": "abc",
    "planned_pct": 21
   },
-  "expected": "Das Abendziel von 21,0 % um abc ist nicht erreichbar: Der Plan erwartet 21,0 %."
+  "expected": "Dein einmaliges Ziel von 21,0 % um abc ist nicht erreichbar: Der Plan erwartet 21,0 %."
  },
  {
   "lang": "de",
   "key": "planner.battery.target_shortfall",
   "args": {
-   "goal": "zzz",
+   "goal": "other",
    "target_pct": 1234.5,
    "time": 42,
    "planned_pct": 1234.5
@@ -15414,23 +15702,23 @@
   "lang": "de",
   "key": "planner.battery.target_shortfall",
   "args": {
-   "goal": "morning_buffer",
+   "goal": "zzz",
    "target_pct": -3.25,
    "time": "abc",
    "planned_pct": -3.25
   },
-  "expected": "Der Morgenpuffer von -3,3 % um abc ist nicht erreichbar: Der Plan erwartet -3,3 %."
+  "expected": "Das Abendziel von -3,3 % um abc ist nicht erreichbar: Der Plan erwartet -3,3 %."
  },
  {
   "lang": "de",
   "key": "planner.battery.target_shortfall",
   "args": {
-   "goal": "prefer_full",
+   "goal": "morning_buffer",
    "target_pct": 0.125,
    "time": 42,
    "planned_pct": 0.125
   },
-  "expected": "Voller Akku von 0,1 % um 42 ist nicht erreichbar: Der Plan erwartet 0,1 %."
+  "expected": "Der Morgenpuffer von 0,1 % um 42 ist nicht erreichbar: Der Plan erwartet 0,1 %."
  },
  {
   "lang": "de",
