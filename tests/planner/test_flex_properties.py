@@ -43,6 +43,8 @@ PROPS = settings(
     suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large],
 )
 TOL_W = 1.0
+#: What the solver leaves open on a power bound (HiGHS' feasibility tolerance, seen: 4e-5 W).
+SOLVER_TOL_W = 1e-3
 
 
 @st.composite
@@ -245,7 +247,7 @@ def test_the_first_slot_books_no_more_energy_than_its_remaining_time_allows(
         assert violations(inputs, schedule) == []
         for load, flows in zip(inputs.flex_loads, schedule.flex, strict=True):
             booked = flows.power_w(0) * inputs.hours[0]
-            assert booked <= load.max_w[0] * left_h + 1e-6
+            assert booked <= (load.max_w[0] + SOLVER_TOL_W) * left_h
             event(f"{load.kind} start 0" if flows.start == 0 else load.kind)
             if isinstance(load, PlannerJob) and flows.start == 0:
                 # started now: the whole run's energy is booked, none of it before now

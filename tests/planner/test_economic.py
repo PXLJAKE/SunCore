@@ -17,7 +17,7 @@ from suncore.planner import reasons as rk
 from suncore.planner.blocks import charge_blocks
 from suncore.planner.inputs import PlannerInputs, build_inputs
 from suncore.planner.model import violations
-from suncore.planner.outlook import TailHour, price_estimate, storage_value
+from suncore.planner.outlook import ESTIMATE_DISCOUNT, TailHour, price_estimate, storage_value
 from suncore.planner.run import PlannerRun, run
 from suncore.sim.planner_scenarios import (
     TZ,
@@ -264,6 +264,28 @@ def test_energy_is_held_for_dear_hours_that_are_not_published_yet() -> None:
     # Never bought on an estimate.
     auto = _inputs(replace(s, grid_charge=AUTO), 24, price_history=history)
     assert not any(auto.grid_charge_w[96:])
+
+
+@pytest.mark.parametrize(("expected", "held"), [(0.31, False), (0.36, True)])
+def test_the_battery_waits_for_an_estimated_price_only_if_the_gain_is_clear(
+    expected: float, held: bool
+) -> None:
+    """3 % more on a guess is no reason to import now, 20 % more is."""
+    s = winter(
+        lambda at: 0.301 if at.minute else 0.30, soc_pct=25.0, grid_charge=GridChargePolicy()
+    )
+    inputs = _inputs(s, 24, price_history=_history(6, lambda _h: expected, s.now))
+    assert inputs.guess_cost_at(0) == 0.0
+    last = len(inputs.starts) - 1
+    assert inputs.guess_cost_at(last) == pytest.approx(expected * ESTIMATE_DISCOUNT)
+    schedule = run(inputs).schedule
+    early = sum(w * h for w, h in zip(schedule.battery_load_w[:96], inputs.hours[:96], strict=True))
+    assert (early < EPS) is held
+
+
+def test_a_fixed_price_is_never_discounted() -> None:
+    inputs = _inputs(winter(lambda _at: 0.3441), 24)
+    assert {inputs.guess_cost_at(t) for t in range(len(inputs.starts))} == {0.0}
 
 
 def _forecast(s: Situation, price: Callable[[datetime], float]) -> PriceForecast:

@@ -196,7 +196,9 @@ noch nicht gesteuert.
 Die Day-ahead-Preise für morgen werden ab 13:00 Ortszeit erwartet; bis sie da sind, werden spätere
 Stunden ohne Preis aus derselben Tageszeit der letzten Woche geschätzt (bei weniger als drei Tagen
 Verlauf: der Median der bekannten Preise) und als geschätzt gekennzeichnet, und
-**Netzladen verlässt sich nie auf einen geschätzten oder unbekannten Preis**.
+**Netzladen verlässt sich nie auf einen geschätzten oder unbekannten Preis**. Energie im Akku zählt
+für solche Stunden 10 % weniger als der geschätzte Preis: Der Akku wartet nur dann auf eine
+geschätzte teure Stunde, wenn sich das deutlich lohnt.
 
 ### Preisprognose für die Tage danach (optional)
 

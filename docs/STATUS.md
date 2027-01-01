@@ -51,6 +51,16 @@ Asked for before any device leaves shadow mode. No hardware was written.
   are not affected. Limits: nobody watches while SunCore stays shut down, and a charge the user starts
   in those two minutes with exactly the same power is switched off once.
 
+## Estimated prices count less (one PR)
+
+- `outlook.ESTIMATE_DISCOUNT` (10 %): what stored energy saves in an hour whose price is only
+  estimated counts less, within the horizon and after it. Loads, the display and the grid charging
+  rules keep the full estimate. Nothing changes with a fixed price.
+- Chosen by replay with the real planner on the maintainer's data. Trial 24 to 31 December: 6.83 EUR
+  saved before, 7.55 with 5 %, **8.31 with 10 %**, 7.63 with 15 %. December: 17.64 before, 17.63,
+  **18.49**, 18.23. Energy left is included, wear (about 3.5 EUR in December) is not. One house, one
+  month: the size of the gain is not proven elsewhere.
+
 ## Labs (PR 8-K to 8-M)
 
 - ADR-0030: `suncore/lab` (measured house, read-only connection) and `suncore/app/lab.py` (life

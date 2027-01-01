@@ -44,6 +44,7 @@ slot ``t``: the first slot counts only the time left after ``now``, :mod:`slots`
     sum_t  (p_imp + w_aut) * (gL + gC)            import cost + self-sufficiency weight
          - p_exp * E                               export revenue (0 under the negative rule)
          + deg / 2 * (pC + gC + bL)                degradation per kWh of throughput
+         + guess * bL                              estimated price: 10 % of it (outlook)
          + w_cur * K                               tie-breaker: export at price 0 beats curtail
          - sum_j v_jt * D_j                        device utility
     + sum_k P_k * short_k                          soft targets
@@ -444,6 +445,7 @@ def build_problem(  # noqa: PLR0912, PLR0915 - one block per constraint family
         battery=bat is not None,
         max_discharge_kw=0.0 if bat is None else bat.max_discharge,
         degradation=0.0 if bat is None else bat.deg,
+        guess_cost=inputs.guess_cost_at,
         autarky=aut,
     )
     if flex is not None and econ.flex is not None:
@@ -472,7 +474,12 @@ def build_problem(  # noqa: PLR0912, PLR0915 - one block per constraint family
             upper[col(t, PC)] = min(s, bat.max_charge)
             upper[col(t, GC)] = min(inputs.grid_charge_at(t) / KW, bat.max_charge)
             half = dt * bat.deg / 2
-            cost[col(t, BL)] = half + dt * EARLY_DISCHARGE_PER_KWH * t / n
+            cost[col(t, BL)] = (
+                half
+                + dt * EARLY_DISCHARGE_PER_KWH * t / n
+                # Energy kept for a guessed price saves less than the guess says.
+                + dt * inputs.guess_cost_at(t)
+            )
             cost[col(t, PC)] = half - dt * EARLY_CHARGE_PER_KWH * (n - t) / n
             cost[col(t, GC)] = dt * (pi + aut + bat.margin) + half
             # SoC bounds: inside [reserve, max]; a live SoC outside gets a penalised slack.
