@@ -1662,7 +1662,7 @@
   "expert.reset": "Reset",
   "expert.reset_aria": "Reset {name} to its default",
   "expert.reset_group": "Reset group",
-  "expert.reset_group_aria": "Reset every parameter of the group {group} to its default",
+  "expert.reset_group_aria": "Reset group {group}: every parameter back to its default",
   "expert.save": "Save changes",
   "expert.discard": "Discard edits",
   "expert.pending": "{count, plural, =0 {No unsaved changes} one {# unsaved change} other {# unsaved changes}}",
