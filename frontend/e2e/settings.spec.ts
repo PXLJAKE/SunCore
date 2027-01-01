@@ -70,6 +70,9 @@ test.describe('Settings overview', () => {
     await request.post('/api/v1/lab/reset', { headers });
     await page.goto('/#/settings/labs');
     await expect(page.getByTestId('lab-status')).toContainText('Labs is off');
+    // A reset keeps the settings: loads of an earlier run on this server are still listed.
+    const loads = page.getByTestId('lab-load');
+    while ((await loads.count()) > 0) await loads.first().getByRole('button').last().click();
     await page.getByTestId('lab-load-add').click();
     await page.getByTestId('lab-start').click();
     await expect(page.getByTestId('lab-error')).toContainText('Please fill in every field');
