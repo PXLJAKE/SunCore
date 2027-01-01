@@ -48,6 +48,8 @@ language when it is set to automatic). Automations that test an enumerated state
 | Status | sensor | Starting, running, emergency stop, Home Assistant unavailable |
 | Operating mode | sensor | Shadow, assisted or automatic (overall mode) |
 | Available surplus | sensor | The safe surplus the controller sees, in W |
+| Power advice | sensor | Whether using power pays off right now, as a short sentence ([below](#power-advice)) |
+| Power advice level | sensor | The same as a number for colours: 0 red, 1 yellow, 2 light green, 3 green |
 | Healthy, Shadow mode, Emergency stop | binary sensors | For automations and dashboards |
 | Next action | sensor | The next thing the plan actively does, as one line, for example "14:30: Hold the battery at 0.287/kWh", with the day for tomorrow or later. Only actions count (grid charging, holding the battery back, running or throttling a device, limiting the export, a target you set), never a description of the current state. "Nothing planned" when the plan holds no action; unknown without a valid plan |
 | Planned cost today | sensor | What the plan expects the grid to cost for the rest of today (import minus export revenue), in your currency; unknown without prices |
@@ -85,6 +87,30 @@ The five site sensors read the plan and the history; they never write. A value t
 source yet (no plan, no prices, no measured day) is shown as unknown by Home Assistant, not as
 zero. Savings, autarky and the forecast error are read from the history every five minutes at
 most, so they lag the panel by up to that long.
+
+### Power advice
+
+For everybody who starts the washing machine or the dryer by hand. The sensor only gives advice
+and switches nothing. Select it in a tile or button of your dashboard.
+
+| Shown | Level | When |
+| --- | --- | --- |
+| Use power now | 3 | At least 2500 W of solar power are free, or power costs nothing |
+| Only one appliance | 2 | At least 1000 W free |
+| Small appliances only | 2 | At least 300 W free |
+| Power is cheap | 2 | No sun to spare, but one of the cheap hours (lowest quarter of the price range of the next 24 hours) |
+| Better wait | 1 | The plan expects enough sun for one appliance, or a cheap price, within six hours |
+| Use as usual | 1 | A medium price, or with a fixed price the battery supplies the house |
+| Save power | 0 | Power comes from the grid and is not cheap, or the grid is limited or down |
+
+- **Free** is solar power that is being exported or flows into the battery. The state of charge
+  does not count: a battery charged from the grid at night does not turn the light green.
+- The advice is about **one more** appliance. Once the washing machine runs, the level usually
+  drops.
+- A new advice appears only after it has held for two minutes. A cloud or the kettle changes
+  nothing.
+- Without reliable measurements Home Assistant shows "unknown".
+- The texts follow your language. Use the **level** for colours and automations.
 
 **Events.** Each event carries its type and a few attributes (for example the device name or the
 window times). The events come from the same observations as the notifications, but they are

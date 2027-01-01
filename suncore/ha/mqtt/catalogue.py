@@ -182,6 +182,23 @@ SITE_ENTITIES: Final[tuple[EntitySpec, ...]] = (
         deadband_rel=0.01,
         precision=0,
     ),
+    # Advice for people ("Strom-Ampel"); the level is the same in every language, for colours.
+    _site(
+        "power_advice",
+        Platform.SENSOR,
+        device_class="enum",
+        enum_group="power_advice",
+        enum_values=(
+            "use_now",
+            "one_device",
+            "small_devices",
+            "cheap",
+            "wait",
+            "normal",
+            "save",
+        ),
+    ),
+    _site("power_advice_level", Platform.SENSOR, precision=0),
     _site(
         "grid_state",
         Platform.SENSOR,

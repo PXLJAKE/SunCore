@@ -127,6 +127,31 @@
     "uniq_id": "suncore_a1b2c3d4_plan_cost_today",
     "unit_of_meas": "EUR"
    },
+   "power_advice": {
+    "def_ent_id": "sensor.suncore_power_advice",
+    "dev_cla": "enum",
+    "name": "Strom-Ampel",
+    "ops": [
+     "Jetzt Strom verbrauchen",
+     "Nur ein Gerät",
+     "Nur kleine Geräte",
+     "Strom ist günstig",
+     "Besser warten",
+     "Normal verbrauchen",
+     "Sparsam"
+    ],
+    "p": "sensor",
+    "stat_t": "suncore/a1b2c3d4/power_advice/state",
+    "uniq_id": "suncore_a1b2c3d4_power_advice"
+   },
+   "power_advice_level": {
+    "def_ent_id": "sensor.suncore_power_advice_level",
+    "name": "Strom-Ampel Stufe",
+    "p": "sensor",
+    "stat_t": "suncore/a1b2c3d4/power_advice_level/state",
+    "sug_dsp_prc": 0,
+    "uniq_id": "suncore_a1b2c3d4_power_advice_level"
+   },
    "pv_forecast_error": {
     "def_ent_id": "sensor.suncore_pv_forecast_error",
     "dev_cla": "power",
