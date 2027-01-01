@@ -103,6 +103,7 @@ export type LoadModelView = S['LoadModelView'];
 export type AccuracySourceView = S['AccuracySourceView'];
 export type AccuracyRecord = S['AccuracyRecord'];
 export type RiskView = S['RiskView'];
+export type BatteryModelView = S['BatteryModelView'];
 export type RiskTarget = S['RiskTargetView'];
 export type BlendedView = S['BlendedView'];
 export type CalibrationView = S['CalibrationView'];

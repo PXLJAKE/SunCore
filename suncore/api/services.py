@@ -20,6 +20,7 @@ from suncore.api.diagnostics_models import DiagnosticsOut
 from suncore.api.flex_types import GridEvents, GridStatus
 from suncore.core.balance import FlowSnapshot
 from suncore.core.battery import BatteryModel, ManualChargeRequest
+from suncore.core.battery_view import BatteryModelView
 from suncore.core.config import OperationConfig
 from suncore.core.controlstate import (
     BatteryControlState,
@@ -274,6 +275,10 @@ class Services(Protocol):
     async def forecast_risk(self) -> RiskView:
         """The current morning buffer and evening target with their reasons, the windows of
         the net energy and the source of the error distribution (Phase 4 WP7)."""
+        ...
+
+    async def battery_model(self) -> BatteryModelView:
+        """The learned battery values and the state-of-charge floor in force (ADR-0027)."""
         ...
 
     # --- control (Phase 3 WP9) ---------------------------------------------------------

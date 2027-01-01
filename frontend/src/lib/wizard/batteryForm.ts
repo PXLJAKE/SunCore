@@ -56,6 +56,14 @@ export interface BatteryForm {
   autarkyWeightPerKwh: number | null;
   /** Highest current per phase while charging from the grid; `null` = not limited. */
   phaseLimitA: number | null;
+  /** Plan with the learned capacity and efficiency (ADR-0027). */
+  learnModel: boolean;
+  /** Entity with the minimum SoC set in the inverter (read only). */
+  inverterMinSoc: RefField;
+  seasonEnabled: boolean;
+  seasonReservePct: number | null;
+  seasonFrom: number;
+  seasonTo: number;
   // Carried through unchanged.
   calibration: BatterySettings['calibration'] | null;
   fallbackMeasured: boolean;
@@ -152,6 +160,12 @@ export function emptyBatteryForm(defaults: ModelDefaults = {}): BatteryForm {
     gridChargeMaxPrice: null,
     gridChargeSchedule: [],
     autarkyWeightPerKwh: 0.01,
+    learnModel: true,
+    inverterMinSoc: emptyRef(),
+    seasonEnabled: false,
+    seasonReservePct: 30,
+    seasonFrom: 3,
+    seasonTo: 10,
     calibration: null,
     phaseLimitA: null,
     fallbackMeasured: false,
@@ -196,6 +210,15 @@ export function batteryFormFromConfig(
   form.gridChargeMaxPrice = cfg.grid_charge?.max_price ?? null;
   form.gridChargeSchedule = scheduleFromApi(cfg.grid_charge?.schedule);
   form.autarkyWeightPerKwh = cfg.autarky_weight_per_kwh ?? 0.01;
+  form.learnModel = cfg.learn_model ?? true;
+  form.inverterMinSoc = fromRef(cfg.inverter_min_soc);
+  const season = cfg.seasonal_reserve;
+  if (season) {
+    form.seasonEnabled = true;
+    form.seasonReservePct = season.reserve_pct;
+    form.seasonFrom = season.first_month;
+    form.seasonTo = season.last_month;
+  }
   form.calibration = cfg.calibration ?? null;
   form.fallbackMeasured = cfg.fallback_measured ?? false;
   form.setpointMeasured = cfg.setpoint_measured ?? false;
@@ -327,6 +350,16 @@ export function batteryFromForm(form: BatteryForm, usesModbus: boolean): Battery
     fallback_measured: fallbackStillMeasured(form),
     setpoint_measured: setpointStillMeasured(form),
     phase_limit_a: form.adapterTemplateId === '' ? null : form.phaseLimitA,
+    learn_model: form.learnModel,
+    inverter_min_soc: toRef(form.inverterMinSoc, false),
+    seasonal_reserve:
+      form.seasonEnabled && form.seasonReservePct != null
+        ? {
+            reserve_pct: form.seasonReservePct,
+            first_month: form.seasonFrom,
+            last_month: form.seasonTo,
+          }
+        : null,
   };
 }
 

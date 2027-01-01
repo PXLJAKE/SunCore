@@ -3,6 +3,7 @@
 // ingress base path (dynamic, unknown at build time) never matters. Never use `/api/...`.
 import type {
   BatteryAdapterSuggestion,
+  BatteryModelView,
   BatteryControlState,
   CheckResult,
   ConfigHistoryEntry,
@@ -200,6 +201,8 @@ export const api = {
   /** Battery adapters that fit the installed integrations, best first (ADR-0024). */
   batteryAdapters: () =>
     request<BatteryAdapterSuggestion[]>(`${API_PREFIX}wizard/battery-adapters`),
+  /** Learned capacity and efficiency, and the SoC floor in force (ADR-0027). */
+  batteryModel: () => request<BatteryModelView>(`${API_PREFIX}battery/model`),
   /** System check of the stored site, or of an unsaved one. */
   check: (site?: SiteConfig) =>
     request<CheckResult>(`${API_PREFIX}wizard/check`, {

@@ -1356,6 +1356,72 @@
         "title": "BatteryModel",
         "type": "object"
       },
+      "BatteryModelView": {
+        "description": "The values SunCore plans with next to the settings.",
+        "properties": {
+          "floor_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor Pct"
+          },
+          "floor_source": {
+            "enum": [
+              "settings",
+              "season",
+              "inverter"
+            ],
+            "title": "Floor Source",
+            "type": "string"
+          },
+          "inverter_min_soc_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inverter Min Soc Pct"
+          },
+          "inverter_min_soc_suggestion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inverter Min Soc Suggestion"
+          },
+          "learned": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LearnedBatteryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "learned",
+          "floor_pct",
+          "floor_source",
+          "inverter_min_soc_pct",
+          "inverter_min_soc_suggestion"
+        ],
+        "title": "BatteryModelView",
+        "type": "object"
+      },
       "BatteryOverlay": {
         "additionalProperties": false,
         "description": "Battery settings to try; ``None`` keeps the configured value.",
@@ -1507,6 +1573,21 @@
               "enabled": false
             }
           },
+          "inverter_min_soc": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntityRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "learn_model": {
+            "default": true,
+            "title": "Learn Model",
+            "type": "boolean"
+          },
           "modbus": {
             "anyOf": [
               {
@@ -1561,6 +1642,16 @@
             "default": 1,
             "title": "Schema Version",
             "type": "integer"
+          },
+          "seasonal_reserve": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeasonalReserve"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "setpoint_measured": {
             "default": false,
@@ -8988,6 +9079,65 @@
         "title": "KpiOut",
         "type": "object"
       },
+      "LearnedBatteryOut": {
+        "description": "What was learned; the efficiencies are ``null`` while the house load is not measured.",
+        "properties": {
+          "capacity_wh": {
+            "title": "Capacity Wh",
+            "type": "number"
+          },
+          "charge_efficiency": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Charge Efficiency"
+          },
+          "charge_runs": {
+            "title": "Charge Runs",
+            "type": "integer"
+          },
+          "discharge_efficiency": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discharge Efficiency"
+          },
+          "discharge_runs": {
+            "title": "Discharge Runs",
+            "type": "integer"
+          },
+          "in_use": {
+            "title": "In Use",
+            "type": "boolean"
+          },
+          "learned_at": {
+            "format": "date-time",
+            "title": "Learned At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "capacity_wh",
+          "charge_efficiency",
+          "discharge_efficiency",
+          "charge_runs",
+          "discharge_runs",
+          "learned_at",
+          "in_use"
+        ],
+        "title": "LearnedBatteryOut",
+        "type": "object"
+      },
       "LearnedThermal": {
         "additionalProperties": false,
         "description": "A fitted model with its quality (``nrmse`` of a 24 h replay) and history length.",
@@ -13462,6 +13612,37 @@
         "title": "SankeyOut",
         "type": "object"
       },
+      "SeasonalReserve": {
+        "additionalProperties": false,
+        "description": "A higher reserve in some months, e.g. March to October (ADR-0027).\n\nFor batteries whose inverter offers no minimum SoC of its own. It only ever raises the\nfloor; the other months keep ``BatteryModel.reserve_pct``.",
+        "properties": {
+          "first_month": {
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "First Month",
+            "type": "integer"
+          },
+          "last_month": {
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Last Month",
+            "type": "integer"
+          },
+          "reserve_pct": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Reserve Pct",
+            "type": "number"
+          }
+        },
+        "required": [
+          "reserve_pct",
+          "first_month",
+          "last_month"
+        ],
+        "title": "SeasonalReserve",
+        "type": "object"
+      },
       "SeriesFields": {
         "additionalProperties": false,
         "description": "Names of the fields of one series point and the unit of its values.\n\n``timestamp_field`` and ``value_field`` are required for a list of point objects\n(``action`` series, ``attribute`` series of shape ``list``) and absent for an\n``attribute`` series of shape ``mapping``, whose keys are the timestamps and whose\nvalues are the values.",
@@ -15981,6 +16162,25 @@
           }
         },
         "summary": "Start Battery Charge"
+      }
+    },
+    "/api/v1/battery/model": {
+      "get": {
+        "description": "What SunCore learned about the battery from its history (capacity in Wh, charge and\ndischarge efficiency as shares of 1, whether the plan uses them), the state of charge\nit never plans to discharge below, where that floor comes from (``settings``,\n``season`` or ``inverter``) and an installed entity that reports the inverter's own\nminimum when none is configured.",
+        "operationId": "battery_model_api_v1_battery_model_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatteryModelView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Battery Model"
       }
     },
     "/api/v1/config/battery": {

@@ -53,6 +53,11 @@ from suncore.app.adapters import (
     build_tariff_service,
 )
 from suncore.app.backtests import BacktestJobs
+from suncore.app.battery_model import (
+    BatteryModelLearner,
+    read_inverter_min_soc,
+    suggest_inverter_min_soc,
+)
 from suncore.app.cadence import device_cadences, merge_cadences
 from suncore.app.control import BatteryWiring, ControlStack, InverterWiring, probe_temperature_c
 from suncore.app.diagnostics_collect import collect_diagnostics
@@ -89,7 +94,9 @@ from suncore.core.battery import (
     BatterySettings,
     ManualChargeRequest,
     effective_reserve_pct,
+    raise_floor,
 )
+from suncore.core.battery_view import BatteryModelView, FloorSource
 from suncore.core.config import (
     DevicesConfig,
     ForecastConfig,
@@ -133,7 +140,7 @@ from suncore.core.identity import battery_identity_token, identity_token
 from suncore.core.params import apply_controller, overrides_for
 from suncore.core.series import PriceSeries, QuantileSeries, TimeRange
 from suncore.core.signals import Quality, Sample
-from suncore.core.site import SiteConfig
+from suncore.core.site import BatteryConfig, SiteConfig
 from suncore.core.verification_view import (
     VerificationPhase,
     VerificationRefusedError,
@@ -288,6 +295,10 @@ class Runtime:
     tariff_config: TariffConfig | None = None
     battery_config: BatterySettings | None = None
     """The ``battery`` section (adapter, model, policy); ``None`` = never stored."""
+    battery_learner: BatteryModelLearner | None = None
+    """The learned capacity and efficiency (ADR-0027), loaded at start, renewed every night."""
+    _inverter_min_soc: tuple[str, float] | None = None
+    """``(entity, %)`` as last read: a setting does not vanish with a gap in the connection."""
     inverter_config: InverterConfig | None = None
     """The ``inverter`` section (limit adapter, PR 6-G); ``None`` = never stored."""
     expert: ExpertConfig | None = None
@@ -403,6 +414,8 @@ class Runtime:
         await self._load_pv_learning()
         self.load_service = self._new_load_service()
         await self._load_risk_model()
+        self.battery_learner = BatteryModelLearner(self.timeseries, self.learned, self.clock)
+        await self.battery_learner.load()
         self._build_tariff()
         if self.timeseries is not None:
             self.thermal = ThermalLearner(self.timeseries, self.learned, clock=self.clock)
@@ -604,7 +617,7 @@ class Runtime:
         site = self.site
         if site is None or self.connection.state is not ConnectionState.CONNECTED:
             return PlanningSnapshot(None, reason=Reason(key=planner_reasons.STATUS_NO_INPUTS))
-        battery = await self._battery_settings()
+        battery = await self._planning_battery()
         soc = self._live_reading().soc_pct
         if battery.model is not None and soc is None:
             return PlanningSnapshot(None, reason=Reason(key=planner_reasons.STATUS_WAITING_SOC))
@@ -637,7 +650,7 @@ class Runtime:
             battery=battery,
             soc_pct=soc,
             goals=self.goals,
-            site_battery=site.battery,
+            site_battery=self._planning_site_battery(now),
             morning_buffer=risk.morning_buffer,
             evening_target=risk.evening_target,
             evening_at=risk.evening_at,
@@ -754,8 +767,8 @@ class Runtime:
         return BacktestSite(
             tz=context.tz,
             tz_name=context.tz_name,
-            battery=await self._battery_settings(),
-            site_battery=site.battery,
+            battery=await self._planning_battery(),
+            site_battery=self._planning_site_battery(self.clock()),
             goals=self.goals,
             import_limit_w=site.grid.import_limit_w,
             export_limit_w=export_limit_w(site),
@@ -850,6 +863,7 @@ class Runtime:
             goals=self.goals,
             import_limit_w=None if site is None else site.grid.import_limit_w,
             reserve_soc_pct=self._reserve_soc_pct(),
+            live_reserve=self._live_reserve_soc_pct,
             cadences=merge_cadences(device_cadences(devices), self.extra_cadences),
             sink=self._record_decision,
             on_measurements=self.recorder.record,
@@ -981,6 +995,15 @@ class Runtime:
         if model is not None:
             return effective_reserve_pct(site_battery, model)
         return None if site_battery is None else site_battery.min_soc_pct
+
+    def _live_reserve_soc_pct(self, now: datetime) -> float | None:
+        """:meth:`_reserve_soc_pct` raised by the inverter's own minimum and the seasonal
+        reserve; read once per tick by the control stack."""
+        configured = self._reserve_soc_pct()
+        if configured is None or self.battery_config is None or self.battery_config.model is None:
+            return configured
+        live = (self._inverter_min_soc_pct(), self._seasonal_reserve_pct(now))
+        return max([configured, *(v for v in live if v is not None)])
 
     def _live_import_price(self, now: datetime) -> float | None:
         """The current quarter hour's import price from the tariff service (``None`` = unknown)."""
@@ -1144,7 +1167,9 @@ class Runtime:
             tz=tz,
             tz_name=self.region.timezone if self.region is not None else str(tz),
             has_battery=self.site is not None and self.site.battery is not None,
-            battery=battery_model_of(self.site),
+            battery=battery_model_of(
+                self.site, None if self.battery_config is None else self.battery_config.model
+            ),
             price_source_id=source,
             export_fallback=export_fallback_of(self.tariff_config),
             tariff_fingerprint=tariff_fingerprint(self.tariff_config),
@@ -1185,6 +1210,14 @@ class Runtime:
         await self._update_pv_learning()
         await self._update_load_learning()
         await self._record_accuracy_days()
+        await self._update_battery_model()
+
+    async def _update_battery_model(self) -> None:
+        if self.battery_learner is not None:
+            await self.battery_learner.nightly(
+                await self._battery_settings(),
+                house_measured=self.site is not None and self.site.house is not None,
+            )
 
     async def _record_accuracy_days(self) -> None:
         """``accuracy_day``: yesterday's error per source (never raises)."""
@@ -1248,8 +1281,64 @@ class Runtime:
             log.exception("forecast.risk.load_failed")
 
     async def _battery_settings(self) -> BatterySettings:
+        """The settings as stored."""
         stored = await self.config.get("battery")
         return stored if isinstance(stored, BatterySettings) else BatterySettings()
+
+    async def _planning_battery(self) -> BatterySettings:
+        """The settings with the learned capacity and efficiency: for plans and forecasts only,
+        never for the gate (ADR-0027)."""
+        settings = await self._battery_settings()
+        return settings if self.battery_learner is None else self.battery_learner.planned(settings)
+
+    def _inverter_min_soc_pct(self) -> float | None:
+        """The minimum SoC set in the inverter, the last known value during a gap."""
+        settings = self.battery_config
+        ref = None if settings is None else settings.inverter_min_soc
+        if settings is None or ref is None:
+            return None
+        value = read_inverter_min_soc(self.cache, ref.entity_id)
+        top = 100.0 if settings.model is None else settings.model.max_soc_pct
+        # At or above the upper end nobody sets a minimum: a wrong entity or a glitch.
+        if value is not None and value < top:
+            self._inverter_min_soc = (ref.entity_id, value)
+        held = self._inverter_min_soc
+        return held[1] if held is not None and held[0] == ref.entity_id else None
+
+    def _seasonal_reserve_pct(self, now: datetime) -> float | None:
+        settings = self.battery_config
+        if settings is None or settings.seasonal_reserve is None:
+            return None
+        return settings.seasonal_floor_pct(now.astimezone(self._blend_tz()).month)
+
+    def _planning_site_battery(self, now: datetime) -> BatteryConfig | None:
+        """The site battery with the live floors in its minimum SoC (``core.raise_floor``)."""
+        return raise_floor(
+            None if self.site is None else self.site.battery,
+            self._inverter_min_soc_pct(),
+            self._seasonal_reserve_pct(now),
+        )
+
+    async def battery_model(self) -> BatteryModelView:
+        """What SunCore learned about the battery and the floor in force, with its source."""
+        now = self.clock()
+        settings = await self._battery_settings()
+        floor = self._live_reserve_soc_pct(now) if settings.model is not None else None
+        inverter = self._inverter_min_soc_pct()
+        source: FloorSource = "settings"
+        if floor is not None and floor > (self._reserve_soc_pct() or 0.0):
+            source = "inverter" if inverter is not None and inverter >= floor else "season"
+        return BatteryModelView(
+            learned=None if self.battery_learner is None else self.battery_learner.out(settings),
+            floor_pct=floor,
+            floor_source=source,
+            inverter_min_soc_pct=inverter,
+            inverter_min_soc_suggestion=(
+                suggest_inverter_min_soc(self.catalogue.browse)
+                if settings.inverter_min_soc is None
+                else None
+            ),
+        )
 
     def _risk(
         self,
@@ -1266,7 +1355,7 @@ class Runtime:
             load=load,
             settings=settings,
             user_target_pct=None if target is None else target.soc_pct,
-            site_battery=None if self.site is None else self.site.battery,
+            site_battery=self._planning_site_battery(now),
             model=self.risk_model,
             min_history_days=(
                 30 if self.forecast is None else self.forecast.learning.min_history_days
@@ -1281,7 +1370,7 @@ class Runtime:
         blended = None if self.pv_service is None else self.pv_service.blended(now)
         return self._risk(
             now,
-            await self._battery_settings(),
+            await self._planning_battery(),
             None if blended is None else blended.series,
             None if self.load_service is None else self.load_service.forecast(now),
         )

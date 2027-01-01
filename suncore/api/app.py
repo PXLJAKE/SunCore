@@ -85,6 +85,7 @@ from suncore.api.services import (
 )
 from suncore.api.validation import validation_exception_handler
 from suncore.core.battery import ManualChargeRequest
+from suncore.core.battery_view import BatteryModelView
 from suncore.core.config import (
     SECTION_MODELS,
     MqttPasswordIsMaskError,
@@ -383,6 +384,15 @@ def _register_forecast(app: FastAPI, services: Services) -> None:
         the ``source_quantiles``. Targets are ``null`` until the ``battery`` section has a
         model."""
         return await services.forecast_risk()
+
+    @app.get(f"{API_PREFIX}/battery/model", response_model=BatteryModelView)
+    async def battery_model() -> BatteryModelView:
+        """What SunCore learned about the battery from its history (capacity in Wh, charge and
+        discharge efficiency as shares of 1, whether the plan uses them), the state of charge
+        it never plans to discharge below, where that floor comes from (``settings``,
+        ``season`` or ``inverter``) and an installed entity that reports the inverter's own
+        minimum when none is configured."""
+        return await services.battery_model()
 
 
 def _register_prices(app: FastAPI, services: Services) -> None:

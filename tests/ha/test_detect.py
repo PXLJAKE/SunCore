@@ -60,6 +60,7 @@ def test_site_roles_cover_the_documented_set() -> None:
         "battery_charge_power",
         "battery_discharge_power",
         "battery_soc",
+        "battery_min_soc",
         "workday",
         "weather",
         "house_power",

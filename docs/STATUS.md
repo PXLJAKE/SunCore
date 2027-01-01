@@ -51,6 +51,17 @@ Asked for before any device leaves shadow mode. No hardware was written.
   are not affected. Limits: nobody watches while SunCore stays shut down, and a charge the user starts
   in those two minutes with exactly the same power is switched off once.
 
+## Learned battery values and live floors (ADR-0027, one PR)
+
+- Every night `analysis/battery_learn.py` learns capacity and efficiency from the last 60 days;
+  only planner, risk model and backtest use them, the gate keeps the settings. On the trial data
+  (8 days) it finds 30.8 kWh for a configured 29.6 kWh, 97 % charging and 95 % discharging.
+- `battery.inverter_min_soc` (read only) and `battery.seasonal_reserve` raise the floor of
+  planner, risk model and devices; battery commands keep the configured reserve.
+  `GET /api/v1/battery/model` shows the learned values and the floor.
+- Savings use the efficiency and the wear per kWh from the battery settings, not the defaults.
+- `UNVERIFIED`: minimum-SoC entities of other integrations (the picker goes by name and unit).
+
 ## Honest savings (2027-01-01, after the trial)
 
 - ADR-0026: `day_summary` (timeseries.db schema 4) keeps the change of the stored energy and the

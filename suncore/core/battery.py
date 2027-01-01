@@ -239,6 +239,38 @@ def effective_reserve_pct(site_battery: BatteryConfig | None, model: BatteryMode
     return max(site_min, model.min_soc_pct)
 
 
+class SeasonalReserve(_Frozen):
+    """A higher reserve in some months, e.g. March to October (ADR-0027).
+
+    For batteries whose inverter offers no minimum SoC of its own. It only ever raises the
+    floor; the other months keep ``BatteryModel.reserve_pct``.
+    """
+
+    reserve_pct: Pct
+    first_month: Annotated[int, Field(ge=1, le=12)]
+    last_month: Annotated[int, Field(ge=1, le=12)]
+    """Inclusive; before ``first_month`` the season runs over the turn of the year."""
+
+    def active(self, month: int) -> bool:
+        if self.first_month <= self.last_month:
+            return self.first_month <= month <= self.last_month
+        return month >= self.first_month or month <= self.last_month
+
+
+def raise_floor(site_battery: BatteryConfig | None, *floors: float | None) -> BatteryConfig | None:
+    """``site_battery`` with its minimum SoC raised to the highest of ``floors``.
+
+    The live floors (the inverter's own minimum, the seasonal reserve) go into
+    :func:`effective_reserve_pct` this way for planner and risk model. Battery commands keep the
+    configured floor (ADR-0027 decision 6). Nothing here can lower a floor.
+    """
+    wanted = [f for f in floors if f is not None and math.isfinite(f)]
+    if site_battery is None or not wanted:
+        return site_battery
+    floor = min(100.0, max(*wanted, site_battery.min_soc_pct or 0.0))
+    return site_battery.model_copy(update={"min_soc_pct": floor})
+
+
 @unique
 class BatteryStrategy(StrEnum):
     """How the planner uses the battery (plan §1 item 5, answers 2026-10-16)."""
@@ -448,6 +480,13 @@ class BatterySettings(_Frozen):
     phase_limit_a: Annotated[float, Field(gt=0, le=250, allow_inf_nan=False)] | None = None
     """Grid charging keeps every phase at or below this current (roles ``phase_current_l1..3``);
     ``None`` = only the site import limit applies (ADR-0024 decision 5)."""
+    learn_model: bool = True
+    """Plan with the capacity and efficiency learned from the recorded history instead of the
+    configured ones, once there is enough of it (ADR-0027). The gate keeps the settings."""
+    inverter_min_soc: EntityRef | None = None
+    """An entity with the minimum SoC set in the inverter. SunCore only reads it and never plans
+    below it. Not an entity SunCore writes itself: that would be its own value (ADR-0027)."""
+    seasonal_reserve: SeasonalReserve | None = None
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -470,14 +509,40 @@ class BatterySettings(_Frozen):
                     entity_id=ref.entity_id,
                 )
             seen.add(ref.entity_id)
+        if self.inverter_min_soc is not None and self.inverter_min_soc.entity_id in seen:
+            raise invalid(
+                "battery_min_soc_own_entity",
+                "battery: {entity_id} is written by SunCore and cannot be the inverter's minimum",
+                entity_id=self.inverter_min_soc.entity_id,
+            )
+        season = self.seasonal_reserve
+        if season is not None and self.model is not None:
+            floor = season.reserve_pct + self.model.bms_drift_margin_pct
+            if floor >= self.model.max_soc_pct:
+                raise invalid(
+                    "battery_seasonal_reserve",
+                    "battery: seasonal reserve + drift margin ({floor}) must be below "
+                    "max_soc_pct ({max})",
+                    floor=floor,
+                    max=self.model.max_soc_pct,
+                )
         return self
+
+    def seasonal_floor_pct(self, month: int) -> float | None:
+        """The planning floor of the seasonal reserve (with the drift margin, like the normal
+        reserve); ``None`` outside the season or without a model."""
+        season = self.seasonal_reserve
+        if season is None or self.model is None or not season.active(month):
+            return None
+        return season.reserve_pct + self.model.bms_drift_margin_pct
 
     @property
     def observe_only(self) -> bool:
         return self.adapter_template_id is None
 
     def entity_refs(self) -> list[EntityRef]:
-        return list(self.entities.values())
+        refs = list(self.entities.values())
+        return refs if self.inverter_min_soc is None else [*refs, self.inverter_min_soc]
 
 
 MANUAL_CHARGE_MAX_H: Final = 12
@@ -572,9 +637,11 @@ __all__ = [
     "ModbusLink",
     "PhaseGuard",
     "RiskLevel",
+    "SeasonalReserve",
     "action_fields",
     "discharge_lock_held",
     "effective_reserve_pct",
+    "raise_floor",
     "resolve_battery_action",
     "round_up_to_step",
 ]

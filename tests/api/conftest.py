@@ -40,6 +40,7 @@ from suncore.app.diagnostics import DiagnosticsInputs, build_diagnostics
 from suncore.app.planning import LiveReading, PlanningService, PlanningSnapshot
 from suncore.core.balance import Flow, FlowSnapshot
 from suncore.core.battery import BatterySettings, ManualCharge, ManualChargeRequest
+from suncore.core.battery_view import BatteryModelView
 from suncore.core.config import SECTION_MODELS, MqttConfig, OperationConfig
 from suncore.core.control import DeviceState, PowerEstimate
 from suncore.core.controlstate import (
@@ -338,6 +339,15 @@ class FakeServices:
     async def load_forecast(self, hours: int) -> LoadForecastView:
         self.load_hours.append(hours)
         return self.load_view
+
+    async def battery_model(self) -> BatteryModelView:
+        return BatteryModelView(
+            learned=None,
+            floor_pct=13.0,
+            floor_source="settings",
+            inverter_min_soc_pct=None,
+            inverter_min_soc_suggestion=None,
+        )
 
     async def forecast_risk(self) -> RiskView:
         return self.risk

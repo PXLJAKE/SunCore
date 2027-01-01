@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// The role descriptions of the templates (`template.<id>.role.<role>`) are only shown where
-// entities are mapped (setup and settings). They stay in the main catalogue files, but the build
+// The role descriptions of the templates (`template.<id>.role.<role>`) and the texts of the battery
+// step (`bat.*`, except what the "what if" view shows too) are only needed in setup and settings.
+// They stay in the main catalogue files, but the build
 // moves them into a lazy chunk per language, `locales/<lang>.json?roles`, out of the first paint.
 
-export const isRoleText = (key) => /^template\..+\.role\.[a-z0-9_]+$/.test(key);
+export const isRoleText = (key) =>
+    /^template\..+\.role\.[a-z0-9_]+$/.test(key) || /^bat\.(?!reserve$|strategy($|\.))/.test(key);
 
 /** The catalogue JSON text with only the role descriptions, or without them. */
 export function pickRoleTexts(text, roles) {

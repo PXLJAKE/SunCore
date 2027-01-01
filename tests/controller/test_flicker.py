@@ -133,6 +133,19 @@ def test_cloud_flicker_switching_is_bounded(seed: int, *, with_battery: bool) ->
 
 
 @pytest.mark.simulator
+@pytest.mark.parametrize("guard", [50.0, 94.0])
+def test_a_battery_guard_above_the_charge_keeps_switching_bounded(guard: float) -> None:
+    """ADR-0027: the inverter's minimum or a seasonal reserve can lie above the charge."""
+    sim = build_sim(
+        [POOL, HEATER, AC], pv=flicker_pv(1), battery=Battery(soc_pct=30), reserve_soc_pct=guard
+    )
+    sim.run_sync(HOURS * 3600)
+    assert sim.rejected() == []
+    assert_bounded(sim, "pool")
+    assert_bounded(sim, "heater")
+
+
+@pytest.mark.simulator
 def test_pure_flicker_switches_nothing_on() -> None:
     """Four hours of 5-40 s sun/cloud alternation: the downside spread keeps everything off."""
     sim = build_sim([POOL, HEATER, AC], pv=pure_flicker_pv(7))
