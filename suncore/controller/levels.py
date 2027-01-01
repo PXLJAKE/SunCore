@@ -36,7 +36,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Final, Protocol
 
-from suncore.core.control import ControlSettings, DeviceState, PowerEstimate
+from suncore.core.control import ControlSettings, DeviceState
 from suncore.core.conversion import value_to_power_w
 from suncore.core.decisions import (
     Action,
@@ -215,8 +215,12 @@ class LevelTable:
 # --- building -----------------------------------------------------------------------
 
 
-def nominal_power_w(device: DeviceConfig, estimate: PowerEstimate | None) -> float | None:
-    """The power the device draws when fully on (``None`` = unknown, not controllable)."""
+def nominal_power_w(device: DeviceConfig) -> float | None:
+    """The power the device draws when fully on (``None`` = unknown, not controllable).
+
+    A measurement is no stand-in: the draw of an idle device, or of a compressor at part load,
+    says nothing about what a raise adds, and the gate refuses a raise of unknown size. SunCore
+    does not take over what it could not switch on again."""
     nominal = device.power_model.nominal_w
     if nominal is not None:
         return nominal
@@ -227,15 +231,12 @@ def nominal_power_w(device: DeviceConfig, estimate: PowerEstimate | None) -> flo
         return max(m.power_w for m in control.modes)
     if isinstance(control, ContinuousControl):
         return value_to_power_w(control.max, control, None) if control.unit != "%" else None
-    if estimate is not None and estimate.value_w > 0:
-        return estimate.upper_w
     return None
 
 
 def build_levels(  # noqa: PLR0911 - one return per control kind
     device: DeviceConfig,
     state: DeviceState | None,
-    estimate: PowerEstimate | None,
     settings: ControlSettings,
     quantiser: Quantiser,
     *,
@@ -256,11 +257,11 @@ def build_levels(  # noqa: PLR0911 - one return per control kind
         return charger_levels(device, state, quantiser)
     control = device.control
     if isinstance(control, SgReadyControl):
-        return _sg_levels(device, control, state, estimate)
+        return _sg_levels(device, control, state)
     if device.program is not None or isinstance(control, PHASE6_CONTROLS):
         return None
     if isinstance(control, OnOffControl):
-        nominal = nominal_power_w(device, estimate)
+        nominal = nominal_power_w(device)
         if nominal is None:
             return None
         return LevelTable(
@@ -289,7 +290,6 @@ def build_levels(  # noqa: PLR0911 - one return per control kind
             device,
             control,
             state,
-            estimate,
             quantiser,
             base_setpoint_c=base_setpoint_c,
             switched_on_by_us=switched_on_by_us,
@@ -301,9 +301,8 @@ def _sg_levels(
     device: DeviceConfig,
     control: SgReadyControl,
     state: DeviceState | None,
-    estimate: PowerEstimate | None,
 ) -> LevelTable | None:
-    nominal = nominal_power_w(device, estimate)
+    nominal = nominal_power_w(device)
     if nominal is None or not sg_has_probe(device):
         return None
     if state is None or not state.known or state.step is None or state.step >= len(control.steps):
@@ -366,13 +365,12 @@ def _climate_levels(
     device: DeviceConfig,
     control: SetpointControl,
     state: DeviceState | None,
-    estimate: PowerEstimate | None,
     quantiser: Quantiser,
     *,
     base_setpoint_c: float | None,
     switched_on_by_us: bool,
 ) -> LevelTable | None:
-    nominal = nominal_power_w(device, estimate)
+    nominal = nominal_power_w(device)
     comfort = device.comfort
     if nominal is None or comfort is None or state is None or not state.known:
         return None

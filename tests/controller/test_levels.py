@@ -12,7 +12,7 @@ from suncore.controller.levels import (
     observed_level,
     shift_direction,
 )
-from suncore.core.control import ControlSettings, DeviceState, PowerEstimate
+from suncore.core.control import ControlSettings, DeviceState
 from suncore.core.decisions import (
     ModeAction,
     PowerSetpointAction,
@@ -107,7 +107,7 @@ def number_device(control: ContinuousControl, nominal: float | None = 3000.0) ->
 
 
 def test_on_off_is_off_and_nominal() -> None:
-    table = build_levels(switch_device(nominal_w=1200), None, None, SETTINGS, Q)
+    table = build_levels(switch_device(nominal_w=1200), None, SETTINGS, Q)
     assert table is not None
     assert [lv.power_w for lv in table.levels] == [0.0, 1200.0]
     assert table.levels[1].action == SwitchAction(on=True)
@@ -124,23 +124,19 @@ def test_on_off_without_any_power_figure_is_not_controllable() -> None:
     device = switch_device().model_copy(
         update={"power_model": PowerModel(kind=PowerModelKind.MEASURED, power_role="p")}
     )
-    assert build_levels(device, None, None, SETTINGS, Q) is None
-    estimate = PowerEstimate(value_w=500, uncertainty_w=50)
-    table = build_levels(device, None, estimate, SETTINGS, Q)
-    assert table is not None
-    assert table.levels[1].power_w == 550.0
+    assert build_levels(device, None, SETTINGS, Q) is None
 
 
 def test_steps_and_relays_have_one_level_per_step() -> None:
     for device in (steps_device(), relays_device()):
-        table = build_levels(device, None, None, SETTINGS, Q)
+        table = build_levels(device, None, SETTINGS, Q)
         assert table is not None
         assert [lv.power_w for lv in table.levels] == [0.0, 1000.0, 3000.0]
         assert table.levels[2].action == StepAction(step=2)
 
 
 def test_modes_are_ordered_by_power() -> None:
-    table = build_levels(mode_device(), None, None, SETTINGS, Q)
+    table = build_levels(mode_device(), None, SETTINGS, Q)
     assert table is not None
     assert [lv.action for lv in table.levels] == [
         ModeAction(mode="off"),
@@ -148,13 +144,13 @@ def test_modes_are_ordered_by_power() -> None:
         ModeAction(mode="boost"),
     ]
     assert table.switchable
-    floor = build_levels(mode_device(zero_floor=False), None, None, SETTINGS, Q)
+    floor = build_levels(mode_device(zero_floor=False), None, SETTINGS, Q)
     assert floor is not None
     assert not floor.switchable
 
 
 def test_continuous_levels_are_on_the_dead_band_grid() -> None:
-    table = build_levels(continuous_device(), None, None, SETTINGS, Q)
+    table = build_levels(continuous_device(), None, SETTINGS, Q)
     assert table is not None
     powers = [lv.power_w for lv in table.levels]
     assert powers[0] == 0.0
@@ -171,7 +167,7 @@ def test_continuous_in_amps_snaps_to_the_control_step() -> None:
     )
     device = number_device(control)
     quantiser = ConfigQuantiser({device.id: device})
-    table = build_levels(device, None, None, SETTINGS, quantiser)
+    table = build_levels(device, None, SETTINGS, quantiser)
     assert table is not None
     powers = [lv.power_w for lv in table.levels]
     assert powers[0] == 6 * 230
@@ -184,7 +180,7 @@ def test_continuous_without_range_is_not_controllable() -> None:
     control = ContinuousControl(kind="continuous", role="power", unit="%", min=0, max=100)
     # % without a nominal power: 0..0 W.
     device = number_device(control, nominal=None)
-    assert build_levels(device, None, None, SETTINGS, Q) is None
+    assert build_levels(device, None, SETTINGS, Q) is None
 
 
 def test_config_quantiser() -> None:
@@ -204,20 +200,15 @@ def test_config_quantiser() -> None:
 
 def test_nominal_power_fallbacks() -> None:
     measured = PowerModel(kind=PowerModelKind.MEASURED, power_role="p")
-    assert nominal_power_w(steps_device().model_copy(update={"power_model": measured}), None) == (
-        3000.0
-    )
-    assert nominal_power_w(mode_device().model_copy(update={"power_model": measured}), None) == (
-        2000.0
-    )
+    assert nominal_power_w(steps_device().model_copy(update={"power_model": measured})) == (3000.0)
+    assert nominal_power_w(mode_device().model_copy(update={"power_model": measured})) == (2000.0)
     watts = ContinuousControl(kind="continuous", role="power", unit="W", min=0, max=1500)
     assert (
-        nominal_power_w(number_device(watts).model_copy(update={"power_model": measured}), None)
-        == 1500.0
+        nominal_power_w(number_device(watts).model_copy(update={"power_model": measured})) == 1500.0
     )
     pct = ContinuousControl(kind="continuous", role="power", unit="%", min=0, max=100)
     device = number_device(pct).model_copy(update={"power_model": measured})
-    assert nominal_power_w(device, None) is None
+    assert nominal_power_w(device) is None
 
 
 # --- climate -----------------------------------------------------------------------------
@@ -227,7 +218,7 @@ HEAT_ON = DeviceState(on=True, mode="heat", setpoint_c=21.0)
 
 
 def test_heating_shifts_up_in_steps_inside_the_comfort_band() -> None:
-    table = build_levels(climate_device(max_c=22.0), HEAT_ON, None, SETTINGS, Q)
+    table = build_levels(climate_device(max_c=22.0), HEAT_ON, SETTINGS, Q)
     assert table is not None
     assert table.ramped
     assert not table.switchable
@@ -239,27 +230,27 @@ def test_heating_shifts_up_in_steps_inside_the_comfort_band() -> None:
 
 def test_cooling_shifts_down() -> None:
     state = DeviceState(on=True, mode="cool", setpoint_c=24.0)
-    table = build_levels(climate_device(), state, None, SETTINGS, Q)
+    table = build_levels(climate_device(), state, SETTINGS, Q)
     assert table is not None
     assert [lv.setpoint_c for lv in table.levels] == [24.0, 23.5, 23.0, 22.5, 22.0]
 
 
 def test_a_coarse_device_step_rounds_toward_the_base() -> None:
     state = DeviceState(on=True, mode="heat", setpoint_c=21.0)
-    table = build_levels(climate_device(), state, None, SETTINGS, StepQuantiser())
+    table = build_levels(climate_device(), state, SETTINGS, StepQuantiser())
     assert table is not None
     assert [lv.setpoint_c for lv in table.levels] == [21.0, 22.0, 23.0]
 
 
 def test_a_base_outside_the_band_never_shifts_against_the_direction() -> None:
     state = DeviceState(on=True, mode="heat", setpoint_c=25.5)
-    table = build_levels(climate_device(max_c=25.0), state, None, SETTINGS, Q)
+    table = build_levels(climate_device(max_c=25.0), state, SETTINGS, Q)
     assert table is None  # clamping would *lower* a heat set-point: no level
 
 
 def test_the_base_is_kept_while_shifted() -> None:
     shifted = DeviceState(on=True, mode="heat", setpoint_c=22.0)
-    table = build_levels(climate_device(), shifted, None, SETTINGS, Q, base_setpoint_c=21.0)
+    table = build_levels(climate_device(), shifted, SETTINGS, Q, base_setpoint_c=21.0)
     assert table is not None
     assert table.base_setpoint_c == 21.0
     assert observed_level(table, climate_device(), shifted) == 2
@@ -267,9 +258,9 @@ def test_the_base_is_kept_while_shifted() -> None:
 
 def test_climate_off_needs_the_opt_in() -> None:
     off = DeviceState(on=False, mode="off", setpoint_c=21.0)
-    assert build_levels(climate_device(), off, None, SETTINGS, Q) is None
+    assert build_levels(climate_device(), off, SETTINGS, Q) is None
     device = climate_device(allow_switch_on=True)  # switch-on mode: cool
-    table = build_levels(device, off, None, SETTINGS, Q)
+    table = build_levels(device, off, SETTINGS, Q)
     assert table is not None
     assert table.switchable
     assert table.levels[0].action == SwitchAction(on=False)
@@ -281,7 +272,7 @@ def test_climate_off_needs_the_opt_in() -> None:
 def test_climate_switched_on_by_us_keeps_the_off_level() -> None:
     device = climate_device(allow_switch_on=True)
     on = DeviceState(on=True, mode="cool", setpoint_c=21.0)
-    table = build_levels(device, on, None, SETTINGS, Q, switched_on_by_us=True)
+    table = build_levels(device, on, SETTINGS, Q, switched_on_by_us=True)
     assert table is not None
     assert table.levels[0].action == SwitchAction(on=False)
     assert observed_level(table, device, on) == 1
@@ -289,15 +280,15 @@ def test_climate_switched_on_by_us_keeps_the_off_level() -> None:
 
 def test_climate_not_controllable_cases() -> None:
     device = climate_device()
-    assert build_levels(device, None, None, SETTINGS, Q) is None
+    assert build_levels(device, None, SETTINGS, Q) is None
     unknown = DeviceState(on=True, mode="heat", setpoint_c=21.0, quality=Quality.UNAVAILABLE)
-    assert build_levels(device, unknown, None, SETTINGS, Q) is None
+    assert build_levels(device, unknown, SETTINGS, Q) is None
     no_setpoint = DeviceState(on=True, mode="heat")
-    assert build_levels(device, no_setpoint, None, SETTINGS, Q) is None
+    assert build_levels(device, no_setpoint, SETTINGS, Q) is None
     fan = DeviceState(on=True, mode="fan_only", setpoint_c=21.0)
-    assert build_levels(device, fan, None, SETTINGS, Q) is None
+    assert build_levels(device, fan, SETTINGS, Q) is None
     no_comfort = device.model_copy(update={"comfort": None})
-    assert build_levels(no_comfort, HEAT_ON, None, SETTINGS, Q) is None
+    assert build_levels(no_comfort, HEAT_ON, SETTINGS, Q) is None
 
 
 def test_shift_direction() -> None:
@@ -314,7 +305,7 @@ def test_shift_direction() -> None:
 
 def test_observed_level_per_kind() -> None:
     sw = switch_device()
-    table = build_levels(sw, None, None, SETTINGS, Q)
+    table = build_levels(sw, None, SETTINGS, Q)
     assert table is not None
     assert observed_level(table, sw, DeviceState(on=True)) == 1
     assert observed_level(table, sw, DeviceState(on=None)) is None
@@ -322,19 +313,19 @@ def test_observed_level_per_kind() -> None:
     assert observed_level(table, sw, DeviceState(on=True, quality=Quality.INVALID)) is None
 
     steps = steps_device()
-    table = build_levels(steps, None, None, SETTINGS, Q)
+    table = build_levels(steps, None, SETTINGS, Q)
     assert table is not None
     assert observed_level(table, steps, DeviceState(step=2)) == 2
     assert observed_level(table, steps, DeviceState(step=7)) is None
 
     modes = mode_device()
-    table = build_levels(modes, None, None, SETTINGS, Q)
+    table = build_levels(modes, None, SETTINGS, Q)
     assert table is not None
     assert observed_level(table, modes, DeviceState(mode="boost")) == 2
     assert observed_level(table, modes, DeviceState(mode="party")) is None
 
     number = continuous_device()
-    table = build_levels(number, None, None, SETTINGS, Q)
+    table = build_levels(number, None, SETTINGS, Q)
     assert table is not None
     assert observed_level(table, number, DeviceState(value=None)) is None
     level = observed_level(table, number, DeviceState(value=1010.0))
@@ -342,7 +333,7 @@ def test_observed_level_per_kind() -> None:
     assert abs(table.levels[level].power_w - 1010.0) <= SETTINGS.default_hysteresis_w
 
     ac = climate_device()
-    table = build_levels(ac, HEAT_ON, None, SETTINGS, Q)
+    table = build_levels(ac, HEAT_ON, SETTINGS, Q)
     assert table is not None
     assert observed_level(table, ac, DeviceState(on=True, mode="heat", setpoint_c=24.9)) is None
     assert observed_level(table, ac, DeviceState(on=True, mode="heat")) is None
@@ -356,7 +347,7 @@ def test_programs_and_phase6_controls_have_no_levels() -> None:
     """The gate rejects their writes until 6-J..6-L; no levels means no repeated intents
     (the charger has levels since 6-I: ``tests/controller/test_ev.py``)."""
     for device in (*PHASE6_DEVICES, loadpoint_device()):
-        assert build_levels(device, None, None, SETTINGS, Q) is None, device.id
+        assert build_levels(device, None, SETTINGS, Q) is None, device.id
     plug = program_device()
     assert plug.program is not None
-    assert build_levels(plug.model_copy(update={"program": None}), None, None, SETTINGS, Q)
+    assert build_levels(plug.model_copy(update={"program": None}), None, SETTINGS, Q)

@@ -487,6 +487,8 @@ describe('device form', () => {
       power_update_s: null,
     });
     expect(dev.entities?.power?.invert_sign).toBe(true);
+    form.nominalW = 750; // optional here: without it an idle device cannot be switched on
+    expect(deviceFromForm(form, 'pump', TEMPLATE).power_model.nominal_w).toBe(750);
     form.entities.energy = ref('sensor.e', true);
     form.powerKind = 'counter_derived';
     expect(deviceFromForm(form, 'pump', TEMPLATE).entities?.energy?.invert_sign).toBe(false);

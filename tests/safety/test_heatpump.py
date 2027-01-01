@@ -356,9 +356,9 @@ def test_property_h1_h5(  # noqa: PLR0917
 
 def test_expected_power_of_sg_steps() -> None:
     device = sg_device(allow_forced=True)
-    assert expected_power_w(StepAction(step=0), device, None) == 0.0
-    assert expected_power_w(StepAction(step=1), device, None) == 2000.0
-    assert expected_power_w(StepAction(step=2), device, None) == 2000.0
+    assert expected_power_w(StepAction(step=0), device) == 0.0
+    assert expected_power_w(StepAction(step=1), device) == 2000.0
+    assert expected_power_w(StepAction(step=2), device) == 2000.0
 
 
 # --- the gate -----------------------------------------------------------------------------------
@@ -429,9 +429,10 @@ def test_h4_lift_base_is_the_users_baseline_not_the_controllers_base() -> None:
     plain = DeviceRuntime(device_id="dhw", baseline=SwitchAction(on=True), base_setpoint_c=50.0)
     assert "safety.lift_below_base" in keys(evaluate(ctx(sneaky, device, rt=plain)))
     # ... but only while the device is under control: after a release nobody keeps the record
-    # current, so one left from an earlier episode says nothing (review of Phase 8-A, B1)
-    left_over = DeviceRuntime(device_id="dhw", base_setpoint_c=50.0)
-    assert evaluate(ctx(sneaky, device, rt=left_over)) == ()
+    # current, so one left from an earlier episode says nothing (review of Phase 8-A, B1). The
+    # observed set-point (50 °C) is the user's then, not what the action claims.
+    left_over = DeviceRuntime(device_id="dhw", base_setpoint_c=40.0)
+    assert "safety.lift_below_base" in keys(evaluate(ctx(sneaky, device, rt=left_over)))
 
 
 def test_a_lift_never_switches_the_heat_pump_on() -> None:

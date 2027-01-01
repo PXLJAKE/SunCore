@@ -138,14 +138,14 @@ def without_nominal(device: DeviceConfig) -> DeviceConfig:
 
 
 def test_a_measured_model_without_a_sample_estimates_nothing() -> None:
-    """The premise: 0 W, unusable. ``expected_power_w`` falls back to its upper bound, 0 W."""
+    """The premise: 0 W, unusable. That is no power at all: what a switch-on adds is unknown."""
     pump = without_nominal(switch_device())
     model = create_power_model(pump)
     gone = {"power": Sample(None, Unit.W, T0, Quality.UNAVAILABLE)}
     off = DeviceState(on=False)
     model.observe(T0, off, gone)
     assert model.estimate(T0, off, gone) == UNPRIMED
-    assert power_delta_w(bridged(pump, off, SwitchAction(on=True), UNPRIMED)) == 0.0
+    assert power_delta_w(bridged(pump, off, SwitchAction(on=True), UNPRIMED)) is None
 
 
 @pytest.mark.parametrize("estimate", ESTIMATES)
@@ -354,8 +354,7 @@ def test_a_higher_value_is_a_raise_below_the_lower_bound_of_a_learned_model() ->
     running = DeviceState(on=True, value=500.0)
     up = bridged(dimmer, running, PowerSetpointAction(power_w=1400.0), LEARNED)
     delta = power_delta_w(up)
-    assert delta is not None
-    assert delta < 0  # what the estimate makes of it
+    assert delta == 900.0  # from the observed level, not from the estimate
     assert refused(up)
     assert not refused(bridged(dimmer, running, PowerSetpointAction(power_w=300.0), LEARNED))
 
@@ -389,7 +388,7 @@ def test_the_gate_refuses_a_switch_on_of_an_unprimed_measured_device() -> None:
     verdict = gate_verdict(
         pump, DeviceState(on=False), SwitchAction(on=False), SwitchAction(on=True), UNPRIMED
     )
-    assert verdict == (DecisionKind.REJECTED, ["safety.sensor_grace"], 0)
+    assert verdict == (DecisionKind.REJECTED, ["safety.sensor_grace", "safety.power_unknown"], 0)
 
 
 def test_the_gate_refuses_a_set_point_shift_of_an_unprimed_measured_device() -> None:
@@ -401,7 +400,7 @@ def test_the_gate_refuses_a_set_point_shift_of_an_unprimed_measured_device() -> 
         SetpointAction(setpoint_c=22.0, base_c=24.0),
         UNPRIMED,
     )
-    assert verdict == (DecisionKind.REJECTED, ["safety.sensor_grace"], 0)
+    assert verdict == (DecisionKind.REJECTED, ["safety.sensor_grace", "safety.power_unknown"], 0)
 
 
 def test_the_gate_refuses_a_higher_value_under_a_learned_model() -> None:
@@ -441,7 +440,9 @@ def test_property_the_verdict_never_depends_on_the_power_estimate(
     assert check_sensor_grace(a) == check_sensor_grace(b)
 
 
-def physically_raises(c: InvariantContext) -> bool | None:  # noqa: PLR0911
+def physically_raises(  # noqa: PLR0911, PLR0912 - one branch per action
+    c: InvariantContext,
+) -> bool | None:
     """The hand-written oracle for the devices of ``contexts``; ``None`` = a pair the gate
     rejects elsewhere (a step for a pump), or a value inside the tolerance band."""
     action, control = c.action, c.device.control
@@ -452,6 +453,8 @@ def physically_raises(c: InvariantContext) -> bool | None:  # noqa: PLR0911
         case SwitchAction() if isinstance(control, OnOffControl | SetpointControl):
             return device_is_on(state) is not True
         case SetpointAction() if isinstance(control, SetpointControl):
+            if device_is_on(state) is False:
+                return True  # a set-point write may switch the unit on
             seen = None if state is None else state.setpoint_c
             base = c.runtime.base_setpoint_c
             base = seen if base is None else base
@@ -677,11 +680,11 @@ PERCENT: Final = continuous_device().model_copy(
 
 
 def test_a_power_set_point_is_in_watts_for_every_unit() -> None:
-    assert expected_power_w(PowerSetpointAction(power_w=4140.0), AMPS, None) == 4140.0
-    assert expected_power_w(PowerSetpointAction(power_w=1500.0), PERCENT, None) == 1500.0
+    assert expected_power_w(PowerSetpointAction(power_w=4140.0), AMPS) == 4140.0
+    assert expected_power_w(PowerSetpointAction(power_w=1500.0), PERCENT) == 1500.0
     # clamped like the driver: never above the control's maximum
-    assert expected_power_w(PowerSetpointAction(power_w=50_000.0), AMPS, None) == 16 * 690.0
-    assert expected_power_w(PowerSetpointAction(power_w=50_000.0), PERCENT, None) == 3000.0
+    assert expected_power_w(PowerSetpointAction(power_w=50_000.0), AMPS) == 16 * 690.0
+    assert expected_power_w(PowerSetpointAction(power_w=50_000.0), PERCENT) == 3000.0
 
 
 def test_a_request_below_the_minimum_draws_the_minimum() -> None:
@@ -692,7 +695,7 @@ def test_a_request_below_the_minimum_draws_the_minimum() -> None:
             )
         }
     )
-    assert expected_power_w(PowerSetpointAction(power_w=100.0), floor, None) == 6 * 690.0
+    assert expected_power_w(PowerSetpointAction(power_w=100.0), floor) == 6 * 690.0
     # observed at 6 A: asking for 100 W changes nothing, asking from below would raise
     assert not refused(
         bridged(floor, DeviceState(on=True, value=6.0), PowerSetpointAction(power_w=100.0))

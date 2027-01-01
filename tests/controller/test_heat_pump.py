@@ -38,30 +38,26 @@ def hp_state(step: int, temperature: float | None = 45.0) -> DeviceState:
 
 
 def test_sg_levels() -> None:
-    table = build_levels(
-        sg_device(allow_forced=True), hp_state(0), None, SETTINGS, ConfigQuantiser()
-    )
+    table = build_levels(sg_device(allow_forced=True), hp_state(0), SETTINGS, ConfigQuantiser())
     assert table is not None
     assert [lv.action for lv in table.levels] == [StepAction(step=i) for i in range(3)]
     assert [lv.power_w for lv in table.levels] == [0.0, 2000.0, 2000.0]
     assert table.ramped
     assert table.switchable
-    two = build_levels(sg_device(), hp_state(0), None, SETTINGS, ConfigQuantiser())
+    two = build_levels(sg_device(), hp_state(0), SETTINGS, ConfigQuantiser())
     assert two is not None
     assert two.top == 1
     # Not controllable: no probe, or contacts in a pattern SunCore may not write.
-    assert (
-        build_levels(sg_device(probe=False), hp_state(0), None, SETTINGS, ConfigQuantiser()) is None
-    )
+    assert build_levels(sg_device(probe=False), hp_state(0), SETTINGS, ConfigQuantiser()) is None
     unknown = DeviceState(on=None, mode="sg:10", temperature_c=45.0)
-    assert build_levels(sg_device(), unknown, None, SETTINGS, ConfigQuantiser()) is None
+    assert build_levels(sg_device(), unknown, SETTINGS, ConfigQuantiser()) is None
 
 
 def test_lift_shifts_upward_only() -> None:
     device = lift_device()
     state = DeviceState(on=True, mode="heat", setpoint_c=50.0)
     assert shift_direction(DeviceState(on=True, mode="eco", setpoint_c=50.0), device) == 1
-    table = build_levels(device, state, None, SETTINGS, ConfigQuantiser())
+    table = build_levels(device, state, SETTINGS, ConfigQuantiser())
     assert table is not None
     targets = [lv.setpoint_c for lv in table.levels]
     assert targets[0] == 50.0
@@ -130,7 +126,7 @@ def test_unflagged_heat_pump_ignores_para14a() -> None:
 def test_dwell_holds_a_change_after_a_state_change() -> None:
     device = sg_device(allow_forced=True)
     machine = DeviceMachine(device, SETTINGS)
-    table = build_levels(device, hp_state(0), None, SETTINGS, ConfigQuantiser())
+    table = build_levels(device, hp_state(0), SETTINGS, ConfigQuantiser())
     assert table is not None
     machine.sync(T0, table, 0)
     machine.submitted(T0, "i-1", 1)

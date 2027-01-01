@@ -61,6 +61,11 @@ class PowerEstimate(_Frozen):
     def upper_w(self) -> float:
         return self.value_w + self.uncertainty_w
 
+    @property
+    def usable(self) -> bool:
+        """Measured or modelled, if perhaps a little old; anything else is no power at all."""
+        return self.quality in (Quality.OK, Quality.STALE)
+
 
 class DeviceState(_Frozen):
     """What a device looks like right now, as read from the entity cache by a driver.

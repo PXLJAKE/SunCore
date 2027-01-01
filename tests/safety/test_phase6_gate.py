@@ -191,7 +191,7 @@ def test_charge_helpers_on_a_non_charger_are_explicit(action: ChargeAction) -> N
     """A charge on another control is rejected by the gate; the helpers never guess power."""
     device = switch_device()
     assert action_turns_on(action, device) is (action.effective_current_a > 0)
-    assert expected_power_w(action, device, None) is None
+    assert expected_power_w(action, device) is None
     assert action_matches_state(action, DeviceState(on=True), device) is False
 
 
@@ -239,7 +239,7 @@ def test_invariant_helpers_treat_new_kinds_explicitly(action: Action) -> None:
     # a loadpoint's mode is a switch (off <-> on) since the 6-J re-review (R1)
     expected = action.mode != "off" if isinstance(action, LoadpointAction) else None
     assert action_turns_on(action, device) is expected
-    assert expected_power_w(action, device, None) is None
+    assert expected_power_w(action, device) is None
     assert action_matches_state(action, DeviceState(on=True), device) is False
 
 
