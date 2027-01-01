@@ -20,6 +20,7 @@
   import { app } from '../stores/app.svelte';
   import { live } from '../stores/live.svelte';
   import { plan } from '../stores/plan.svelte';
+  import { TodayStore } from '../stores/today.svelte';
 
   const configured = $derived(app.site !== null);
   // Until the site config is known assume a battery, so the layout does not jump.
@@ -41,6 +42,8 @@
     void live.snapshotCount;
     plan.syncWithFeed();
   });
+  const today = new TodayStore();
+  onMount(() => today.start());
   // `#/?device=<id>` (a link from the decision log) shows and focuses that device's card.
   const wanted = $derived(router.query.get('device'));
   let shown: string | null = null;
@@ -78,7 +81,15 @@
     </div>
   {:else}
     <GridBadges />
-    <EnergyNow flows={live.flows} {hasBattery} site={live.control?.site ?? null} {devices} />
+    <EnergyNow
+      flows={live.flows}
+      {hasBattery}
+      site={live.control?.site ?? null}
+      {devices}
+      price={today.price}
+      currency={app.region?.currency}
+      day={today.day}
+    />
   {/if}
 
   <ConfirmResult {names} />

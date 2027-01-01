@@ -30,7 +30,7 @@ test.describe('Now view: devices', () => {
     await expect(pump.getByTestId('effective-mode')).toHaveText('Shadow mode');
     await expect(pump.getByTestId('mode-shadow')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('site-summary')).toContainText('Free surplus');
-    await expect(page.getByTestId('site-summary')).toContainText('Deficit');
+    await expect(page.getByTestId('site-summary')).toContainText('Devices beyond the surplus');
     // Everything is in shadow. (With the flexible loads the plan gives the battery the surplus
     // first, so "would run" levels are covered by the component tests, not by this demo.)
     await expect(page.getByTestId('site-running')).toBeVisible();

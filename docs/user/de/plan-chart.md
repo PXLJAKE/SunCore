@@ -8,15 +8,19 @@ tut, steht in [Planung und Akkusteuerung](planning-and-battery.md).
 
 ## 1. Was du siehst
 
-- **Geplant:** Preis, Solarleistung mit dem Band P10 bis P90, Hauslast, Ladestand, Akkuleistung,
-  Netzbezug und Einspeisung.
-- **Gemessen:** breite, blasse Linien unter den geplanten. Das Fenster beginnt drei Stunden vor
-  jetzt, damit du den Plan an der Wirklichkeit messen kannst. Messwerte haben 15 Minuten
-  Auflösung.
+- Je Thema ein eigenes Feld mit eigener Farblegende: **Erzeugung und Verbrauch** (der Anteil der
+  Geräte ist grün hinterlegt, die wahrscheinliche Spanne der Solarprognose orange), **Netz und
+  Akku** (Bezug und Laden über null, Einspeisung und Entladen darunter), **Ladestand** und **Preis**.
+- Die Linie **Jetzt** trennt die Vergangenheit vom Plan. Links davon zeigen kräftige Linien, was
+  **gemessen** wurde, und dünne gestrichelte, was der Plan erwartet hatte. Rechts davon zeigen
+  kräftige Linien den **Plan**. Das Fenster beginnt drei Stunden vor jetzt; Messwerte haben
+  15 Minuten Auflösung.
 - Ein **Zeitplan je gesteuertem Gerät und für den Akku** (Gantt): geplante Balken sind
   umrandet, gemessene gefüllt. Ein Gerät gilt als gelaufen, wenn es mindestens die Hälfte des
   Intervalls an war. Der Akku zeigt Lade-, Entlade- und Sperrzeiten.
-- **Tooltips** mit den Gründen des Intervalls.
+- Ein **Tooltip** (darüberfahren oder tippen): eine kleine Tabelle in den Farben des Diagramms mit
+  gemessenem und geplantem Wert nebeneinander, den Geräten, die laufen oder laufen dürfen, und den
+  zwei wichtigsten Gründen.
 - Eine Farblegende sowie unter den Diagrammen Tabellen und eine Textfassung des Zeitplans für
   Screenreader.
 

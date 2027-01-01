@@ -8,14 +8,17 @@ see [Planning and battery control](planning-and-battery.md).
 
 ## 1. What you see
 
-- **Planned** price, solar power with the P10 to P90 band, house load, state of charge, battery
-  power, grid import and export.
-- **Measured** values as wide, faint lines under the planned ones. The window starts three hours
-  before now so you can hold the plan against reality. Measured values use 15-minute resolution.
+- One panel per topic, each with its own colour key: **generation and consumption** (the devices'
+  share is shaded green, the likely range of the solar forecast orange), **grid and battery** (import
+  and charging above zero, export and discharging below), **battery level** and **price**.
+- The line **Now** separates the past from the plan. On its left, strong lines are what was
+  **measured** and thin dashed lines what the plan had expected. On its right, strong lines are the
+  **plan**. The window starts three hours before now; measured values use 15-minute resolution.
 - A **schedule per controlled device and for the battery** (Gantt): planned bars are outlined,
   measured bars are solid. A device counts as having run if it was on for at least half of the
   interval. The battery shows charge, discharge and lock periods.
-- **Tooltips** with the reasons of the interval.
+- A **tooltip** (hover or tap): a small table in the colours of the chart with the measured and the
+  planned value side by side, the devices that run or may run, and the two most important reasons.
 - A colour key and, under the charts, tables and a text version of the schedule for screen
   readers.
 

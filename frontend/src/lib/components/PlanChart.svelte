@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
   // The only module that imports the plan's ECharts parts: loaded on demand with the plan view.
-  // The shared `echarts-core` chunk carries line, bar, grid, tooltip, legend, markLine and the
+  // The shared `echarts-core` chunk carries line, grid, tooltip, legend, markLine and the
   // canvas renderer; the Gantt (`custom`) and the zoom (`dataZoom`) live in `echarts-plan`.
-  import { BarChart, CustomChart, LineChart } from 'echarts/charts';
+  import { CustomChart, LineChart } from 'echarts/charts';
   import {
     AxisPointerComponent,
     DataZoomInsideComponent,
@@ -27,27 +27,26 @@
     tTime,
     type MessageKey,
   } from '../i18n/index.svelte';
-  import { actualIndex, type ActualData } from '../plan/actual';
+  import type { ActualData } from '../plan/actual';
   import {
     buildOption,
     chartHeight,
-    legendCount,
     segColor,
     type ChartColors,
     type ChartLabels,
   } from '../plan/chartOption';
   import { planColors, readChartTheme, withChartTheme } from '../charts/theme';
   import type { CompareSeries } from '../plan/compare';
-  import { BATTERY_LANE, segAt, deviceShareAt, type GanttLane, type SegKind } from '../plan/gantt';
+  import { BATTERY_LANE, type GanttLane, type SegKind } from '../plan/gantt';
   import { indexAt, type ChartData, type TargetLines } from '../plan/model';
   import type { TimeWindow } from '../plan/target';
+  import { tipGroups, type TipKey } from '../plan/tooltip';
   import { FULL, applyZoom, isZoomed, visibleSpan, zoomKey, type ZoomAction } from '../plan/zoom';
   import Icon from '../ui/Icon.svelte';
-  import ReasonList from './ReasonList.svelte';
+  import PlanTooltip from './PlanTooltip.svelte';
 
   use([
     LineChart,
-    BarChart,
     CustomChart,
     GridComponent,
     TooltipComponent,
@@ -69,6 +68,21 @@
     run: 'plan.seg.run',
     partial: 'plan.seg.partial',
     start: 'plan.seg.start',
+  };
+
+  const TIP_LABEL: Record<TipKey, MessageKey> = {
+    pv: 'plan.s.pv_p50',
+    house: 'plan.s.house',
+    devices: 'plan.s.devices',
+    grid_import: 'plan.s.grid_import',
+    grid_export: 'plan.s.grid_export',
+    charge: 'plan.s.charge',
+    discharge: 'plan.s.discharge',
+    soc: 'plan.s.soc',
+    import_price: 'plan.s.import_price',
+    export_price: 'plan.s.export_price',
+    compared_battery: 'plan.s.compared_battery',
+    compared_soc: 'plan.s.compared_soc',
   };
 
   interface Props {
@@ -115,9 +129,7 @@
   let tip: ReturnType<typeof mount> | null = null;
 
   const compact = $derived(width < 560);
-  const height = $derived(
-    chartHeight(compact, legendCount(actual !== null, compare !== null), lanes.length),
-  );
+  const height = $derived(chartHeight(compact, compare !== null, lanes.length));
   const zoomed = $derived(isZoomed(zoom));
   const visible = $derived(visibleSpan(win.fromMs, win.toMs, zoom));
 
@@ -133,8 +145,6 @@
 
   const price = (v: number): string =>
     tNumber(v, { minimumFractionDigits: 2, maximumFractionDigits: 3 });
-  const orDash = (v: number | null | undefined, f: (n: number) => string): string =>
-    v == null ? '–' : f(v);
   const laneName = (id: string): string =>
     id === BATTERY_LANE ? t('plan.lane.battery') : deviceName(id);
 
@@ -144,101 +154,60 @@
       tip = null;
     }
     const root = document.createElement('div');
-    const add = (text: string, strong = false): void => {
-      const row = document.createElement(strong ? 'strong' : 'div');
-      row.textContent = text;
-      if (strong) row.style.display = 'block';
-      root.append(row);
-    };
     const first = data.start[index];
-    if (first === undefined) return root;
+    if (first === undefined || !colors) return root;
     const end = index + 1 < data.start.length ? data.start[index + 1]! : data.endMs;
-    add(t('plan.tt.when', { from: tTime(new Date(first)), to: tTime(new Date(end)) }), true);
-    if (ms >= first && ms < end) {
-      add(
-        t('plan.tt.pv', {
-          p50: tPower(data.pvP50[index] ?? 0),
-          p10: tPower(data.pvP10[index] ?? data.pvP50[index] ?? 0),
-          p90: tPower(data.pvP90[index] ?? data.pvP50[index] ?? 0),
-        }),
-      );
-      add(t('plan.tt.load', { power: tPower(data.loadW[index] ?? 0) }));
-      add(t('plan.tt.devices', { power: tPower(data.devicesW[index] ?? 0) }));
-      add(t('plan.tt.battery', { power: tPower(data.batteryW[index] ?? 0) }));
-      add(
-        t('plan.tt.grid', {
-          imported: tPower(data.importW[index] ?? 0),
-          exported: tPower(data.exportW[index] ?? 0),
-        }),
-      );
-      const soc = data.socPct[index];
-      if (soc != null) add(t('plan.tt.soc', { soc: tPercent(soc) }));
-      const ip = data.importPrice[index];
-      const ep = data.exportPrice[index];
-      if (ip != null && ep != null) {
-        add(t('plan.tt.price', { imported: price(ip), exported: price(ep), currency }));
-      }
-    } else {
-      add(t('plan.tt.no_plan'));
-    }
-    if (compare) {
-      add(
-        t('plan.tt.compared', {
-          soc: orDash(compare.socPct[index], tPercent),
-          power: tPower(compare.batteryW[index] ?? 0),
-        }),
-      );
-    }
-    if (actual) {
-      const i = actualIndex(actual, ms);
-      if (i >= 0) {
-        add(t('plan.tt.actual'), true);
-        add(
-          t('plan.tt.actual_flows', {
-            pv: orDash(actual.pvW[i], tPower),
-            house: orDash(actual.houseW[i], tPower),
-            grid: orDash(actual.gridW[i], tPower),
-            battery: orDash(actual.batteryW[i], tPower),
-            soc: orDash(actual.socPct[i], tPercent),
-          }),
-        );
-      }
-    }
-    for (const lane of lanes) {
-      const planned = segAt(lane.planned, ms);
-      const measured = segAt(lane.actual, ms);
-      const share = lane.battery ? null : deviceShareAt(actual, lane.id, ms);
-      add(
-        t('plan.tt.lane', {
-          name: laneName(lane.id),
-          planned: planned ? t(SEG_LABEL[planned.kind]) : t('plan.seg.none'),
-          measured: measured
-            ? t(SEG_LABEL[measured.kind])
-            : share == null && lane.actual.length === 0
-              ? '–'
-              : t('plan.seg.none'),
-        }),
-      );
-    }
-    const reasons = data.reasons[index] ?? [];
-    if (reasons.length > 0) {
-      add(t('plan.tt.why'), true);
-      const holder = document.createElement('div');
-      root.append(holder);
-      tip = mount(ReasonList, { target: holder, props: { reasons } });
-    }
+    const inPlan = ms >= first && ms < end;
+    const from = inPlan ? first : ms;
+    const { groups, hasMeasured } = tipGroups({
+      data,
+      index,
+      inPlan,
+      ms,
+      actual,
+      lanes,
+      compare,
+      colors,
+      texts: {
+        label: (key) => t(TIP_LABEL[key]),
+        segment: (kind) => t(SEG_LABEL[kind]),
+        off: t('plan.seg.none'),
+        laneName,
+        power: tPower,
+        percent: tPercent,
+        price: (v) => t('plan.tt.per_kwh', { price: price(v), currency }),
+        range: (lo, hi) => t('plan.tt.range', { lo: tPower(lo), hi: tPower(hi) }),
+      },
+    });
+    tip = mount(PlanTooltip, {
+      target: root,
+      props: {
+        title: inPlan
+          ? t('plan.tt.when', { from: tTime(new Date(from)), to: tTime(new Date(end)) })
+          : tTime(new Date(from)),
+        groups,
+        hasMeasured,
+        hasPlan: inPlan,
+        reasons: inPlan ? (data.reasons[index] ?? []) : [],
+      },
+    });
     return root;
   }
 
   function labels(): ChartLabels {
     return {
+      panelPower: t('plan.panel.power'),
+      panelFlows: t('plan.panel.flows'),
+      panelSoc: t('plan.panel.soc'),
+      panelPrice: t('plan.panel.price', { currency }),
       pvBand: t('plan.s.pv_band'),
-      pvP50: t('plan.s.pv_p50'),
-      load: t('plan.s.load_base'),
+      pv: t('plan.s.pv_p50'),
+      house: t('plan.s.house'),
       devices: t('plan.s.devices'),
-      batteryPower: t('plan.s.battery_power'),
       gridImport: t('plan.s.grid_import'),
       gridExport: t('plan.s.grid_export'),
+      charge: t('plan.s.charge'),
+      discharge: t('plan.s.discharge'),
       soc: t('plan.s.soc'),
       importPrice: t('plan.s.import_price'),
       exportPrice: t('plan.s.export_price'),
@@ -246,11 +215,8 @@
       eveningTarget: (pct) => t('plan.line.evening', { soc: tPercent(pct) }),
       now: t('plan.now'),
       decision: t('plan.at.marker'),
-      actualPv: t('plan.s.actual_pv'),
-      actualHouse: t('plan.s.actual_house'),
-      actualGrid: t('plan.s.actual_grid'),
-      actualBattery: t('plan.s.actual_battery'),
-      actualSoc: t('plan.s.actual_soc'),
+      measured: t('plan.tt.actual'),
+      planned: t('plan.tt.planned'),
       comparedSoc: t('plan.s.compared_soc'),
       comparedBattery: t('plan.s.compared_battery'),
       laneName,
