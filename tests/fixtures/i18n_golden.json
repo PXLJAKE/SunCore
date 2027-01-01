@@ -2026,7 +2026,7 @@
   "lang": "en",
   "key": "grid.counters_hint",
   "args": {},
-  "expected": "Optional. Cumulative counters (kWh) for import and export improve statistics later."
+  "expected": "Optional, for statistics. Counters in Wh, kWh or MWh: SunCore converts them itself."
  },
  {
   "lang": "en",
@@ -2176,7 +2176,7 @@
   "lang": "en",
   "key": "grid.house_hint",
   "args": {},
-  "expected": "Optional. Without it the consumption is calculated from grid, solar and battery."
+  "expected": "Optional. The current power in W or kW, not a counter. Without it the consumption is calculated from grid, solar and battery."
  },
  {
   "lang": "en",
@@ -11354,7 +11354,7 @@
   "lang": "de",
   "key": "grid.counters_hint",
   "args": {},
-  "expected": "Optional. Zähler (kWh) für Bezug und Einspeisung verbessern später die Statistik."
+  "expected": "Optional, für die Statistik. Zähler in Wh, kWh oder MWh: SunCore rechnet selbst um."
  },
  {
   "lang": "de",
@@ -11504,7 +11504,7 @@
   "lang": "de",
   "key": "grid.house_hint",
   "args": {},
-  "expected": "Optional. Ohne Sensor wird der Verbrauch aus Netz, PV und Batterie berechnet."
+  "expected": "Optional. Die aktuelle Leistung in W oder kW, kein Zähler. Ohne Sensor wird der Verbrauch aus Netz, PV und Batterie berechnet."
  },
  {
   "lang": "de",

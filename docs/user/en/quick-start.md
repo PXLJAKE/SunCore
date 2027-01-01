@@ -272,7 +272,7 @@ summary and an **Edit** button that opens the matching step of the assistant.
   the grid would close the power balance"); go back to that step and answer
   **No, invert the sign**.
 - **A sensor is rejected for its unit.** Power sensors must report W or kW,
-  energy counters Wh or kWh, charge levels %. SunCore never guesses units;
+  energy counters Wh, kWh or MWh, charge levels %. SunCore never guesses units;
   pick another entity or fix the integration.
 - **"has not updated for a while" or "is unavailable".** The source
   integration stopped delivering. Check the integration in Home Assistant;

@@ -420,3 +420,32 @@ def test_backup_state_requires_a_keyword() -> None:
         "sensor.inverter_backup_mode",
         "binary_sensor.ersatzstrom_aktiv",
     }
+
+
+def test_house_power_is_the_house_not_a_home_server() -> None:
+    """A list seen on 2027-01-01: the plug of a server was the best match for the house."""
+    metas = [
+        power("sensor.home_server_power", name="Home Server Leistung"),
+        power("sensor.homeserver_3_power", name="Homeserver 3 Leistung"),
+        power("sensor.kostal_hausverbrauch_aus_batterie_leistung"),
+        power("sensor.verbrauch_nicht_erfasst"),
+        power("sensor.a_plug"),
+        power("sensor.plenticore_l_g3_home_power", name="PLENTICORE L G3 Home Power"),
+        power("sensor.kostal_hausverbrauch_leistung", name="Kostal Hausverbrauch Leistung"),
+    ]
+    got = detect_site_role("house_power", metas)
+    assert [m.meta.entity_id for m in got][:3] == [
+        "sensor.kostal_hausverbrauch_leistung",
+        "sensor.plenticore_l_g3_home_power",
+        "sensor.verbrauch_nicht_erfasst",
+    ]
+    assert len(got) == len(metas)  # nothing is taken away, only ranked
+    assert all("name" not in m.criteria for m in got[3:])
+
+
+def test_energy_counters_in_wh_kwh_and_mwh_are_offered() -> None:
+    metas = [
+        meta(f"sensor.import_{u.lower()}", device_class="energy", unit=u)
+        for u in ("Wh", "kWh", "MWh")
+    ]
+    assert len(detect_site_role("grid_energy_import", metas)) == 3

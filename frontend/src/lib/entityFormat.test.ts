@@ -41,6 +41,8 @@ describe('candidateValueText', () => {
     expect(text(cand({ value: 1.5, unit: 'kW' }))).toBe('1.5 kW');
     expect(text(cand({ value: 76.3, unit: '%' }))).toBe('76 %');
     expect(text(cand({ value: 12.5, unit: 'kWh' }))).toBe('12.5 kWh');
+    expect(text(cand({ value: 2018293, unit: 'Wh' }))).toBe('2,018.29 kWh (2,018,293 Wh)');
+    expect(text(cand({ value: 2.5, unit: 'MWh' }))).toBe('2,500 kWh (2.5 MWh)');
   });
   it('shows raw states of non-numeric entities and unavailable ones', () => {
     expect(text(cand({ value: null, unit: '', state: 'off' }))).toBe('off');

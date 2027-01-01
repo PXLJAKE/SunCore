@@ -47,6 +47,9 @@ from suncore.templates.matcher import WEIGHTS
 from suncore.templates.models import compile_pattern
 
 NAME_WEIGHT: Final = 15
+PHRASE_WEIGHT: Final = 30
+"""Instead of :data:`NAME_WEIGHT` where the name says exactly what the role means ("home power",
+not just "home"); still below a system template."""
 NAME_AFFINITY_WEIGHT: Final = 25
 """Bonus for a candidate that shares the name of the device the user already mapped (below a
 device class match, above a unit match); it only reorders candidates that match anyway."""
@@ -75,7 +78,7 @@ CRITERION_KEYS: Final[Mapping[str, str]] = {
 """Matcher criterion name to catalogue key; the frontend renders the keys."""
 
 _POWER_UNITS: Final = ["W", "kW"]
-_ENERGY_UNITS: Final = ["Wh", "kWh"]
+_ENERGY_UNITS: Final = ["Wh", "kWh", "MWh"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,6 +90,10 @@ class SiteRole:
     """Alternatives; the best score wins."""
     keywords: tuple[str, ...] = ()
     """Lower-case fragments that make a name more likely (substring match)."""
+    phrases: tuple[str, ...] = ()
+    """Fragments that name the role itself; they weigh more than ``keywords``."""
+    not_names: tuple[str, ...] = ()
+    """Fragments that take the name bonus away (a "home server" is not the home)."""
     require_keyword: bool = False
     """Only entities whose name contains a keyword are offered (very generic matchers)."""
     unclassified_ok: tuple[bool, ...] = ()
@@ -97,14 +104,18 @@ def _role(
     key: str,
     *specs: tuple[EntityMatcher, bool],
     keywords: tuple[str, ...] = (),
+    phrases: tuple[str, ...] = (),
+    not_names: tuple[str, ...] = (),
     require_keyword: bool = False,
 ) -> SiteRole:
     return SiteRole(
         key,
         tuple(m for m, _ in specs),
-        keywords,
-        require_keyword,
-        tuple(only for _, only in specs),
+        keywords=keywords,
+        phrases=phrases,
+        not_names=not_names,
+        require_keyword=require_keyword,
+        unclassified_ok=tuple(only for _, only in specs),
     )
 
 
@@ -190,6 +201,30 @@ SITE_ROLES: Final[Mapping[str, SiteRole]] = {
             "house_power",
             *_power(),
             keywords=("house", "haus", "home", "load", "consum", "verbrauch"),
+            phrases=(
+                "home_power",
+                "home_consumption",
+                "home_load",
+                "house_power",
+                "house_consumption",
+                "house_load",
+                "hausverbrauch",
+                "hauslast",
+            ),
+            not_names=(
+                "server",
+                "office",
+                "homekit",
+                "assistant",
+                "download",
+                "upload",
+                "aus_batterie",
+                "aus_netz",
+                "aus_pv",
+                "from_battery",
+                "from_grid",
+                "from_pv",
+            ),
         ),
         _role(
             "price",
@@ -291,7 +326,10 @@ def detect_site_role(
         known = system is not None and not meta.hidden
         if not known and not is_candidate(meta, include_hidden=include_hidden):
             continue
-        hit = _keyword_hit(meta, role.keywords)
+        phrase = _keyword_hit(meta, role.phrases)
+        hit = phrase or _keyword_hit(meta, role.keywords)
+        if _keyword_hit(meta, role.not_names):
+            phrase = hit = False
         if role.require_keyword and not hit:
             continue
         for matcher, unclassified_only in zip(role.matchers, role.unclassified_ok, strict=True):
@@ -307,8 +345,8 @@ def detect_site_role(
                 names = (*names, "system")
             if is_hidden(meta) and not known:
                 score -= HIDDEN_MALUS
-            if hit and role.keywords:
-                score += NAME_WEIGHT
+            if hit:
+                score += PHRASE_WEIGHT if phrase else NAME_WEIGHT
                 names = (*names, "name")
             current = best.get(meta.entity_id)
             if current is None or score > current.score:

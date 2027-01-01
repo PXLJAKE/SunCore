@@ -291,7 +291,7 @@ Assistenten öffnet.
   würde); geh zurück zu diesem Schritt und antworte **Nein, Vorzeichen
   umkehren**.
 - **Ein Sensor wird wegen seiner Einheit abgelehnt.** Leistungssensoren
-  müssen W oder kW liefern, Energiezähler Wh oder kWh, Ladestände %.
+  müssen W oder kW liefern, Energiezähler Wh, kWh oder MWh, Ladestände %.
   SunCore rät nie Einheiten; wähle eine andere Entität oder korrigiere die
   Integration.
 - **„wurde seit einiger Zeit nicht aktualisiert“ oder „ist nicht verfügbar“.** Die

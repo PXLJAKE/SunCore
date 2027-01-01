@@ -33,6 +33,7 @@ finite = st.floats(min_value=-1e9, max_value=1e9, allow_nan=False)
         ("kW", Unit.KW),
         ("Wh", Unit.WH),
         ("kWh", Unit.KWH),
+        ("MWh", Unit.MWH),
         ("%", Unit.PERCENT),
         (" kW ", Unit.KW),
     ],
