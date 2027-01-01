@@ -15,6 +15,20 @@ test.describe('setup wizard', () => {
     await resetDemo(request, { wizardDone: false });
   });
 
+  test('a solar size typed in watts is noticed and converted with one click', async ({ page }) => {
+    await page.goto('/#/setup/pv');
+    const size = page.getByTestId('pv-array').first().getByLabel('Installed power');
+    const note = page.getByTestId('pv-kwp-unit');
+    await size.fill('9.8');
+    await expect(note).toHaveCount(0);
+    await size.fill('9800');
+    await expect(note).toContainText('That would be 9.8 kWp');
+    await expectNoAxeViolations(page);
+    await note.getByRole('button').click();
+    await expect(size).toHaveValue('9.8');
+    await expect(note).toHaveCount(0);
+  });
+
   test('first start opens the wizard; full walk-through, axe on every step', async ({
     page,
     request,

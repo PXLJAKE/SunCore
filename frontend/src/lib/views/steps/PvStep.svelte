@@ -25,6 +25,8 @@
 
   const save = new SaveState();
   const UNIT = { kwp: 'kWp', deg: '°' } as const;
+  /** From here a size in kWp is more likely one typed in Wp (a balcony kit has 300 to 800 Wp). */
+  const WP_SUSPECT = 200;
   const ML_MODES: readonly LoadMlMode[] = ['off', 'shadow', 'auto'];
   const ML_LABEL = {
     off: 'pvf.load_ml.off',
@@ -171,6 +173,15 @@
           issues={at(i, 'tilt_deg')}
         />
       </div>
+      {#if row.kwp !== null && row.kwp >= WP_SUSPECT}
+        {@const kwp = row.kwp / 1000}
+        <div class="notice warn" role="status" data-testid="pv-kwp-unit">
+          <p>{t('pv.kwp_unit', { kwp })}</p>
+          <button type="button" class="btn small" onclick={() => (row.kwp = kwp)}
+            >{t('pv.kwp_unit_apply', { kwp })}</button
+          >
+        </div>
+      {/if}
       <div class="field">
         <label for="pv-inv-{i}"
           >{t('pv.inverter')} <span class="hint">{t('field.optional')}</span></label

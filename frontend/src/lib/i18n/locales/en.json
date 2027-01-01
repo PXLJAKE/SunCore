@@ -674,6 +674,8 @@
   "pv.inverter": "Inverter",
   "pv.kwp": "Installed power",
   "pv.kwp_hint": "Peak power of the modules in kWp. Optional, improves forecasts.",
+  "pv.kwp_unit": "Did you enter watts? That would be {kwp, number, ::.###} kWp.",
+  "pv.kwp_unit_apply": "Use {kwp, number, ::.###} kWp",
   "pv.live": "Live: {value}",
   "pv.live_none": "no data",
   "pv.name": "Name",

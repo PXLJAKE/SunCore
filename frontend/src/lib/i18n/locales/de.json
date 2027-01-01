@@ -674,6 +674,8 @@
   "pv.inverter": "Wechselrichter",
   "pv.kwp": "Installierte Leistung",
   "pv.kwp_hint": "Spitzenleistung der Module in kWp. Optional, verbessert die Prognosen.",
+  "pv.kwp_unit": "Hast du Watt eingetragen? Das wären {kwp, number, ::.###} kWp.",
+  "pv.kwp_unit_apply": "{kwp, number, ::.###} kWp übernehmen",
   "pv.live": "Live: {value}",
   "pv.live_none": "keine Daten",
   "pv.name": "Name",
