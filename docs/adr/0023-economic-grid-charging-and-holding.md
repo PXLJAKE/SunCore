@@ -1,6 +1,7 @@
 # ADR-0023: Economic grid charging and holding the battery by price
 
-- **Status:** proposed (default applies)
+- **Status:** proposed (default applies; evening target on a fixed price and the charge power in
+  the band changed by ADR-0025)
 - **Date:** 2026-12-23
 - **Deciders:** maintainer, lead engineer
 - **Research:** maintainer request of 2026-12-23; replay with the maintainer's published prices and

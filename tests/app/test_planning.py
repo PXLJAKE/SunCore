@@ -89,6 +89,30 @@ async def test_events_are_debounced_and_merged() -> None:
     assert not await svc.tick()
 
 
+async def test_refreshed_prices_and_forecasts_alone_wait_five_minutes() -> None:
+    """Some sources report every minute: that must not replan every minute (ADR-0025)."""
+    world = World()
+    svc = service(world)
+    await svc.tick()
+    started = svc.status().last_started_at
+    assert started is not None
+    runs = 0
+    for _ in range(4):
+        world.clock.advance(60)
+        svc.request("prices")
+        ack = svc.request("forecast")
+        assert ack.earliest_start_at == started + timedelta(seconds=300)
+        runs += await svc.tick()
+    assert runs == 0
+    world.clock.advance(61)
+    assert await svc.tick()
+    world.clock.advance(61)
+    svc.request("forecast")
+    svc.request("deviation")  # anything else is not held up
+    assert await svc.tick()
+    assert svc.status().last_trigger == "deviation"
+
+
 async def test_a_manual_replan_follows_the_same_debounce() -> None:
     world = World()
     svc = service(world)
@@ -127,7 +151,7 @@ async def test_single_flight_events_during_a_run_wait_for_its_end() -> None:
     assert await task
     assert not svc.status().running
     assert svc.status().pending == ["prices"]  # kept for the next run
-    world.clock.advance(61)
+    world.clock.advance(301)
     assert await svc.tick()
     assert svc.status().last_trigger == "prices"
 

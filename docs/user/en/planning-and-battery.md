@@ -17,7 +17,7 @@ The planner computes a schedule for the **next 48 hours in steps of 15 minutes**
 **every 15 minutes** and again **when something changes**: new prices, a new forecast, a changed
 setting, a manual change on a device, a large deviation from the plan (the battery is more than
 10 percentage points away from the planned charge, or the grid power is more than 1.5 kW off for
-30 minutes), or when you press **Replan now**. Runs closer than a minute are merged.
+30 minutes), or when you press **Replan now**. Runs closer than a minute are merged; new prices and forecasts alone start at most one run every 5 minutes.
 
 For every 15-minute interval the plan holds the expected solar power, house load, battery power,
 grid import and export, the planned charge of the battery and the prices, **and the reasons**.
@@ -243,8 +243,9 @@ large the buffers are: more uncertainty, bigger buffer.
   start of the evening deficit, so that it carries the house through the night: the night's
   consumption plus, with **Bridge into the next day** on, the missing energy of a weak next day
   (the 48-hour horizon shows it), at the chosen risk level, up to your maximum charge. It is
-  never below your own target. **While your price varies**, it only decides whether the battery or
-  the consumers get the surplus. Whether energy is held back or bought is then a matter of price.
+  never below your own target. It only decides whether the battery or the consumers get the
+  **surplus**. Whether energy is held back or bought is a matter of price, and on a fixed price
+  the battery simply serves the house. Exception: the strategy "as full as possible".
 - **Your target.** The goal **Have the battery at a target charge by a time** (step 8) is a
   **floor**: the plan keeps the battery at least at that charge at that time, and the real-time
   controller keeps the battery first while it is below. The plan can ask for more, never less.
@@ -257,8 +258,8 @@ you and always win over what is learnt.
 | Strategy (step 5) | What it does |
 | --- | --- |
 | **Self-consumption** (default) | Learnt buffers as above; the battery covers the night and bridges a poor next day where that pays. |
-| **Keep the battery as full as possible** (`prefer_full`) | "Battery first" up to the maximum charge, always. Consumers only get surplus the battery cannot take. |
-| **Reach a target by a time** (`target_by_time`) | Uses the goal of step 8 (target charge and time) as a firm target, on top of the buffers. |
+| **Keep the battery as full as possible** (`prefer_full`) | "Battery first" up to the maximum charge, always. Consumers only get surplus the battery cannot take. The battery is also kept for the evening: until then the house buys power. |
+| **Reach a target by a time** (`target_by_time`) | Like self-consumption. The goal of step 8 (target charge and time) is a firm target with **every** strategy. |
 
 ### The self-sufficiency weight
 

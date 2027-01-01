@@ -384,7 +384,8 @@ def test_the_planner_plans_grid_charging_in_the_cheap_window(
         if i.battery is not None and (i.battery.grid_charge_max_w or 0) > 0
     ]
     assert planned
-    assert all(1 <= _local_hour(i.start) < 5 for i in planned)
+    zone = plans[0].created_at.tzinfo
+    assert all(1 <= _local_hour(i.start.astimezone(zone)) < 5 for i in planned)
 
 
 def test_the_battery_is_charged_from_the_grid_only_inside_the_policy(
@@ -429,9 +430,9 @@ def test_the_battery_gets_its_own_settings_back_after_the_window(
 
 
 def _price_jump(at: datetime) -> float | None:
-    """The cheap night price, but at 03:30 the live price jumps above the policy's level."""
+    """The cheap night price, but at 02:30 the live price jumps above the policy's level."""
     hour = at.hour + at.minute / 60
-    if 3.5 <= hour < 5:
+    if 2.5 <= hour < 5:
         return 0.35
     return 0.15 if 1 <= hour < 5 else 0.35
 
@@ -443,14 +444,32 @@ def test_a_price_jump_inside_the_window_ends_grid_charging() -> None:
     ended = [
         d
         for d in runner.battery_decisions()
-        if "safety.battery_grid_charge_policy" in keys(d) and _local_hour(d.ts) >= 3.5
+        if "safety.battery_grid_charge_policy" in keys(d) and _local_hour(d.ts) >= 2.5
     ]
     assert ended
     forced = [
         w for w in inverter.log.writes if w[1] == "number.sim_battery_grid_charge" and w[2] > 0
     ]
     assert forced
-    assert all(_local_hour(t) < 3.5 for t, _, _ in forced)
-    after = [s for s in result.steps if 3.55 <= _local_hour(s.t) < 5 and s.pv_w < 1]
+    assert all(_local_hour(t) < 2.5 for t, _, _ in forced)
+    after = [s for s in result.steps if 2.55 <= _local_hour(s.t) < 5 and s.pv_w < 1]
     assert after
     assert all(s.battery_w <= 50 for s in after)
+
+
+# --- a plan that cannot make up its mind (ADR-0025) ------------------------------------------
+
+
+def test_a_flapping_plan_does_not_make_the_lock_flap() -> None:
+    """Hold, serve, hold every minute for two hours, as in the trial of December 2026: the
+    inverter is locked at most once per ten minutes, and a lift is never delayed."""
+    flapping = rolling_plan(lambda now: BatteryBand(discharge_lock=now.minute % 2 == 0))
+    _, runner, _ = asyncio.run(play("battery_control_manual_charge", flapping))
+    accepted = battery_actions(runner, DecisionKind.ACCEPTED)
+    locks = [d.ts for d in accepted if d.intent.action == BatteryAction(max_discharge_w=0)]
+    lifts = [d.ts for d in accepted if isinstance(d.intent.action, ReleaseAction)]
+    assert 2 <= len(locks) <= 13
+    assert all(b - a >= timedelta(minutes=10) for a, b in itertools.pairwise(locks))
+    for lock in locks[:-1]:
+        lift = next(t for t in lifts if t > lock)
+        assert lift - lock <= timedelta(minutes=2)

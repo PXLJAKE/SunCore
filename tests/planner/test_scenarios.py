@@ -73,23 +73,22 @@ def test_mixed_clouds_keeps_the_target() -> None:
     assert goal_shortfall_wh(inputs, economics(inputs), result.schedule) == [0.0]
 
 
-def test_two_poor_days_raise_the_evening_target_to_max_and_hold_the_battery() -> None:
+def test_two_poor_days_put_the_battery_first_and_hold_nothing() -> None:
+    """On a fixed price holding gains nothing (ADR-0025): the evening target only takes the
+    surplus from the devices, and the battery serves the house meanwhile."""
     inputs = scenario_inputs("two_poor_days")
     result = run(inputs)
     evening = next(g for g in inputs.goals if g.kind == "evening_target")
     assert inputs.battery is not None
-    assert evening.soc_pct == pytest.approx(inputs.battery.max_soc_pct)
+    assert evening.orders_only
+    assert evening.soc_pct > 95
     assert evening.reason.args["cause"] in ("next_day_deficit", "max_soc")
     econ = economics(inputs)
     slot = econ.goal_slots[inputs.goals.index(evening)]
     assert slot is not None
-    assert result.schedule.soc_wh[slot] >= inputs.battery.max_wh - 50
-    # Before the evening the plan holds the battery (discharge lock) and keeps devices off.
-    locks = [t for t in range(slot + 1) if result.plan.intervals[t].battery.discharge_lock]
-    assert locks
-    assert all(rk.HOLD_FOR_EVENING in _keys(result, t) for t in locks)
-    assert all(result.plan.intervals[t].battery.min_power_w == 0.0 for t in locks)
-    assert sum(sum(d[: slot + 1]) for d in result.schedule.devices_w) == pytest.approx(0.0)
+    assert max(goal_shortfall_wh(inputs, econ, result.schedule)) < 1.0
+    assert not any(i.battery.discharge_lock for i in result.plan.intervals)
+    assert sum(sum(d[: slot + 1]) for d in result.schedule.devices_w) == pytest.approx(0.0, abs=50)
     throttled = [
         t
         for t in range(slot + 1)
@@ -97,6 +96,21 @@ def test_two_poor_days_raise_the_evening_target_to_max_and_hold_the_battery() ->
     ]
     assert throttled
     assert all(rk.DEVICE_THROTTLED in _keys(result, t) for t in throttled)
+
+
+def test_two_poor_days_with_prefer_full_hold_the_battery_for_the_evening() -> None:
+    s = replace(situation("two_poor_days"), strategy=BatteryStrategy.PREFER_FULL)
+    inputs = situation_inputs(s)
+    result = run(inputs)
+    assert inputs.battery is not None
+    evening = next(g for g in inputs.goals if g.kind == "evening_target")
+    slot = economics(inputs).goal_slots[inputs.goals.index(evening)]
+    assert slot is not None
+    assert result.schedule.soc_wh[slot] >= inputs.battery.max_wh - 50
+    locks = [t for t in range(slot + 1) if result.plan.intervals[t].battery.discharge_lock]
+    assert locks
+    assert all(rk.HOLD_FOR_EVENING in _keys(result, t) for t in locks)
+    assert all(result.plan.intervals[t].battery.min_power_w == 0.0 for t in locks)
 
 
 def test_forecast_too_optimistic_still_reaches_the_evening_target() -> None:
@@ -176,9 +190,9 @@ def test_grid_charging_only_below_the_price_level_inside_the_schedule() -> None:
         if t in charged:
             assert inputs.import_price[t] <= 0.2
             assert 0 <= hour < 6
-            assert band.grid_charge_max_w == pytest.approx(
-                result.schedule.grid_charge_w[t], abs=0.1
-            )
+            # The allowed power, not the planned one (ADR-0025); the target SoC ends the charge.
+            assert band.grid_charge_max_w == pytest.approx(inputs.grid_charge_w[t], abs=0.1)
+            assert band.grid_charge_target_soc_pct is not None
             reason = next(r for r in result.plan.intervals[t].reasons if r.key == rk.GRID_CHARGE)
             assert reason.args["later_price"] > reason.args["price"]
         else:

@@ -18,7 +18,8 @@ Er läuft **alle 15 Minuten** und noch einmal, **wenn sich etwas ändert**: neue
 Prognose, eine geänderte Einstellung, ein manueller Eingriff an einem Gerät, eine große
 Abweichung vom Plan (der Akku liegt mehr als 10 Prozentpunkte neben dem geplanten Ladestand,
 oder die Netzleistung weicht 30 Minuten lang um mehr als 1,5 kW ab) oder wenn du **Jetzt neu
-planen** drückst. Läufe, die weniger als eine Minute auseinanderliegen, werden zusammengelegt.
+planen** drückst. Läufe, die weniger als eine Minute auseinanderliegen, werden zusammengelegt;
+neue Preise und Prognosen allein starten höchstens alle 5 Minuten einen Lauf.
 
 Für jedes 15-Minuten-Intervall enthält der Plan die erwartete Solarleistung, die Hauslast, die
 Akkuleistung, Netzbezug und Einspeisung, den geplanten Ladestand des Akkus und die Preise,
@@ -255,8 +256,9 @@ gelernte Fehler bestimmt die Größe der Puffer: mehr Unsicherheit, größerer P
   plus, bei eingeschaltetem **Bis in den nächsten Tag überbrücken**, die fehlende Energie eines
   schwachen Folgetags (der 48-Stunden-Horizont zeigt sie), auf der gewählten Risikostufe, höchstens
   bis zu deinem maximalen Ladestand. Er liegt nie unter deinem eigenen Ziel.
-  **Solange dein Preis schwankt**, entscheidet er nur, ob der Akku oder die Verbraucher den Überschuss
-  bekommen. Ob Energie zurückgehalten oder gekauft wird, ist dann eine Frage des Preises.
+  Es entscheidet nur, ob der Akku oder die Verbraucher den **Überschuss** bekommen. Ob Energie
+  zurückgehalten oder gekauft wird, ist eine Frage des Preises, und bei einem Festpreis versorgt der
+  Akku einfach das Haus. Ausnahme: die Strategie „möglichst voll halten“.
 - **Dein Ziel.** Das Ziel **Batterie zu einer Uhrzeit auf einen Ziel-Ladestand bringen**
   (Schritt 8) ist eine **Untergrenze**: Der Plan hält den Akku zu dieser Zeit mindestens auf diesem
   Ladestand, und der Echtzeit-Regler hält den Akku vorn, solange er darunter liegt. Der Plan kann
@@ -270,8 +272,8 @@ und sie gewinnen immer gegen das Gelernte.
 | Strategie (Schritt 5) | Was sie tut |
 | --- | --- |
 | **Eigenverbrauch** (Standard) | Gelernte Puffer wie oben; der Akku deckt die Nacht und überbrückt einen schwachen Folgetag, wo es sich lohnt. |
-| **Akku möglichst voll halten** (`prefer_full`) | „Akku zuerst“ bis zum maximalen Ladestand, immer. Verbraucher bekommen nur Überschuss, den der Akku nicht aufnehmen kann. |
-| **Zielladestand zu einer Uhrzeit erreichen** (`target_by_time`) | Nutzt das Ziel aus Schritt 8 (Ziel-Ladestand und Uhrzeit) als festes Ziel, zusätzlich zu den Puffern. |
+| **Akku möglichst voll halten** (`prefer_full`) | „Akku zuerst“ bis zum maximalen Ladestand, immer. Verbraucher bekommen nur Überschuss, den der Akku nicht aufnehmen kann. Der Akku wird außerdem für den Abend aufgehoben: So lange kauft das Haus Strom. |
+| **Zielladestand zu einer Uhrzeit erreichen** (`target_by_time`) | Wie Eigenverbrauch. Das Ziel aus Schritt 8 (Ziel-Ladestand und Uhrzeit) ist bei **jeder** Strategie ein festes Ziel. |
 
 ### Das Autarkie-Gewicht
 

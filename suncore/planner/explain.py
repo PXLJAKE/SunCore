@@ -27,13 +27,14 @@ Times in reason arguments are local ``HH:MM`` of the inputs' zone.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, tzinfo
 from typing import Final
 
 from suncore.core.decisions import Reason
 from suncore.planner import flexmodel as fx
 from suncore.planner import reasons as rk
+from suncore.planner.calm import carry_locks
 from suncore.planner.inputs import PlannerInputs, SocGoal
 from suncore.planner.model import BUFFER_KINDS, Economics, Schedule, goal_shortfall_wh
 
@@ -156,7 +157,12 @@ def slot_facts(inputs: PlannerInputs, econ: Economics, schedule: Schedule) -> li
                 if battery.model.wh_to_soc(schedule.soc_wh[t]) >= buffer_goal[0] - 0.05:
                     buffer_open = False
         out.append(SlotFacts(lock, tight, hold, priority))
-    return out
+    locks = [f.discharge_lock for f in out]
+    carried = carry_locks(inputs, econ, locks)
+    return [
+        f if f.discharge_lock == lock else replace(f, discharge_lock=lock)
+        for f, lock in zip(out, carried, strict=True)
+    ]
 
 
 def _best_later(inputs: PlannerInputs, t: int) -> tuple[float, int] | None:

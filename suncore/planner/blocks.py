@@ -14,11 +14,16 @@ everything else stay up to the solver.
 The comparison leaves out the penalty for a live SoC below the reserve: it would buy the first
 kWh at once, at any allowed price, only to be above the planning floor a few hours earlier.
 A block that is already running is preferred over a later one of nearly the same price.
+
+:func:`drop_small_blocks` leaves out a block of a few percent that would gain less than
+:data:`START_COST` (the battery fell from 100 to 98 % and the night is still cheap): it is not
+worth a start.
 """
 
 from __future__ import annotations
 
 import statistics
+import time
 from dataclasses import replace
 from typing import Final
 
@@ -30,6 +35,7 @@ from suncore.planner.model import (
     Schedule,
     SolverBackend,
     build_problem,
+    objective,
     schedule_from_vector,
     vector_from_schedule,
     violations,
@@ -40,6 +46,8 @@ CLUSTER_GAP: Final = 16
 """Blocks closer than this many slots (4 h) belong to the same cheap period."""
 START_COST: Final = 0.05
 """Most a saved start may cost (currency)."""
+SMALL_BLOCK_SHARE: Final = 0.05
+"""A block below this share of the capacity is small: it may be left out."""
 EARLY_PER_SLOT: Final = 1e-5
 """Tie-breaker per kWh and slot inside a window."""
 MIN_TIME_S: Final = 0.2
@@ -173,4 +181,46 @@ def merge_charge_blocks(
     return merged if extra <= START_COST * max(1, saved) else schedule
 
 
-__all__ = ["charge_blocks", "merge_charge_blocks"]
+def drop_small_blocks(
+    inputs: PlannerInputs,
+    econ: Economics,
+    schedule: Schedule,
+    solver: SolverBackend,
+    *,
+    time_limit_s: float,
+    mip_gap: float,
+) -> Schedule:
+    """``schedule`` without grid charging that is not worth its start (module doc). A running
+    charge and one that a target needs (its penalty is far above) stay."""
+    deadline = time.perf_counter() + time_limit_s
+    running = _charging_now(inputs)
+    small = 0.0 if inputs.battery is None else SMALL_BLOCK_SHARE * inputs.battery.capacity_wh
+    allowance = [
+        inputs.grid_charge_at(t) if schedule.grid_charge_w[t] > EPS_W else 0.0
+        for t in range(inputs.n)
+    ]
+    for begin, end in charge_blocks(schedule):
+        left = deadline - time.perf_counter()
+        if left < MIN_TIME_S:
+            break
+        bought = sum(schedule.grid_charge_w[t] * inputs.hours[t] for t in range(begin, end + 1))
+        if (begin == 0 and running) or bought > small:
+            continue
+        without = [0.0 if begin <= t <= end else w for t, w in enumerate(allowance)]
+        problem, layout = build_problem(replace(inputs, grid_charge_w=tuple(without)), econ)
+        try:
+            result = solver.solve(problem, time_limit_s=left, mip_gap=mip_gap)
+        except Exception:
+            break
+        if result.x is None or result.status != "optimal":
+            continue
+        smaller = schedule_from_vector(inputs, layout, result.x)
+        if violations(inputs, smaller, econ):
+            continue
+        # The full objective: what a target or the reserve asks for stays.
+        if objective(inputs, smaller, econ) - objective(inputs, schedule, econ) <= START_COST:
+            schedule, allowance = smaller, without
+    return schedule
+
+
+__all__ = ["charge_blocks", "drop_small_blocks", "merge_charge_blocks"]

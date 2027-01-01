@@ -22,9 +22,10 @@ wins over a lock in the same interval (the planner never plans both).
 
 Against oscillation: intents only on change of the wanted state; a power change smaller than
 ``hysteresis_w`` keeps the held value; a ``min_soc`` lock is moved only when the SoC rose a full
-step above it; at most one new intent per ``interval_s``; the same intent is repeated (after a
-shadow, proposed or rejected decision) at most every ``repeat_s``. The battery stays in shadow
-by default - the gate decides what is written.
+step above it; after the plan ended a lock the next one waits ``relock_s`` (ADR-0025; not the
+lock for a charging EV); at most one new intent per ``interval_s``; the same intent is repeated
+(after a shadow, proposed or rejected decision) at most every ``repeat_s``. The battery stays in
+shadow by default - the gate decides what is written.
 """
 
 from __future__ import annotations
@@ -43,6 +44,7 @@ from suncore.controller.reasons import (
     BATTERY_EV_LOCK,
     BATTERY_GRID_CHARGE,
     BATTERY_GRID_CHARGE_UNSUPPORTED,
+    BATTERY_LOCK_WAITS,
     BATTERY_MANUAL_CHARGE,
     BATTERY_MANUAL_LIMITED,
     BATTERY_MANUAL_NO_ROOM,
@@ -95,6 +97,8 @@ class BatteryControlSettings:
     manual_margin_w: float = 500.0
     """A manual charge stays this far below the import and phase headroom, so a small load
     change does not end it (more than ``hysteresis_w``)."""
+    relock_s: float = 600.0
+    """A discharge lock starts at the earliest this long after the plan ended the last one."""
     pending_timeout_s: float = 300.0
     """An intent without a reported decision is forgotten after this (a lost submission)."""
 
@@ -145,6 +149,8 @@ class BatteryIntents:
         self._band_seen: datetime | None = None
         self._charged_to: float | None = None
         """The planned charge target reached in the running block of grid charging."""
+        self._locked = False
+        self._unlocked_at: datetime | None = None
         self.view: BatteryView | None = None
 
     @property
@@ -153,7 +159,7 @@ class BatteryIntents:
 
     # --- the wanted state --------------------------------------------------------------------
 
-    def wanted(
+    def wanted(  # noqa: PLR0911 - one return per state
         self,
         now: datetime,
         plan: Plan,
@@ -163,7 +169,7 @@ class BatteryIntents:
         ev_lock: bool = False,
     ) -> tuple[BatteryAction | None, tuple[Reason, ...]]:
         """The state the plan asks for now and why (pure apart from the held state
-        and the reached charge target).
+        and the remembered charge target and lock).
 
         ``ev_lock`` (PR 6-I, E6): an EV may draw grid power now; the house battery must not
         discharge into it, so a discharge lock is wanted (unless the plan charges from the
@@ -179,13 +185,33 @@ class BatteryIntents:
             inputs.model.max_soc_pct, band.max_soc_pct or 100.0, 100.0 if target is None else target
         )
         self._note_target(now, grid_max, stop, soc_pct)
+        if self._locked and not band.discharge_lock:
+            self._locked = False
+            # A lock that becomes a charge, or stays for the EV, did not free the battery.
+            if grid_max <= 0 and not ev_lock:
+                self._unlocked_at = now
         if grid_max > 0 and self._charged_to is None:
             return self._planned_charge(grid_max, stop, inputs)
-        if band.discharge_lock or ev_lock:
+        if ev_lock:
+            self._locked = self._locked or band.discharge_lock
             return self._lock(inputs, soc_pct, ev=not band.discharge_lock)
+        if band.discharge_lock:
+            wait = self._relock_wait_s(now)
+            if wait > 0:
+                return None, (
+                    Reason(key=BATTERY_LOCK_WAITS, args={"remaining_s": math.ceil(wait)}),
+                )
+            self._locked = True
+            return self._lock(inputs, soc_pct, ev=False)
         if grid_max > 0:
             return None, (Reason(key=BATTERY_TARGET_REACHED, args={"target_soc_pct": round(stop)}),)
         return None, ()
+
+    def _relock_wait_s(self, now: datetime) -> float:
+        """Seconds until the plan may hold the battery again (0 = now)."""
+        if self._locked or self._unlocked_at is None:
+            return 0.0
+        return max(0.0, self._settings.relock_s - (now - self._unlocked_at).total_seconds())
 
     def _note_target(
         self, now: datetime, grid_max: float, stop: float, soc_pct: float | None

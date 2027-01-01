@@ -19,8 +19,9 @@ events. It never raises for a model or solver problem; the chain (ADR-0003) is:
 The plan's bands follow ADR-0013: limits, not set-points. ``BatteryBand`` carries the SoC
 corridor ``[effective reserve, max SoC]``, the power corridor (``min_power_w = 0`` where the
 plan holds the battery: ``discharge_lock``), ``grid_charge_max_w`` only where grid charging is
-planned (and therefore allowed by the policy and the spread rule) with
-``grid_charge_target_soc_pct``, the SoC at the end of its block, ``priority_until_soc_pct``
+planned (and therefore allowed by the policy and the spread rule): the power allowed there, not
+the planned one, so a replan does not interrupt a running charge (ADR-0025). What ends it is
+``grid_charge_target_soc_pct``, the SoC at the end of its block. Further, ``priority_until_soc_pct``
 = the morning buffer until the plan reaches it, and ``charge_from_surplus = False`` only where
 the plan gives devices the surplus while no battery target binds. ``DeviceBand``: devices
 planned on surplus are ``prefer_on``; while a battery target binds they are throttled to the
@@ -50,7 +51,8 @@ from suncore.core.control import (
 from suncore.core.decisions import Reason
 from suncore.planner import flexmodel as fx
 from suncore.planner import reasons as rk
-from suncore.planner.blocks import merge_charge_blocks
+from suncore.planner.blocks import drop_small_blocks, merge_charge_blocks
+from suncore.planner.calm import calm, lock_changes
 from suncore.planner.explain import (
     EPS_W,
     SlotFacts,
@@ -79,6 +81,7 @@ from suncore.planner.model import (
 
 OBJECTIVE_TOL: Final = 1e-6
 MIN_SOLVER_TIME_S: Final = 0.05
+ROOM_STEP_W: Final = 500.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,10 +164,19 @@ def run(  # noqa: PLR0912, PLR0915 - the fallback chain, one branch per outcome
                     merged = merge_charge_blocks(
                         inputs, econ, candidate, solver, time_limit_s=left, mip_gap=mip_gap
                     )
-                    if merged is not candidate:
-                        merged_cost = objective(inputs, merged, econ)
-                        if merged_cost <= heuristic_cost + tolerance:
-                            chosen, chosen_cost = merged, merged_cost
+                    left = budget_s - (time.perf_counter() - started)
+                    merged = drop_small_blocks(
+                        inputs, econ, merged, solver, time_limit_s=left, mip_gap=mip_gap
+                    )
+                    merged = calm(inputs, econ, merged)
+                    merged_cost = objective(inputs, merged, econ)
+                    if merged_cost <= heuristic_cost + tolerance:
+                        chosen, chosen_cost = merged, merged_cost
+                    elif lock_changes(inputs, econ, heuristic) <= lock_changes(
+                        inputs, econ, merged
+                    ):
+                        # The rules neither cost more than the calm plan nor switch more often.
+                        chosen, chosen_cost = heuristic, heuristic_cost
         elif result.status == "time_limit":
             fallback = Reason(key=rk.FALLBACK_TIMEOUT, args={"budget_s": round(budget_s, 2)})
         elif result.status == "infeasible":
@@ -378,6 +390,45 @@ def _block_target(battery: PlannerBattery, schedule: Schedule, t: int) -> float:
     return round(min(100.0, max(0.0, soc)), 1)
 
 
+def _charge_room(inputs: PlannerInputs, schedule: Schedule, t: int) -> float:
+    """The grid-charging power allowed in slot ``t`` next to the house and the flexible loads the
+    same plan puts on the grid there (``grid_charge_at`` knows the house only). In coarse steps, so
+    a forecast that moves a little does not move the band."""
+    allowed = inputs.grid_charge_at(t)
+    limit = inputs.import_limit_at(t)
+    if limit is None:
+        return allowed
+    free = limit - schedule.grid_load_w[t] - schedule.flex_grid_w(t)
+    if free >= allowed:
+        return allowed
+    return max(0.0, free // ROOM_STEP_W * ROOM_STEP_W)
+
+
+def _charge_band(
+    inputs: PlannerInputs, battery: PlannerBattery, schedule: Schedule, t: int
+) -> tuple[float | None, float | None]:
+    """``(grid_charge_max_w, grid_charge_target_soc_pct)`` of slot ``t`` (ADR-0025).
+
+    The power is what policy, battery and the import limit next to the other planned grid loads
+    allow, so a forecast that moves by a few watts does not end a running charge; the target SoC
+    keeps the energy to what is planned. With a price for the peak the planned power itself is the
+    limit. A block that ends in one of the first two slots may finish in the one after it (if
+    charging is allowed there): the next plan comes some seconds after the quarter hour, and the
+    charge would stop and start in between.
+    """
+    planned = schedule.grid_charge_w[t]
+    if planned > EPS_W:
+        power = (
+            planned if inputs.peak_price() > 0 else max(planned, _charge_room(inputs, schedule, t))
+        )
+        return _w(power), _block_target(battery, schedule, t)
+    tail = t in (1, 2) and schedule.grid_charge_w[t - 1] > EPS_W and inputs.peak_price() <= 0
+    room = _charge_room(inputs, schedule, t) if tail else 0.0
+    if room > EPS_W:
+        return _w(room), _block_target(battery, schedule, t - 1)
+    return None, None
+
+
 def _battery_band(
     inputs: PlannerInputs, schedule: Schedule, fact: SlotFacts, t: int
 ) -> BatteryBand | None:
@@ -385,7 +436,7 @@ def _battery_band(
     if battery is None:
         # No planner battery: no band, the controller keeps the goal rules (cs review m6).
         return None
-    grid = schedule.grid_charge_w[t]
+    charge_w, charge_to = _charge_band(inputs, battery, schedule, t)
     devices = schedule.device_total_w(t)
     return BatteryBand(
         min_power_w=0.0 if fact.discharge_lock else -battery.max_discharge_w,
@@ -396,8 +447,8 @@ def _battery_band(
         priority_until_soc_pct=None
         if fact.priority_until_pct is None
         else round(min(100.0, fact.priority_until_pct), 1),
-        grid_charge_max_w=_w(grid) if grid > EPS_W else None,
-        grid_charge_target_soc_pct=_block_target(battery, schedule, t) if grid > EPS_W else None,
+        grid_charge_max_w=charge_w,
+        grid_charge_target_soc_pct=charge_to,
         discharge_lock=fact.discharge_lock,
     )
 

@@ -3,7 +3,7 @@
 Read this first in every session, then `CLAUDE.md` (once it exists) and the
 ADRs relevant to your task. Keep it short; history lives in git.
 
-**Last update:** 2026-12-01 (Phase 8: 8-A, 8-B and 8-C are merged; `main` is the
+**Last update:** 2027-01-01 (battery control after the trial; before that Phase 8: 8-A, 8-B and 8-C are merged; `main` is the
 **1.0 release candidate**, beta channel `0.3.0-beta.236`, not tagged) ·
 **Phase:** 8, robustness and an understandable plan ([`plans/phase-8.md`](plans/phase-8.md)),
 started on the maintainer's findings of 2026-11-29. Phases 1 to 7 are merged into `main`.
@@ -11,6 +11,20 @@ The acceptance on the maintainer's system (plan phase 7, section 6, H0 to H7) is
 because no PV surplus, wallbox, heat pump, §14a box or backup switch was available in the
 sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
 **Branch:** none open for Phase 8; the next plan PR is 8-D
+
+## Calm battery control (2027-01-01, after the trial of 24 to 31 December)
+
+- ADR-0025: the derived evening target never holds the battery (also on a fixed price), except with
+  `prefer_full`; `planner/calm.py` and `drop_small_blocks` avoid changes of the discharge lock and
+  charge starts without a clear gain; the plan band carries the allowed charging power next to the
+  other planned grid loads; refreshed prices and forecasts replan at most every 5 minutes; the
+  controller waits 10 minutes before it locks again.
+- `control-safety` rejected the first version (the band ignored a car charging in the same slot);
+  fixed, with a planner test at three fuse limits and a closed-loop test with a flapping plan.
+- Follow-up: battery writes make no claim on the import headroom in `safety/gate.py` (only device
+  writes do); today the plan alone coordinates battery and car.
+- `UNVERIFIED` on hardware. The battery strategies now each have one honest sentence in step 5;
+  `target_by_time` behaves like self-consumption (the goal of step 8 binds with every strategy).
 
 ## Trial run on the maintainer's system (2026-12-23)
 

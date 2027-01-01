@@ -49,7 +49,7 @@ Every parameter of the expert mode with its unit, default, hard range and help t
 | Key | Type | Unit | Default | Range | Marks | Description |
 | --- | --- | --- | --- | --- | --- | --- |
 | `planner.budget_s` | float | s | 8 | 0.5 – 120 | What-if | **Solver time budget.** Time one planner run may take. When the solver misses it, the simple heuristic plan covers the gap. Applies from the next run. Stored in the `expert` section. |
-| `planner.min_event_gap_s` | float | s | 60 | 10 – 3600 | – | **Minimum gap between triggered runs.** At most one planner run is started by an event (price, forecast or configuration change) in this time. Stored in the `expert` section. |
+| `planner.min_event_gap_s` | float | s | 60 | 10 – 3600 | – | **Minimum gap between triggered runs.** At most one planner run is started by an event (configuration change, deviation from the plan, override) in this time. New prices and forecasts alone start at most one run per 5 minutes. Stored in the `expert` section. |
 | `planner.mip_gap` | float | ratio | 0.01 | 0 – 0.5 | What-if | **Solver optimality gap.** Relative distance to the optimum at which the solver stops. Smaller is more exact and slower. Stored in the `expert` section. |
 | `planner.net_deviation_s` | float | s | 1800 | 300 – 7200 | – | **Duration of the net power deviation.** How long the net power deviation must last before a new plan is requested. Stored in the `expert` section. |
 | `planner.net_deviation_w` | float | W | 1500 | 100 – 10000 | – | **Net power deviation for a new plan.** A new plan is requested when PV minus load stays this far from the forecast for the deviation time. Stored in the `expert` section. |

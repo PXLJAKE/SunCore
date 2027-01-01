@@ -25,7 +25,13 @@ from suncore.core.grid import Para14aBudget, Para14aStatus, PeakShaving
 from suncore.core.series import PLANNING_STEP, floor_to_step
 from suncore.planner.flex import EvLive, FlexRequest, GridRequest, PlannerJob
 from suncore.planner.heuristic import heuristic_schedule
-from suncore.planner.model import build_problem, economics, objective, violations
+from suncore.planner.model import (
+    build_problem,
+    economics,
+    objective,
+    schedule_from_vector,
+    violations,
+)
 from suncore.planner.run import run
 from suncore.sim.planner_flex import flex_situation, heat_pump, job, outdoor, program, wallbox
 from suncore.sim.planner_scenarios import Situation, situation_inputs
@@ -148,13 +154,15 @@ def test_flexible_plans_are_feasible_and_never_worse_than_the_heuristic(
                     assert flows.start is not None
                     end = inputs.starts[flows.start] + inputs.step * len(load.profile_w)
                     assert end <= load.deadline
-    # The peak variable is at least every import of its month.
+    # The peak variable is at least every import of its month (of the solver's own schedule:
+    # the charge blocks and the calm lock change it afterwards, at their real cost).
     if result.solver is not None and result.solver.x is not None and inputs.peak_price() > 0:
         _, layout = build_problem(inputs, economics(inputs))
         assert layout.flex is not None
+        solved = schedule_from_vector(inputs, layout, result.solver.x)
         for t in range(inputs.n):
             peak = float(result.solver.x[layout.flex.pk(inputs.month_of(t))]) * 1000
-            assert result.schedule.import_w(t) <= peak + TOL_W
+            assert solved.import_w(t) <= peak + TOL_W
     # Bands: grid power only where the plan permits it, never above the band's maximum.
     for interval in result.plan.intervals:
         for load in inputs.flex_loads:

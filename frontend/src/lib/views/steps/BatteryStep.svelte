@@ -506,7 +506,7 @@
           </label>
         {/each}
       </div>
-      {#if f.strategy === 'target_by_time'}<p class="hint">{t('bat.strategy_hint')}</p>{/if}
+      <p class="hint">{t(`bat.strategy_hint.${f.strategy}`)}</p>
       <div class="field" role="radiogroup" aria-labelledby="{uid}-risk">
         <span id="{uid}-risk" class="label">{t('bat.risk')}</span>
         <div class="radios">
