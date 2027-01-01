@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Any, Final, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
@@ -30,12 +30,16 @@ NonNegW = Annotated[float, Field(ge=0, le=1_000_000)]
 PosW = Annotated[float, Field(gt=0, le=1_000_000)]
 
 
+MAX_KWP: Final = 10_000.0
+"""Largest size of one PV array."""
+
+
 class PvArray(_Frozen):
     """One PV array (roof plane / inverter input). Everything but ``name`` is optional."""
 
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
     power: EntityRef | None = None
-    kwp: Annotated[float, Field(gt=0, le=10_000)] | None = None
+    kwp: Annotated[float, Field(gt=0, le=MAX_KWP)] | None = None
     azimuth_deg: Annotated[float, Field(ge=0, le=360)] | None = None
     """Compass bearing of the array normal: 0 = north, 90 = east, 180 = south."""
     tilt_deg: Annotated[float, Field(ge=0, le=90)] | None = None

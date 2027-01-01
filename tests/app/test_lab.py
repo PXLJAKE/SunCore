@@ -181,6 +181,37 @@ async def test_a_failed_start_leaves_the_real_one_alone(main: Runtime) -> None:
     assert main.connection.state is ConnectionState.CONNECTED
 
 
+async def test_arrays_whose_sum_is_too_big_for_one_do_not_stop_it(main: Runtime) -> None:
+    service = lab_of(main)
+    assert main.site is not None
+    array = main.site.pv[0]
+    main.site = main.site.model_copy(
+        update={"pv": [array.model_copy(update={"kwp": kwp}) for kwp in (10_000.0, 7_000.0)]}
+    )
+    await service.start(SETTINGS)
+    assert service.runtime is not None
+    assert service.runtime.site is not None
+    assert [a.kwp for a in service.runtime.site.pv] == [None]
+
+
+async def test_it_starts_after_a_start_that_failed_half_way(main: Runtime) -> None:
+    service = lab_of(main)
+    build = service.build
+
+    async def broken(data_dir: Path, *args: Any) -> Runtime:
+        await (await build(data_dir, *args)).stop()
+        (data_dir / "suncore.db").write_bytes(b"left over")
+        raise OSError("disk full")
+
+    service.build = broken  # type: ignore[assignment]
+    with pytest.raises(LabError, match=r"lab\.error\.start_failed"):
+        await service.start(SETTINGS)
+    service.build = build
+    await service.start(SETTINGS)
+    assert (await service.status()).running
+    assert service.settings == SETTINGS
+
+
 async def test_days_are_compared_once_both_are_complete(main: Runtime) -> None:
     service = lab_of(main)
     await service.start(SETTINGS)
