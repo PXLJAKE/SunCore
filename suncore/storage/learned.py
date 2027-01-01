@@ -28,6 +28,7 @@ NS_LOAD_PROFILE: Final = "load_profile"
 NS_BLEND_WEIGHTS: Final = "blend_weights"
 NS_ML_STATE: Final = "ml_state"
 NS_FORECAST_ACCURACY: Final = "forecast_accuracy"
+NS_BATTERY_MODEL: Final = "battery_model"
 
 KNOWN_NAMESPACES: Final[frozenset[str]] = frozenset(
     {
@@ -37,6 +38,7 @@ KNOWN_NAMESPACES: Final[frozenset[str]] = frozenset(
         NS_BLEND_WEIGHTS,
         NS_ML_STATE,
         NS_FORECAST_ACCURACY,
+        NS_BATTERY_MODEL,
     }
 )
 """The namespaces Phase 4 uses; other well-formed names are accepted (later phases)."""

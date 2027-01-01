@@ -10,6 +10,7 @@
     TemplateSummary,
   } from '../../api/types';
   import { FormError } from '../../api/errors';
+  import BatteryLearned from '../../components/BatteryLearned.svelte';
   import InverterVerify from '../../components/InverterVerify.svelte';
   import NumberField from '../../components/NumberField.svelte';
   import PowerSensors from '../../components/PowerSensors.svelte';
@@ -489,6 +490,7 @@
       {#if !hasModel(f)}
         <p class="hint" role="status">{t('bat.model_missing')}</p>
       {/if}
+      <BatteryLearned />
     </fieldset>
 
     <fieldset class="card" data-testid="battery-strategy">

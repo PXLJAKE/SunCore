@@ -74,6 +74,9 @@ const FULL_BATTERY: BatterySettings = {
   fallback_measured: true,
   setpoint_measured: true,
   phase_limit_a: 35,
+  learn_model: false,
+  inverter_min_soc: { entity_id: 'number.inverter_min_soc', invert_sign: false },
+  seasonal_reserve: { reserve_pct: 25, first_month: 4, last_month: 9 },
 };
 
 describe('battery form', () => {
@@ -100,6 +103,7 @@ describe('battery form', () => {
       fallback_measured: false,
       setpoint_measured: false,
       phase_limit_a: null,
+      learn_model: false,
       grid_charge: {
         enabled: false,
         max_price: null,

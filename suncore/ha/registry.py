@@ -53,9 +53,16 @@ from suncore.ha.connection import (
 
 log = structlog.get_logger(__name__)
 
-BROWSE_ATTRIBUTES: Final = ("device_class", "unit_of_measurement", "state_class", "friendly_name")
-"""Attributes the browse copy keeps: what :func:`build_meta`, the picker candidates and the
-unit conversion of :class:`~suncore.ha.cache.EntityCache` read. Everything else (forecast
+BROWSE_ATTRIBUTES: Final = (
+    "device_class",
+    "unit_of_measurement",
+    "state_class",
+    "friendly_name",
+    "inverter_min_soc",
+)
+"""Attributes the browse copy keeps: what :func:`build_meta`, the picker candidates, the unit
+conversion of :class:`~suncore.ha.cache.EntityCache` and the search for the inverter's minimum
+SoC (``app.battery_model``) read. Everything else (forecast
 lists, icons, ...) is dropped to keep the memory of a house with thousands of entities small."""
 
 MIN_REFRESH_S: Final = 30.0

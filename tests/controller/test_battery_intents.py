@@ -121,6 +121,15 @@ def test_discharge_lock_by_discharge_cap_or_by_min_soc() -> None:
     assert keys(p) == ["controller.battery.discharge_lock_unsupported"]
 
 
+def test_a_planned_floor_above_the_charge_is_never_written() -> None:
+    """ADR-0027: the plan may aim at the inverter's minimum or a seasonal reserve; the lock it
+    carries is written at the live charge, so no inverter starts charging up to that floor."""
+    rest = inputs(capabilities=REST_CAPS, ranges=REST_RANGES)
+    intent = BatteryIntents().step(T0, plan(discharge_lock=True, min_soc_pct=50), rest, 30)
+    assert intent is not None
+    assert intent.action == BatteryAction(min_soc_pct=30)
+
+
 def test_a_min_soc_lock_moves_once_the_soc_leaves_the_lock_tolerance() -> None:
     # review 6-I M1: the floor is kept exactly while the gate still counts it as a lock
     p = BatteryIntents(BatteryControlSettings(interval_s=0))

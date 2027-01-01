@@ -372,6 +372,22 @@ write a minimum charge below it. SunCore holds **no permanent minimum-charge flo
 inverter: it writes a minimum charge only for planned intervals where the plan wants to keep
 energy for later, and your own, lower floor outside such an interval stays as it is.
 
+Two settings in the battery step can raise the effective reserve, never lower it:
+
+- **Minimum charge set in the inverter:** pick the entity that shows it. SunCore only reads it.
+  When you change the value in the inverter, SunCore follows by itself. For "Kostal Plenticore
+  Battery Control" SunCore suggests the right entity.
+- **Higher reserve in some months:** for inverters without a minimum of their own, for example 30%
+  from March to October. The drift margin is added as for the normal reserve. It shapes the
+  plan but is not a hard limit: at the reserve itself and in shadow mode the inverter discharges
+  by its own rules.
+
+**Learning capacity and efficiency.** Every night SunCore works out from the last 60 days how much
+energy fits into the battery and how much is lost on the way in and out. That takes at least four
+longer charges and four longer discharges. Jumps of the reading do not count. The efficiency is
+only learned when a sensor measures the house consumption. The planner uses the learned values, the
+safety layer keeps using your entries. The battery step shows both and lets you switch it off.
+
 **Checks.** Every write is read back from the device (both Kostal paths can fail without an
 error), only happens on change and is limited in rate. Three failed writes in a row pause
 battery control. A battery value that freezes, an unknown charge, a stale plan or any

@@ -97,11 +97,15 @@ class SummaryReport:
     no_data: int
 
 
-def battery_model_of(site: SiteConfig | None) -> BatteryModel | None:
+def battery_model_of(
+    site: SiteConfig | None, planned: BatteryModel | None = None
+) -> BatteryModel | None:
     """A model for the cycle count from the site's battery; ``None`` if its capacity is unknown.
 
     Only capacity and the SoC corridor matter here (``BatteryModel.usable_wh``); the power
     limits default to the whole capacity per hour (1 C) when the site does not give them.
+    ``planned`` (the ``battery`` section's model) gives the efficiency and the wear per kWh the
+    user set; without it the defaults count.
     """
     battery = None if site is None else site.battery
     if battery is None or battery.capacity_wh is None:
@@ -118,6 +122,15 @@ def battery_model_of(site: SiteConfig | None) -> BatteryModel | None:
         reserve_pct=lo,
         bms_drift_margin_pct=0.0,
         max_soc_pct=hi,
+        **(
+            {}
+            if planned is None
+            else {
+                "charge_efficiency": planned.charge_efficiency,
+                "discharge_efficiency": planned.discharge_efficiency,
+                "degradation_cost_per_kwh": planned.degradation_cost_per_kwh,
+            }
+        ),
     )
 
 

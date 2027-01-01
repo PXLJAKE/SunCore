@@ -81,6 +81,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/battery/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Battery Model
+         * @description What SunCore learned about the battery from its history (capacity in Wh, charge and
+         *     discharge efficiency as shares of 1, whether the plan uses them), the state of charge
+         *     it never plans to discharge below, where that floor comes from (``settings``,
+         *     ``season`` or ``inverter``) and an installed entity that reports the inverter's own
+         *     minimum when none is configured.
+         */
+        get: operations["battery_model_api_v1_battery_model_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/config/battery": {
         parameters: {
             query?: never;
@@ -2112,6 +2136,24 @@ export interface components {
             reserve_pct: number;
         };
         /**
+         * BatteryModelView
+         * @description The values SunCore plans with next to the settings.
+         */
+        BatteryModelView: {
+            /** Floor Pct */
+            floor_pct: number | null;
+            /**
+             * Floor Source
+             * @enum {string}
+             */
+            floor_source: "settings" | "season" | "inverter";
+            /** Inverter Min Soc Pct */
+            inverter_min_soc_pct: number | null;
+            /** Inverter Min Soc Suggestion */
+            inverter_min_soc_suggestion: string | null;
+            learned: components["schemas"]["LearnedBatteryOut"] | null;
+        };
+        /**
          * BatteryOverlay
          * @description Battery settings to try; ``None`` keeps the configured value.
          */
@@ -2176,6 +2218,12 @@ export interface components {
              *     }
              */
             grid_charge: components["schemas"]["GridChargePolicy"];
+            inverter_min_soc?: components["schemas"]["EntityRef"] | null;
+            /**
+             * Learn Model
+             * @default true
+             */
+            learn_model: boolean;
             modbus?: components["schemas"]["ModbusLink"] | null;
             model?: components["schemas"]["BatteryModel"] | null;
             /** Morning Buffer Pct */
@@ -2189,6 +2237,7 @@ export interface components {
              * @default 1
              */
             schema_version: number;
+            seasonal_reserve?: components["schemas"]["SeasonalReserve"] | null;
             /**
              * Setpoint Measured
              * @default false
@@ -4741,6 +4790,29 @@ export interface components {
             self_consumption: number | null;
         };
         /**
+         * LearnedBatteryOut
+         * @description What was learned; the efficiencies are ``null`` while the house load is not measured.
+         */
+        LearnedBatteryOut: {
+            /** Capacity Wh */
+            capacity_wh: number;
+            /** Charge Efficiency */
+            charge_efficiency: number | null;
+            /** Charge Runs */
+            charge_runs: number;
+            /** Discharge Efficiency */
+            discharge_efficiency: number | null;
+            /** Discharge Runs */
+            discharge_runs: number;
+            /** In Use */
+            in_use: boolean;
+            /**
+             * Learned At
+             * Format: date-time
+             */
+            learned_at: string;
+        };
+        /**
          * LearnedThermal
          * @description A fitted model with its quality (``nrmse`` of a 24 h replay) and history length.
          */
@@ -6677,6 +6749,21 @@ export interface components {
             start: string;
         };
         /**
+         * SeasonalReserve
+         * @description A higher reserve in some months, e.g. March to October (ADR-0027).
+         *
+         *     For batteries whose inverter offers no minimum SoC of its own. It only ever raises the
+         *     floor; the other months keep ``BatteryModel.reserve_pct``.
+         */
+        SeasonalReserve: {
+            /** First Month */
+            first_month: number;
+            /** Last Month */
+            last_month: number;
+            /** Reserve Pct */
+            reserve_pct: number;
+        };
+        /**
          * SeriesFields
          * @description Names of the fields of one series point and the unit of its values.
          *
@@ -7840,6 +7927,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    battery_model_api_v1_battery_model_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatteryModelView"];
                 };
             };
         };

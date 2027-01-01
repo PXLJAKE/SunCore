@@ -392,6 +392,23 @@ Untergrenze** am Wechselrichter: Es schreibt einen Mindest-Ladestand nur für ge
 denen der Plan Energie für später aufheben will, und deine eigene, niedrigere Untergrenze außerhalb
 eines solchen Intervalls bleibt, wie sie ist.
 
+Zwei Einstellungen im Akkuschritt können die wirksame Reserve anheben, nie senken:
+
+- **Mindestladestand im Wechselrichter:** Wähle die Entität, die ihn zeigt. SunCore liest sie nur.
+  Änderst du den Wert im Wechselrichter, folgt SunCore von selbst. Bei „Kostal Plenticore Battery
+  Control“ schlägt SunCore die passende Entität vor.
+- **Höhere Reserve in bestimmten Monaten:** für Wechselrichter ohne eigenes Minimum, zum Beispiel
+  30 % von März bis Oktober. Die Driftreserve kommt wie bei der normalen Reserve dazu. Sie
+  bestimmt den Plan, ist aber keine harte Grenze: An der Reserve selbst und im Schattenmodus
+  entlädt der Wechselrichter nach eigenen Regeln.
+
+**Kapazität und Wirkungsgrad lernen.** SunCore misst jede Nacht aus dem Verlauf der letzten 60 Tage,
+wie viel Energie in den Akku passt und wie viel beim Laden und Entladen verloren geht. Dafür braucht
+es mindestens vier längere Ladungen und vier längere Entladungen. Sprünge der Anzeige zählen nicht mit.
+Der Wirkungsgrad wird nur gelernt, wenn ein Sensor den Hausverbrauch misst. Der Planer rechnet mit den
+gelernten Werten, die Sicherheitsschicht weiter mit deinen Eingaben. Im Akkuschritt siehst du beide
+und kannst das Lernen ausschalten.
+
 **Prüfungen.** Jeder Schreibvorgang wird vom Gerät zurückgelesen (beide Kostal-Wege können ohne
 Fehlermeldung scheitern), erfolgt nur bei Änderung und ist in der Rate begrenzt. Drei fehlgeschlagene
 Schreibvorgänge in Folge pausieren die Akkusteuerung. Ein eingefrorener Akkuwert, ein unbekannter

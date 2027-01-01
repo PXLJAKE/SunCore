@@ -206,6 +206,9 @@ def probe_temperature_c(cache: EntityCache, device: DeviceConfig) -> float | Non
     return sample.value
 
 
+ReserveProvider = Callable[[datetime], float | None]
+"""``now -> battery reserve`` (%) with the live floors (ADR-0027), ``None`` = no reserve."""
+
 PriceProvider = Callable[[datetime], float | None]
 """``now -> live import price`` (currency/kWh) for the battery's grid-charge policy."""
 
@@ -326,6 +329,7 @@ class ControlStack:
         goals: GoalsConfig | None = None,
         import_limit_w: float | None = None,
         reserve_soc_pct: float | None = None,
+        live_reserve: ReserveProvider | None = None,
         cadences: Mapping[str, float] | None = None,
         decisions: list[Decision] | None = None,
         sink: DecisionSink | None = None,
@@ -369,7 +373,12 @@ class ControlStack:
         self._goals = goals if goals is not None else GoalsConfig(climate_before_export=True)
         self._modes = modes
         self._import_limit_w = import_limit_w
+        self._configured_reserve_pct = reserve_soc_pct
+        self._live_reserve = live_reserve
         self._reserve_soc_pct = reserve_soc_pct
+        """The devices' reserve guard of this tick: the configured reserve, raised by the live
+        floors. Battery commands keep the configured one (``BatteryWiring.reserve_pct``): a value
+        read from an entity must never become a floor SunCore writes (ADR-0027)."""
         self._cadences = dict(cadences or {})
         self._extra_sink = sink
         self._power_store = power_store
@@ -1084,6 +1093,7 @@ class ControlStack:
             return None
         await self._poll_startup()
         now = self._clock()
+        self._refresh_reserve(now)
         samples = self.cache.samples(self.entity_ids)
         flows = None
         if self._site is not None:
@@ -1406,6 +1416,19 @@ class ControlStack:
             key = BATTERY_MANUAL_DONE
         if key is not None:
             self._end_manual_charge(Reason(key=key))
+
+    def _refresh_reserve(self, now: datetime) -> None:
+        """Take the live floors for this tick. They only raise the configured reserve; when
+        they cannot be read the last value stays."""
+        if self._live_reserve is None:
+            return
+        try:
+            live = self._live_reserve(now)
+        except Exception:
+            log.exception("control.live_reserve_failed")
+            return
+        known = [v for v in (self._configured_reserve_pct, live) if v is not None]
+        self._reserve_soc_pct = max(known) if known else None
 
     async def _battery_inputs(
         self, now: datetime, flows: FlowSnapshot | None

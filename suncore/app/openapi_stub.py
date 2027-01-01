@@ -25,6 +25,7 @@ from suncore.app.diagnostics import DiagnosticsInputs, build_diagnostics
 from suncore.app.planning import LiveReading, PlanningService, PlanningSnapshot
 from suncore.core.balance import FlowSnapshot
 from suncore.core.battery import BatterySettings, ManualChargeRequest
+from suncore.core.battery_view import BatteryModelView
 from suncore.core.config import OperationConfig
 from suncore.core.controlstate import (
     BatteryControlState,
@@ -127,6 +128,15 @@ class StubServices:
 
     async def load_forecast(self, hours: int) -> LoadForecastView:
         return LoadForecastService(None, None, clock=lambda: datetime.now(UTC)).view(hours)
+
+    async def battery_model(self) -> BatteryModelView:
+        return BatteryModelView(
+            learned=None,
+            floor_pct=None,
+            floor_source="settings",
+            inverter_min_soc_pct=None,
+            inverter_min_soc_suggestion=None,
+        )
 
     async def forecast_risk(self) -> RiskView:
         return risk_view(
