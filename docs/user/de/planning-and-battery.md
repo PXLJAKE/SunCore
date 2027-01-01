@@ -196,6 +196,28 @@ Stunden ohne Preis aus derselben Tageszeit der letzten Woche geschätzt (bei wen
 Verlauf: der Median der bekannten Preise) und als geschätzt gekennzeichnet, und
 **Netzladen verlässt sich nie auf einen geschätzten oder unbekannten Preis**.
 
+### Preisprognose für die Tage danach (optional)
+
+Bei einem dynamischen Tarif kann SunCore statt dieser Schätzung eine Prognose nutzen, die das
+Wetter kennt. Gut geeignet ist das freie Projekt
+[EPEX Predictor](https://github.com/b3nn0/EpexPredictor). Es gibt zwei Wege:
+
+- **Öffentlicher Server, ohne Schlüssel:** Installiere die Integration EpexPredictor wie in deren
+  Anleitung beschrieben und wähle beim Einrichten **Public EpexPredictor server**. Der Betreiber
+  gibt keine Garantie und kann den Server jederzeit abschalten.
+- **Eigener Server:** Installiere zusätzlich die App EpexPredictor, trage dort einen kostenlosen
+  API-Schlüssel von ENTSO-E ein und wähle in der Integration **Local App**. Ohne Schlüssel ist die
+  Prognose für Deutschland und Österreich laut Projekt deutlich schlechter.
+
+Wähle dein Land und lass Aufschlag und Steuer auf 0. Trage dann im Expertenmodus unter **Tarif** den
+Sensor **Price prediction** bei **Sensor für die Preisprognose** ein. Mehrwertsteuer und Aufschläge
+lernt SunCore selbst, indem es veröffentlichte Börsenpreise mit deinen Endpreisen vergleicht. Im Plan
+steht dann, welche Stunden mit der Prognose geplant sind und was gelernt wurde.
+
+Veröffentlichte Preise gehen immer vor, und auf eine Prognose hin wird nie aus dem Netz geladen. Ist
+der Sensor nicht verfügbar oder passt er nicht zu deinen Preisen, gilt wieder die Schätzung aus der
+letzten Woche. Bei einem festen Preis bringt die Prognose nichts.
+
 ## 4. Ziele und Strategien
 
 Das alles stellst du in Schritt 5 (**Batterie**: Abschnitte **Akkumodell für den Planer** und

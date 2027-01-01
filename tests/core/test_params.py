@@ -122,7 +122,8 @@ def test_config_params_are_the_fields_with_param_metadata() -> None:
     found: set[tuple[str, tuple[str, ...]]] = set()
 
     def walk(section: str, model: type[BaseModel], path: tuple[str, ...]) -> None:
-        for name, info in model.model_fields.items():
+        for field, info in model.model_fields.items():
+            name = info.alias or field  # the JSON key (``import``)
             extra = info.json_schema_extra
             if isinstance(extra, dict) and "param" in extra:
                 found.add((section, (*path, name)))
@@ -345,6 +346,22 @@ def test_plan_write_config_values_go_into_their_section() -> None:
     model = cleared[0].model
     assert isinstance(model, TariffConfig)
     assert model.export.negative_reference_entity is None
+
+
+def test_the_price_forecast_sensor_is_written_below_the_import_tariff() -> None:
+    dynamic = TariffConfig.model_validate(
+        {
+            "import": {"kind": "dynamic", "template_id": "generic.price_list"},
+            "export": {"kind": "none"},
+        }
+    )
+    value = {"tariff.import.forecast_entity": "sensor.price_forecast"}
+    tariff = plan_write(value, {"tariff": dynamic})[0].model
+    assert isinstance(tariff, TariffConfig)
+    assert tariff.import_.forecast_entity is not None
+    assert current_value(spec("tariff.import.forecast_entity"), {"tariff": tariff}) == (
+        "sensor.price_forecast"
+    )
 
 
 def test_plan_write_is_all_or_nothing_and_needs_the_section() -> None:

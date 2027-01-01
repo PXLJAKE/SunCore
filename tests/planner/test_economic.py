@@ -12,6 +12,7 @@ import pytest
 from suncore.core.battery import BatteryModel, BatteryStrategy, GridChargePolicy
 from suncore.core.config import BatteryTarget, GoalsConfig, effective_grid_charge_policy
 from suncore.core.series import PriceSeries, SeriesUnit, TimeSeries
+from suncore.core.tariff import PriceForecast
 from suncore.planner import reasons as rk
 from suncore.planner.blocks import charge_blocks
 from suncore.planner.inputs import PlannerInputs, build_inputs
@@ -263,6 +264,49 @@ def test_energy_is_held_for_dear_hours_that_are_not_published_yet() -> None:
     # Never bought on an estimate.
     auto = _inputs(replace(s, grid_charge=AUTO), 24, price_history=history)
     assert not any(auto.grid_charge_w[96:])
+
+
+def _forecast(s: Situation, price: Callable[[datetime], float]) -> PriceForecast:
+    step = timedelta(minutes=15)
+    values = tuple(price(s.now + step * i) for i in range(4 * 120))
+    series = TimeSeries(start=s.now, step=step, values=values, unit=SeriesUnit.PRICE)
+    return PriceForecast(series=series, factor=1.19, surcharge=0.18)
+
+
+def test_a_price_forecast_goes_before_the_last_days_and_never_before_a_published_price() -> None:
+    s = winter(lambda at: 0.21 if at.minute else 0.20, soc_pct=40.0, grid_charge=AUTO)
+    history = _history(6, lambda _h: 0.2, s.now)
+    forecast = _forecast(s, lambda at: 0.5 if 16 <= at.hour < 21 else 0.1)
+    inputs = _inputs(s, 24, price_history=history, price_forecast=forecast)
+    plain = _inputs(s, 24, price_history=history)
+    assert inputs.import_price[:96] == plain.import_price[:96]
+    assert set(inputs.import_price[100:180]) == {0.1, 0.5}
+    assert rk.INPUT_PRICES_FORECAST in {r.key for r in inputs.reasons}
+    assert rk.INPUT_PRICES_PARTIAL not in {r.key for r in inputs.reasons}
+    # 0.10 is the cheapest price in sight, but only expected: nothing is bought on it.
+    assert not any(inputs.grid_charge_w[96:])
+    first = run(inputs).plan.intervals[0]
+    assert first.battery is not None
+    assert first.battery.discharge_lock
+    assert rk.HOLD_FOR_EXPECTED_PRICE in {r.key for r in first.reasons}
+    without = run(plain).plan.intervals[0]
+    assert rk.HOLD_FOR_EXPECTED_PRICE not in {r.key for r in without.reasons}
+
+
+def test_an_unusable_forecast_is_named_and_the_last_days_are_used() -> None:
+    s = winter(lambda at: 0.21 if at.minute else 0.20, soc_pct=40.0, grid_charge=AUTO)
+    history = _history(6, lambda h: 0.45 if 16 <= h < 21 else 0.2, s.now)
+    inputs = _inputs(s, 24, price_history=history, price_forecast=PriceForecast())
+    plain = _inputs(s, 24, price_history=history)
+    assert inputs.import_price == plain.import_price
+    keys = {r.key for r in inputs.reasons}
+    assert {rk.INPUT_PRICE_FORECAST_UNUSABLE, rk.INPUT_PRICES_PARTIAL} <= keys
+
+
+def test_a_fixed_price_ignores_the_forecast() -> None:
+    s = winter(lambda _at: 0.3441, soc_pct=40.0, grid_charge=AUTO)
+    forecast = _forecast(s, lambda _at: 0.9)
+    assert _inputs(s, 24, price_forecast=forecast).import_price[-1] == pytest.approx(0.3441)
 
 
 def test_sun_after_the_horizon_frees_the_battery_and_its_absence_holds_it() -> None:

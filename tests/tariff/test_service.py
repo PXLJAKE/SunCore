@@ -737,3 +737,37 @@ async def test_report_says_when_a_spot_price_has_no_formula() -> None:
         report = service.report(24)
         assert report.formula_missing is missing
         assert report.price_includes == includes
+
+
+# --- price forecast (ADR-0028) --------------------------------------------------------------
+
+
+async def test_the_service_learns_end_prices_from_the_forecast_sensor() -> None:
+    from suncore.tariff.price_forecast import ExchangeForecast  # noqa: PLC0415
+
+    now = local(16, 14, 0)
+    spot = [0.05 + 0.01 * (h * 7 % 13) for h in range(120)]
+    ends = [1.19 * v + 0.18 for v in spot]
+    source = FakeSource(segments=(hourly(now, ends[:34]),))
+    forecast = ExchangeForecast(
+        segments=(hourly(now, spot),), known_until=now + timedelta(hours=34)
+    )
+    plan = TariffPlan(
+        source=source,  # type: ignore[arg-type]
+        export_tariff=FIXED_EXPORT,
+        negative_rule=NegativePriceRule.NONE,
+        tz=BERLIN,
+        currency="EUR",
+        forecast=lambda: forecast,
+    )
+    service = TariffService(plan, clock=Clock(now))
+    before = service.price_forecast(now)
+    assert before is not None
+    assert before.series is None  # no published price to learn from yet
+    await service.refresh("initial")
+    got = service.price_forecast(now)
+    assert got is not None
+    assert got.factor == pytest.approx(1.19)
+    assert got.at(now + timedelta(hours=60)) == pytest.approx(ends[60])
+    plain, _ = make(source, now)
+    assert plain.price_forecast(now) is None

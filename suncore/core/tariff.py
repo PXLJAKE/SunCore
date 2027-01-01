@@ -12,12 +12,14 @@ from __future__ import annotations
 
 import itertools
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, tzinfo
 from typing import Annotated, Final, Protocol, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from suncore.core.forecast import PriceSource
+from suncore.core.series import TimeSeries
 from suncore.core.validation import invalid
 
 HHMM_PATTERN: Final = r"^([01]\d|2[0-3]):[0-5]\d$"
@@ -189,6 +191,28 @@ class PriceFormula(_Frozen):
         return self.end_price(spot, at, tz)
 
 
+# --- expected end prices ----------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class PriceForecast:
+    """End prices expected where none is published yet (ADR-0028).
+
+    ``series`` is ``None`` when a forecast is configured but cannot be used at the moment
+    (sensor unavailable, or it does not fit the published prices).
+    """
+
+    series: TimeSeries | None = None
+    factor: float = 1.0
+    surcharge: float = 0.0
+    """Learned from the published prices: ``end = factor * exchange price + surcharge``."""
+
+    def at(self, moment: datetime) -> float | None:
+        if self.series is None or not self.series.start <= moment < self.series.end:
+            return None
+        return self.series.values[(moment - self.series.start) // self.series.step]
+
+
 # --- HT/NT (time of use) ---------------------------------------------------------------
 
 
@@ -286,6 +310,7 @@ __all__ = [
     "HHMM_PATTERN",
     "NIGHT_WINDOW",
     "GridFeeWindow",
+    "PriceForecast",
     "PriceFormula",
     "PriceSource",
     "PriceTier",

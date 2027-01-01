@@ -42,6 +42,8 @@
   "planner.input.no_battery_soc": "state",
   "planner.input.no_load_forecast": "state",
   "planner.input.no_pv_forecast": "state",
+  "planner.input.price_forecast_unusable": "state",
+  "planner.input.prices_forecast": "state",
   "planner.input.prices_partial": "state",
   "planner.interval.balanced": "state",
   "planner.job.deadline_infeasible": "state",

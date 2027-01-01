@@ -274,6 +274,7 @@ describe('tariff form (phase 4 fields)', () => {
         role_entities: { next_day_rates: ref('event.next') },
         action_params: { areas: 'DE', currency: 'EUR' },
         series_key: 'DE',
+        forecast_entity: ref('sensor.price_forecast'),
         price_includes: 'spot_only',
         formula: {
           spot_multiplier: 1.05,

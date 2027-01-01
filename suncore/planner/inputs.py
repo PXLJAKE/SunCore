@@ -77,6 +77,7 @@ from suncore.core.series import (
     resample_quantiles,
 )
 from suncore.core.site import BatteryConfig
+from suncore.core.tariff import PriceForecast
 from suncore.planner import reasons as rk
 from suncore.planner.flex import (
     FlexLoad,
@@ -463,7 +464,11 @@ class _Prices:
 
 
 def _prices(
-    prices: PriceSeries | None, grid: Grid, tz: tzinfo, history: Sequence[PriceSeries] = ()
+    prices: PriceSeries | None,
+    grid: Grid,
+    tz: tzinfo,
+    history: Sequence[PriceSeries] = (),
+    forecast: PriceForecast | None = None,
 ) -> _Prices:
     if prices is None:
         return _Prices(
@@ -502,10 +507,26 @@ def _prices(
             [Reason(key=rk.FALLBACK_NO_PRICES)],
         )
     starts = list(grid.starts())
-    estimate = price_estimate(starts, raw_import, history, tz)
-    filled = sum(1 for v in raw_import if v is None)
+    estimate = price_estimate(starts, raw_import, history, tz, forecast)
+    empty = [s for s, v in zip(starts, raw_import, strict=True) if v is None]
+    filled = len(empty)
+    used = estimate.forecast
+    forecast_slots = 0 if used is None else sum(1 for s in empty if used.at(s) is not None)
     found: list[Reason] = []
-    if filled:
+    if used is not None and forecast_slots:
+        found.append(
+            Reason(
+                key=rk.INPUT_PRICES_FORECAST,
+                args={
+                    "slots": forecast_slots,
+                    "factor": round(used.factor, 2),
+                    "surcharge": round(used.surcharge, 3),
+                },
+            )
+        )
+    elif used is not None and filled:
+        found.append(Reason(key=rk.INPUT_PRICE_FORECAST_UNUSABLE))
+    if filled > forecast_slots:
         last = max(i for i, v in enumerate(raw_import) if v is not None)
         found.append(
             Reason(
@@ -514,7 +535,7 @@ def _prices(
                     "known_until": (grid.start + grid.step * (last + 1))
                     .astimezone(tz)
                     .strftime("%Y-%m-%d %H:%M"),
-                    "filled_slots": filled,
+                    "filled_slots": filled - forecast_slots,
                 },
             )
         )
@@ -915,12 +936,15 @@ def build_inputs(  # noqa: PLR0912, PLR0915 - one step per input family
     flex: FlexRequest | None = None,
     grid_limits: GridRequest | None = None,
     price_history: Sequence[PriceSeries] = (),
+    price_forecast: PriceForecast | None = None,
     pv_outlook: TimeSeries | None = None,
 ) -> PlannerInputs:
     """The planner's snapshot (module doc); pure.
 
     ``price_history`` (the stored end prices of the last days) and ``pv_outlook`` (P50 beyond the
-    horizon, as far as the sources reach) only shape what energy is worth later (ADR-0023).
+    horizon, as far as the sources reach) only shape what energy is worth later (ADR-0023), and
+    so does ``price_forecast`` (expected end prices, ADR-0028): a published price always wins and
+    grid charging still needs one.
 
     ``load_reasons``: plan-level reasons about the load forecast from its producer (which load
     model it is, WP12); passed through unchanged, after the planner's own input reasons.
@@ -949,7 +973,7 @@ def build_inputs(  # noqa: PLR0912, PLR0915 - one step per input family
         found.append(Reason(key=rk.INPUT_NO_LOAD_FORECAST, args={"load_w": round(flat)}))
     elif load_reasons:
         found.extend(load_reasons)
-    price_data = _prices(prices, grid, tz, price_history)
+    price_data = _prices(prices, grid, tz, price_history, price_forecast)
     found = price_data.reasons + found
     import_limits: tuple[float | None, ...] = ()
     export_limits: tuple[float | None, ...] = ()
