@@ -61,10 +61,11 @@ updates:
       # request of its own.
       - dependency-name: prettier-plugin-svelte
         versions: [">=4.2"]
-      # Svelte 5.62 warns about every `class:` directive (76 places) and the check fails on
-      # warnings; convert them in a pull request of its own.
+      # Newer Svelte minors add about 3 kB to the first paint and the standard path, which are at
+      # their budgets, and 5.62 warns about every `class:` directive (76 places), which fails the
+      # check. Take the update in a pull request of its own.
       - dependency-name: svelte
-        versions: [">=5.62"]
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
       # ECharts 6 puts the core chunk above its 200 kB budget and needs a look in the browser.
       - dependency-name: echarts
         update-types: ["version-update:semver-major"]
