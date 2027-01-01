@@ -4850,6 +4850,86 @@
  },
  {
   "lang": "en",
+  "key": "planner.battery.evening_limited",
+  "args": {
+   "level": "zzz",
+   "soc_pct": 0,
+   "wanted_pct": 0
+  },
+  "expected": "By the evening the sun is enough for about 0.0 % in the battery. 0.0 % would be good for the night. SunCore does not charge from the grid for this."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.evening_limited",
+  "args": {
+   "level": "none",
+   "soc_pct": 1,
+   "wanted_pct": 1
+  },
+  "expected": "No evening target today: the sun is not enough to charge the battery by the evening. SunCore does not charge from the grid for this."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.evening_limited",
+  "args": {
+   "level": "other",
+   "soc_pct": 2,
+   "wanted_pct": 2
+  },
+  "expected": "By the evening the sun is enough for about 2.0 % in the battery. 2.0 % would be good for the night. SunCore does not charge from the grid for this."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.evening_limited",
+  "args": {
+   "level": "zzz",
+   "soc_pct": 5,
+   "wanted_pct": 5
+  },
+  "expected": "By the evening the sun is enough for about 5.0 % in the battery. 5.0 % would be good for the night. SunCore does not charge from the grid for this."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.evening_limited",
+  "args": {
+   "level": "none",
+   "soc_pct": 21,
+   "wanted_pct": 21
+  },
+  "expected": "No evening target today: the sun is not enough to charge the battery by the evening. SunCore does not charge from the grid for this."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.evening_limited",
+  "args": {
+   "level": "other",
+   "soc_pct": 1234.5,
+   "wanted_pct": 1234.5
+  },
+  "expected": "By the evening the sun is enough for about 1,234.5 % in the battery. 1,234.5 % would be good for the night. SunCore does not charge from the grid for this."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.evening_limited",
+  "args": {
+   "level": "zzz",
+   "soc_pct": -3.25,
+   "wanted_pct": -3.25
+  },
+  "expected": "By the evening the sun is enough for about -3.3 % in the battery. -3.3 % would be good for the night. SunCore does not charge from the grid for this."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.evening_limited",
+  "args": {
+   "level": "none",
+   "soc_pct": 0.125,
+   "wanted_pct": 0.125
+  },
+  "expected": "No evening target today: the sun is not enough to charge the battery by the evening. SunCore does not charge from the grid for this."
+ },
+ {
+  "lang": "en",
   "key": "planner.battery.evening_target",
   "args": {
    "soc_pct": 0,
@@ -5551,6 +5631,38 @@
    "soc_pct": 0.125
   },
   "expected": "Battery first until 0.1 %: you want the battery as full as possible."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.shortfall_cause",
+  "args": {
+   "cause": "zzz"
+  },
+  "expected": ""
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.shortfall_cause",
+  "args": {
+   "cause": "grid_off"
+  },
+  "expected": "The sun is not enough, and grid charging is off."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.shortfall_cause",
+  "args": {
+   "cause": "limits"
+  },
+  "expected": "The sun is not enough, and the limits for grid charging (price, times, power) do not allow more."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.shortfall_cause",
+  "args": {
+   "cause": "other"
+  },
+  "expected": ""
  },
  {
   "lang": "en",
@@ -14298,6 +14410,86 @@
  },
  {
   "lang": "de",
+  "key": "planner.battery.evening_limited",
+  "args": {
+   "level": "zzz",
+   "soc_pct": 0,
+   "wanted_pct": 0
+  },
+  "expected": "Bis zum Abend reicht die Sonne für etwa 0,0 % im Akku. Für die Nacht wären 0,0 % gut. Dafür lädt SunCore nicht aus dem Netz."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.evening_limited",
+  "args": {
+   "level": "none",
+   "soc_pct": 1,
+   "wanted_pct": 1
+  },
+  "expected": "Heute kein Abendziel: Die Sonne reicht nicht, um den Akku bis zum Abend zu laden. Dafür lädt SunCore nicht aus dem Netz."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.evening_limited",
+  "args": {
+   "level": "other",
+   "soc_pct": 2,
+   "wanted_pct": 2
+  },
+  "expected": "Bis zum Abend reicht die Sonne für etwa 2,0 % im Akku. Für die Nacht wären 2,0 % gut. Dafür lädt SunCore nicht aus dem Netz."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.evening_limited",
+  "args": {
+   "level": "zzz",
+   "soc_pct": 5,
+   "wanted_pct": 5
+  },
+  "expected": "Bis zum Abend reicht die Sonne für etwa 5,0 % im Akku. Für die Nacht wären 5,0 % gut. Dafür lädt SunCore nicht aus dem Netz."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.evening_limited",
+  "args": {
+   "level": "none",
+   "soc_pct": 21,
+   "wanted_pct": 21
+  },
+  "expected": "Heute kein Abendziel: Die Sonne reicht nicht, um den Akku bis zum Abend zu laden. Dafür lädt SunCore nicht aus dem Netz."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.evening_limited",
+  "args": {
+   "level": "other",
+   "soc_pct": 1234.5,
+   "wanted_pct": 1234.5
+  },
+  "expected": "Bis zum Abend reicht die Sonne für etwa 1.234,5 % im Akku. Für die Nacht wären 1.234,5 % gut. Dafür lädt SunCore nicht aus dem Netz."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.evening_limited",
+  "args": {
+   "level": "zzz",
+   "soc_pct": -3.25,
+   "wanted_pct": -3.25
+  },
+  "expected": "Bis zum Abend reicht die Sonne für etwa -3,3 % im Akku. Für die Nacht wären -3,3 % gut. Dafür lädt SunCore nicht aus dem Netz."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.evening_limited",
+  "args": {
+   "level": "none",
+   "soc_pct": 0.125,
+   "wanted_pct": 0.125
+  },
+  "expected": "Heute kein Abendziel: Die Sonne reicht nicht, um den Akku bis zum Abend zu laden. Dafür lädt SunCore nicht aus dem Netz."
+ },
+ {
+  "lang": "de",
   "key": "planner.battery.evening_target",
   "args": {
    "soc_pct": 0,
@@ -14999,6 +15191,38 @@
    "soc_pct": 0.125
   },
   "expected": "Akku zuerst bis 0,1 %: Du willst den Akku so voll wie möglich."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.shortfall_cause",
+  "args": {
+   "cause": "zzz"
+  },
+  "expected": ""
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.shortfall_cause",
+  "args": {
+   "cause": "grid_off"
+  },
+  "expected": "Die Sonne reicht nicht, und Netzladen ist aus."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.shortfall_cause",
+  "args": {
+   "cause": "limits"
+  },
+  "expected": "Die Sonne reicht nicht, und die Grenzen fürs Netzladen (Preis, Zeiten, Leistung) lassen nicht mehr zu."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.shortfall_cause",
+  "args": {
+   "cause": "other"
+  },
+  "expected": ""
  },
  {
   "lang": "de",

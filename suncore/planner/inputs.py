@@ -110,6 +110,10 @@ DEVICE_VALUE_MARGIN: Final = 0.01
 STORE_BEFORE_EXPORT_PER_KWH: Final = 0.005
 """How much more a stored kWh is worth at least than its export (after losses and wear)."""
 DAYLIGHT_SHARE: Final = 0.02
+EVENING_GAP_PCT: Final = 5.0
+"""From this gap on the plan says that the sun does not reach the derived evening target."""
+EVENING_NONE_PCT: Final = 2.0
+"""When the sun adds no more than this to the battery by the evening: "no target today"."""
 FALLBACK_SUNSET: Final = time(19, 0)
 
 ScalarArg = str | int | float | bool
@@ -748,6 +752,24 @@ def _battery(
     )
 
 
+def _evening_reason(battery: PlannerBattery, reason: Reason, soc: float, kept: float) -> Reason:
+    """The derived evening target in words, when self-consumption reaches ``kept`` instead of
+    ``soc``: one honest sentence, not a target and a warning that it is missed (Phase 8, 4.4)."""
+    if kept >= soc - 0.05:
+        return reason
+    if kept >= soc - EVENING_GAP_PCT:
+        return Reason(key=reason.key, args={**reason.args, "soc_pct": round(kept, 1)})
+    start = max(battery.reserve_pct, battery.model.wh_to_soc(battery.soc_wh))
+    return Reason(
+        key=rk.EVENING_LIMITED,
+        args={
+            "wanted_pct": round(soc, 1),
+            "soc_pct": round(kept, 1),
+            "level": "none" if kept <= start + EVENING_NONE_PCT else "part",
+        },
+    )
+
+
 def _soc_goals(
     battery: PlannerBattery | None,
     *,
@@ -782,9 +804,8 @@ def _soc_goals(
                     battery, starts=starts, step=step, pv=pv, load=load, until=at, now=now
                 )
             )
-            if kept < soc - 0.05:
-                soc = round(kept, 3)
-                reason = Reason(key=reason.key, args={**reason.args, "soc_pct": round(soc, 1)})
+            reason = _evening_reason(battery, reason, soc, kept)
+            soc = min(soc, round(kept, 3))
         out.append(SocGoal("evening_target", soc, at, reason, orders_only=orders_only))
     buffer_pct: float | None = None
     buffer_reason: Reason | None = None

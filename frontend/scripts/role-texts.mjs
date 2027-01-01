@@ -1,13 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
-// The role descriptions of the templates (`template.<id>.role.<role>`) and the texts of the battery
-// step (`bat.*`, except what the "what if" view shows too) are only needed in setup and settings.
-// They stay in the main catalogue files, but the build
-// moves them into a lazy chunk per language, `locales/<lang>.json?roles`, out of the first paint.
+// Late texts: messages only the lazy views show (setup, settings, plan, history, "what if"). They
+// stay in the main catalogue files, but the build moves them into a lazy chunk per language,
+// `locales/<lang>.json?roles`, out of the first paint. The chunk comes with the first lazy view,
+// and in idle time after the start page (`App.svelte`): the backend can send a validation message
+// to any view. `role-texts.test.mjs` checks that no source of the start page uses such a key.
+
+/** Key prefixes of the lazy views. */
+const LATE = /^(api\.validation|verify|signcheck|pvf|fc|backtest|whatif|plan\.(term|today))\./;
 
 export const isRoleText = (key) =>
-    /^template\..+\.role\.[a-z0-9_]+$/.test(key) || /^bat\.(?!reserve$|strategy($|\.))/.test(key);
+    LATE.test(key) ||
+    // The descriptions of the template roles (`template.<id>.role.<role>`).
+    /^template\..+\.role\.[a-z0-9_]+$/.test(key) ||
+    /^bat\.(?!reserve$|strategy($|\.))/.test(key);
 
-/** The catalogue JSON text with only the role descriptions, or without them. */
+/** The catalogue JSON text with only the late texts, or without them. */
 export function pickRoleTexts(text, roles) {
     const entries = Object.entries(JSON.parse(text));
     return JSON.stringify(Object.fromEntries(entries.filter(([key]) => isRoleText(key) === roles)));

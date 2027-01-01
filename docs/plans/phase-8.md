@@ -207,6 +207,16 @@ without PV in the forecast.
   maintainer's description (section 0), not exported from the system: reserve at 6 %, a derived
   evening target of 100 % at 19:00, its shortfall, no solar. It yields no action.
 
+### 4.4 to 4.6 as built (PR 8-D)
+
+- Since ADR-0025 the derived evening target only orders the surplus, so the planner already lowers
+  it to what self-consumption reaches. From a gap of 5 percentage points the reason is now
+  `evening_limited` ("no evening target today" when the sun adds nothing to the battery).
+- The two buttons of 4.4 are not built: the cause names what to change, and a goal for today only
+  comes with the goals page (5.5).
+- The day line covers the rest of the site's day, not the whole day, and is computed in the panel.
+- The terms are explained in one place under "The plan right now", not with a "?" at each word.
+
 ## 5. Package 5 – Goals as a page of their own
 
 Today "Goals and mode" is a list of rows that each open a wizard step. It becomes a page in the

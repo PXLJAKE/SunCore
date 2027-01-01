@@ -95,6 +95,20 @@ describe('targetLines', () => {
     expect(targetLines(risk)).toEqual({ morningPct: 40, eveningPct: 85 });
     expect(targetLines(null)).toEqual({ morningPct: null, eveningPct: null });
   });
+  it('shows what the sun reaches, or no line, when the plan says the target is out of reach', () => {
+    const risk = { morning_buffer: null, evening_target: { soc_pct: 100 } } as unknown as RiskView;
+    const limited = (level: string) =>
+      interval(0, {
+        reasons: [
+          {
+            key: 'planner.battery.evening_limited',
+            args: { level, soc_pct: 42, wanted_pct: 100 },
+          },
+        ],
+      });
+    expect(targetLines(risk, [limited('part')]).eveningPct).toBe(42);
+    expect(targetLines(risk, [limited('none')]).eveningPct).toBeNull();
+  });
 });
 
 describe('reasonKind', () => {

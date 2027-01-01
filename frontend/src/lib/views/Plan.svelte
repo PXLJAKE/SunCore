@@ -3,9 +3,11 @@
   import { onMount } from 'svelte';
   import { router } from '../router.svelte';
   import { parseTarget, targetHash, todayOf } from '../plan/target';
+  import DayLine from '../components/DayLine.svelte';
   import ForecastPanel from '../components/ForecastPanel.svelte';
   import PlannedActions from '../components/PlannedActions.svelte';
   import PlanNow from '../components/PlanNow.svelte';
+  import PlanTerms from '../components/PlanTerms.svelte';
   import ReasonList from '../components/ReasonList.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -20,9 +22,11 @@
     hasIntervals,
     plannedActions,
     surplusExpected,
+    targetLines,
     windowIntervals,
     type HoursWindow,
   } from '../plan/model';
+  import { dayOutlook } from '../plan/outlook';
   import { app } from '../stores/app.svelte';
   import { live } from '../stores/live.svelte';
   import { plan } from '../stores/plan.svelte';
@@ -80,6 +84,7 @@
   const status = $derived(plan.status);
 
   const zone = $derived(i18n.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const outlook = $derived(dayOutlook(view?.plan.intervals ?? [], now, zone));
   const target = $derived(parseTarget(router.query, hours, zone));
   const isLive = $derived(target.kind === 'live');
   const todayHash = $derived(targetHash({ kind: 'day', day: todayOf(plan.nowMs, zone) }));
@@ -224,6 +229,7 @@
         <EmptyState icon="plan" title={t('plan.empty')} />
       </Card>
     {:else}
+      {#if outlook}<DayLine {outlook} />{/if}
       {#await import('../components/PlanChartPanel.svelte')}
         <Loading />
       {:then mod}
@@ -238,6 +244,9 @@
       {#if hasIntervals(view)}
         <Card title={t('plan.current.title')} testid="plan-now">
           <PlanNow {current} {now} />
+          {#if plan.risk && plan.risk.status !== 'no_battery_model'}
+            <PlanTerms risk={plan.risk} lines={targetLines(plan.risk, intervals)} />
+          {/if}
         </Card>
         <Card title={t('plan.next.title')} testid="plan-next">
           <p class="hint">{t('plan.next.intro')}</p>

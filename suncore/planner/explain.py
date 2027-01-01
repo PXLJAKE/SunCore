@@ -5,8 +5,8 @@ The reasons come from the *binding* parts of the plan and from price comparisons
 free text (keys in :mod:`suncore.planner.reasons`, all in the en/de catalogues):
 
 * a target at this slot: the risk model's own reason (``planner.battery.morning_buffer``,
-  ``planner.battery.evening_target``) or ``planner.battery.user_target``; a shortfall adds
-  ``planner.battery.target_shortfall`` (the soft target could not be met);
+  ``planner.battery.evening_target``) or ``planner.battery.user_target``; a shortfall of the
+  user's target adds ``planner.battery.target_shortfall`` and its cause;
 * grid charging: ``planner.battery.grid_charge`` with the SoC from/to, the price paid and the
   best known later price and its time (the spread the rule compared);
 * a held battery while the house imports (``discharge_lock``): ``hold_for_evening`` when a
@@ -233,7 +233,7 @@ def interval_reasons(  # noqa: PLR0912, PLR0915 - one branch per rule of the mod
         if slot != t:
             continue
         out.append(goal.reason)
-        if short > 1.0:
+        if short > 1.0 and goal.kind == "user_target":
             out.append(
                 Reason(
                     key=rk.TARGET_SHORTFALL,
@@ -245,6 +245,8 @@ def interval_reasons(  # noqa: PLR0912, PLR0915 - one branch per rule of the mod
                     },
                 )
             )
+            cause = "limits" if inputs.grid_charge_policy.enabled else "grid_off"
+            out.append(Reason(key=rk.SHORTFALL_CAUSE, args={"cause": cause}))
     prev = battery.soc_wh if battery is not None and t == 0 else schedule.soc_wh[max(0, t - 1)]
     if schedule.grid_charge_w[t] > EPS_W:
         later = _best_later(inputs, t)

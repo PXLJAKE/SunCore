@@ -63,7 +63,9 @@ P10-bis-P90-Band, Hauslast, Akkuleistung, Netzbezug und Einspeisung, den geplant
 Morgenpuffer und Abendziel als Linien sowie Bezugs- und Einspeisepreis), den Zustand des Planers
 (letzter Lauf, Auslöser, nächster Lauf, Fehlschläge), die **Nächsten geplanten Aktionen** mit
 **Warum?**, eine Tabellenfassung des Diagramms für Screenreader und das Feld **Prognosen und
-Genauigkeit**. Der Plan ist ein Plan, kein Schaltbefehl: Jedes Gerät folgt weiterhin seinem
+Genauigkeit**. Über dem Diagramm steht, was heute noch zu erwarten ist und ob SunCore eingreift.
+**Was bedeuten die Begriffe?** erklärt Reserve, Abendziel, Morgenpuffer und Risikostufe mit dem
+Wert, der gerade gilt. Der Plan ist ein Plan, kein Schaltbefehl: Jedes Gerät folgt weiterhin seinem
 eigenen Betriebsmodus.
 
 ## 2. Prognosen
@@ -280,7 +282,9 @@ gelernte Fehler bestimmt die Größe der Puffer: mehr Unsicherheit, größerer P
   bis zu deinem maximalen Ladestand. Er liegt nie unter deinem eigenen Ziel.
   Es entscheidet nur, ob der Akku oder die Verbraucher den **Überschuss** bekommen. Ob Energie
   zurückgehalten oder gekauft wird, ist eine Frage des Preises, und bei einem Festpreis versorgt der
-  Akku einfach das Haus. Ausnahme: die Strategie „möglichst voll halten“.
+  Akku einfach das Haus. Ausnahme: die Strategie „möglichst voll halten“. Reicht die Sonne nicht
+  für das Abendziel, sagt der Plan das in einem Satz und zeichnet den Stand ein, der erreichbar
+  ist. Das ist keine Warnung: Du musst nichts tun.
 - **Dein Ziel.** Das Ziel **Batterie zu einer Uhrzeit auf einen Ziel-Ladestand bringen**
   (Schritt 8) ist eine **Untergrenze**: Der Plan hält den Akku zu dieser Zeit mindestens auf diesem
   Ladestand, und der Echtzeit-Regler hält den Akku vorn, solange er darunter liegt. Der Plan kann
@@ -749,9 +753,10 @@ eröffne ein Issue mit deinen Messwerten.
 - **„Der Ladestand des Akkus ist unbekannt: Der Akku bleibt aus dem Plan“**, **„Keine
   Solarprognose“**, **„Noch keine Lastprognose“.** Behebe die Entität oder ergänze eine
   Prognosequelle (Schritt 4); der Plan nennt jede fehlende Eingabe.
-- **Ein Ziel „ist nicht erreichbar“.** Der Plan sagt „Das Abendziel von 70 % um 18:00 ist nicht
-  erreichbar: Der Plan erwartet 55 %“: Der Tag bietet auf deiner Risikostufe zu wenig Energie, oder
-  deine Grenzen (maximale Ladeleistung, Anschlussgrenze) sind zu eng.
+- **Dein Ziel „ist nicht erreichbar“.** Der Plan sagt „Dein Ziel von 70 % um 18:00 ist nicht
+  erreichbar: Der Plan erwartet 55 %“ und nennt den Grund: Die Sonne reicht nicht, und das Laden aus
+  dem Netz ist aus oder durch Preis, Zeiten oder Leistung begrenzt. Senke das Ziel oder erlaube
+  Netzladen. Nur ein Ziel, das du selbst gesetzt hast, wird so gemeldet.
 - **Die Akku-Karte sagt „Pausiert: …“.** Die Akkusteuerung ist aus einem Grund pausiert (eingefrorener
   Wert, veraltete Eingaben, eine unvollständige Rückgabe, drei fehlgeschlagene Schreibvorgänge). Der
   Grund nennt es; sie läuft weiter, sobald die Werte wieder plausibel sind.

@@ -8,7 +8,8 @@ from datetime import timedelta
 
 import pytest
 
-from suncore.core.battery import BatteryStrategy, RiskLevel
+from suncore.core.battery import BatteryStrategy, GridChargePolicy, RiskLevel
+from suncore.core.config import BatteryTarget, GoalsConfig
 from suncore.core.control import BandPreference
 from suncore.planner import reasons as rk
 from suncore.planner.heuristic import heuristic_schedule
@@ -370,3 +371,38 @@ def test_pv_charging_is_not_postponed_without_a_reason() -> None:
     first_surplus = next(t for t in range(inputs.n) if econ_surplus(inputs, t) > 100)
     first_charge = next(t for t in range(inputs.n) if result.schedule.pv_charge_w[t] > EPS)
     assert first_charge == first_surplus
+
+
+def test_an_evening_target_the_sun_cannot_reach_is_one_sentence_and_no_warning() -> None:
+    """Winter day (Phase 8, 4.4): no "not reachable" for a target SunCore derived by itself."""
+    s = situation("two_poor_days")
+    inputs = situation_inputs(replace(s, day_factors=(0.0, 0.0, 0.0)))
+    result = run(inputs)
+    evening = next(g for g in inputs.goals if g.kind == "evening_target")
+    assert evening.reason.key == rk.EVENING_LIMITED
+    assert evening.reason.args["level"] == "none"
+    keys = {r.key for i in result.plan.intervals for r in i.reasons}
+    assert rk.EVENING_LIMITED in keys
+    assert not keys & {rk.TARGET_SHORTFALL, rk.SHORTFALL_CAUSE, rk.EVENING_TARGET}
+
+
+@pytest.mark.parametrize(
+    ("policy", "cause"),
+    [
+        (GridChargePolicy(), "grid_off"),
+        (GridChargePolicy(enabled=True, max_price=-1.0), "limits"),
+    ],
+)
+def test_a_target_the_user_set_says_why_it_is_out_of_reach(
+    policy: GridChargePolicy, cause: str
+) -> None:
+    s = replace(
+        situation("two_poor_days"),
+        day_factors=(0.0, 0.0, 0.0),
+        grid_charge=policy,
+        goals=GoalsConfig(battery_target=BatteryTarget(soc_pct=90, time="18:00")),
+    )
+    result = run(situation_inputs(s))
+    reasons = [r for i in result.plan.intervals for r in i.reasons]
+    assert any(r.key == rk.TARGET_SHORTFALL and r.args["goal"] == "user_target" for r in reasons)
+    assert {r.args["cause"] for r in reasons if r.key == rk.SHORTFALL_CAUSE} == {cause}

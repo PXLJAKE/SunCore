@@ -99,7 +99,7 @@
   );
   const lanes: GanttLane[] = $derived(buildLanes(intervals, measured));
   const compared = $derived(store.compare ? compareSeries(data, store.compare) : null);
-  const lines = $derived(targetLines(plan.risk));
+  const lines = $derived(targetLines(plan.risk, intervals));
   const marker = $derived.by(() => {
     if (target.kind !== 'at') return null;
     const snap = store.snapshot;
