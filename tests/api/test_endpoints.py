@@ -52,7 +52,13 @@ async def test_health_stays_200_while_ha_is_away(services: FakeServices, ha_stat
 async def test_info(services: FakeServices) -> None:
     async with client_for(create_app(services)) as client:
         r = await client.get("/api/v1/info")
-    assert r.json() == {"version": "9.9.9", "demo": False, "lab": False, "mode": "shadow"}
+    assert r.json() == {
+        "version": "9.9.9",
+        "demo": False,
+        "lab": False,
+        "lab_running": False,
+        "mode": "shadow",
+    }
 
 
 async def test_site_roundtrip(services: FakeServices) -> None:

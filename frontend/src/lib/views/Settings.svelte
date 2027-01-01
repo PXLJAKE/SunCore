@@ -56,7 +56,7 @@
     {
       id: 'labs',
       icon: 'flask',
-      title: 'settings.page.labs',
+      title: 'settings.page.labs.title',
       description: 'settings.page.labs.description',
     },
     {
@@ -78,6 +78,20 @@
     advanced: AdvancedPage,
   };
 
+  /** The lab shows only what means something there: its sensors and devices are made up. The
+   * real SunCore has just the switch, under *Advanced*. */
+  const LAB_PAGES: readonly SettingsPage[] = ['labs', 'goals', 'advanced'];
+  const inLab = $derived(app.info?.lab ?? false);
+  const pages = $derived(
+    inLab
+      ? LAB_PAGES.map((id) => PAGES.find((p) => p.id === id)!)
+      : PAGES.filter((p) => p.id !== 'labs'),
+  );
+  // An old link to the page that is now in the lab.
+  $effect(() => {
+    if (app.info && !inLab && router.page === 'labs') router.replace(settingsHash('advanced'));
+  });
+
   const WIDE = '(min-width: 1024px)';
   let wide = $state(typeof window !== 'undefined' && !!window.matchMedia?.(WIDE).matches);
 
@@ -95,8 +109,8 @@
     return () => media?.removeEventListener('change', onChange);
   });
 
-  /** The page in the pane: the one in the URL, on desktop "Your system" for the index. */
-  const page = $derived<SettingsPage | null>(router.page ?? (wide ? 'system' : null));
+  /** The page in the pane: the one in the URL, on desktop the first one for the index. */
+  const page = $derived<SettingsPage | null>(router.page ?? (wide ? pages[0]!.id : null));
   const def = $derived(PAGES.find((p) => p.id === page) ?? null);
   const View = $derived(page ? VIEWS[page] : null);
   /** Phones and tablets show either the index or one page. */
@@ -133,7 +147,7 @@
   {#if showIndex}
     <header class="head">
       <h2 id="{uid}-title">{t('settings.title')}</h2>
-      <p class="hint">{t('settings.intro')}</p>
+      <p class="hint">{t(inLab ? 'lab.settings_intro' : 'settings.intro')}</p>
     </header>
   {:else}
     <!-- A page on its own: the view title is the way back to the index. -->
@@ -169,7 +183,7 @@
     {#if showIndex}
       <nav class="index" aria-label={t('settings.index_label')} data-testid="settings-index">
         <ul class="card">
-          {#each PAGES.filter((p) => p.id !== 'labs' || !app.info?.lab) as p (p.id)}
+          {#each pages as p (p.id)}
             <li>
               <a
                 href={settingsHash(p.id)}

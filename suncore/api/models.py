@@ -99,6 +99,8 @@ class InfoOut(_Model):
     demo: bool
     lab: bool
     """The lab (ADR-0030): a simulation on live values, the UI shows it on every page."""
+    lab_running: bool
+    """A lab runs next to this SunCore: the navigation gets an entry for it."""
     mode: Literal["shadow", "assisted", "automatic"]
 
 

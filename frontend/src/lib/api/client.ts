@@ -269,12 +269,16 @@ export const verificationApi = {
   abort: () => verificationCommand(`${API_PREFIX}inverter/verification/abort`),
 };
 
-/** Labs (ADR-0030): a second SunCore with a made-up battery on the real values. */
-export const labApi = {
-  get: () => request<Lab>(`${API_PREFIX}lab`),
-  start: (settings: LabSettings) => send<Lab>('PUT', `${API_PREFIX}lab`, settings),
-  stop: () => send<Lab>('POST', `${API_PREFIX}lab/stop`),
-  reset: () => send<Lab>('POST', `${API_PREFIX}lab/reset`),
+/** Labs (ADR-0030): a second SunCore with a made-up battery on the real values. The real SunCore
+ * answers, one path up when asked from inside the lab. */
+export const labApi = (inLab: boolean) => {
+  const path = `${inLab ? '../' : ''}${API_PREFIX}lab`;
+  return {
+    get: () => request<Lab>(path),
+    start: (settings: LabSettings) => send<Lab>('PUT', path, settings),
+    stop: () => send<Lab>('POST', `${path}/stop`),
+    reset: () => send<Lab>('POST', `${path}/reset`),
+  };
 };
 
 export const controlApi = {

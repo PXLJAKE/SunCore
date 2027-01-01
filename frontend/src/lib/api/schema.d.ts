@@ -4471,6 +4471,8 @@ export interface components {
             demo: boolean;
             /** Lab */
             lab: boolean;
+            /** Lab Running */
+            lab_running: boolean;
             /**
              * Mode
              * @enum {string}

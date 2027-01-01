@@ -247,6 +247,7 @@ def _register_http(app: FastAPI, services: Services) -> None:
                 "version": services.version,
                 "demo": services.demo,
                 "lab": services.is_lab,
+                "lab_running": services.lab is not None and services.lab.services is not None,
                 "mode": services.mode,
             }
         )

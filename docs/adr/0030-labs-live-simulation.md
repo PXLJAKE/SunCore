@@ -37,9 +37,12 @@ Option 3.
 4. **Own data.** `<data>/lab/` holds the lab's databases. The start copies region, tariff,
    forecast, goals, expert values and 28 days of house load and PV. "Start over" deletes the folder.
    The lab runs in automatic mode at once, because nothing real hangs on it.
-5. **The user interface is the same.** The lab is the whole SunCore under `lab/`, with a banner on
-   every page. The page "Labs" in the settings starts, stops and resets it, sets battery size and
-   loads, and compares the cost of both. The lab has no emergency stop button: it would stop
+5. **The user interface is the same.** The lab is the whole SunCore under `lab/`, with a
+   coloured bar that stays at the top of every page. The switch is under *Settings > Advanced*;
+   while the lab runs, the main navigation has an entry for it. Battery size, loads, tariff, goals,
+   comparison and reset are set inside the lab only, so the real settings and the made-up ones
+   never stand side by side (changed 2027-01-01 on the maintainer's wish). New settings for the
+   plant keep what was set in the lab before. The lab has no emergency stop button: it would stop
    nothing real.
 6. **Missing values.** While PV or house load are unknown the lab's site sensors are `unavailable`
    and its battery stands still, like the real control would pause.
