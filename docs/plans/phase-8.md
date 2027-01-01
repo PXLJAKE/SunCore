@@ -171,6 +171,15 @@ Goal: missing prices are visible at once, and SunCore can read the source that w
 | 3.3 | Detect slow sensors: read the update period from the HA history (300 s here) and set it as the cadence; a hint in the wizard | `app/cadence.py`, device step | cadence 300 s without manual work |
 | 3.4 | Check which climate entity the four devices use today and switch where needed (with the maintainer, not automatically) | the maintainer's configuration | list in the PR |
 
+### Package 3 as built (PR 8-G)
+
+- 3.1: the editor already warned when a unit is configured twice through two integrations
+  (`seemsConfiguredAlready`); nothing proposes devices by itself, so there is no list to shorten.
+- 3.2: the device name of the control entity, made unique, until the user types a name.
+- 3.3: the preset of 300 s for LG units exists (`SLOW_POWER_SENSOR`). Reading the period from the
+  history is not built: no second slow integration is known.
+- 3.4: open, needs a look at the maintainer's configuration.
+
 ## 4. Package 4 – A plan view one understands
 
 "Next planned action" shows the first plan interval with whatever reason it has, also when the

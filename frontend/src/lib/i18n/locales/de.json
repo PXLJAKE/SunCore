@@ -341,6 +341,7 @@
   "device.kind.water_heater": "Warmwasserbereiter",
   "device.min_pause": "Mindestpause",
   "device.min_run": "Mindestlaufzeit",
+  "device.use_ha_name": "Name aus Home Assistant übernehmen: {name}",
   "device.name": "Name",
   "device.new": "Neues Gerät: {template}",
   "device.nominal": "Nennleistung",

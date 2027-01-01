@@ -51,6 +51,11 @@ Asked for before any device leaves shadow mode. No hardware was written.
   are not affected. Limits: nobody watches while SunCore stays shut down, and a charge the user starts
   in those two minutes with exactly the same power is switched off once.
 
+## Air conditioner names (PR 8-G)
+
+- A new device takes its name from Home Assistant; a stored one gets a button for it. The slow LG
+  power sensor (300 s) and the hint for a unit set up twice were there already.
+
 ## Status line and "why is nothing happening" (PR 8-F)
 
 - Now starts with one line: Home Assistant, mode or emergency stop, prices, solar forecast, paused
