@@ -212,6 +212,7 @@
   "device.switch_on_choose": "Modus wählen",
   "device.switch_on_hint": "Eine Änderung der Solltemperatur bei einem ausgeschalteten Gerät schaltet es auch ein. Erlaube das nur, wenn SunCore das Gerät starten darf.",
   "device.switch_on_mode": "Mit diesem Modus einschalten",
+  "device.use_ha_name": "Name aus Home Assistant übernehmen: {name}",
   "grid.backup": "Ersatzstrom (Inselbetrieb)",
   "grid.backup_enable": "Meine Anlage kann im Inselbetrieb laufen",
   "grid.backup_entity": "Entität für den Ersatzstrom-Zustand",

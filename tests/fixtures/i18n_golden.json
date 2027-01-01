@@ -1929,6 +1929,22 @@
  },
  {
   "lang": "en",
+  "key": "device.use_ha_name",
+  "args": {
+   "name": "abc"
+  },
+  "expected": "Use the name from Home Assistant: abc"
+ },
+ {
+  "lang": "en",
+  "key": "device.use_ha_name",
+  "args": {
+   "name": 42
+  },
+  "expected": "Use the name from Home Assistant: 42"
+ },
+ {
+  "lang": "en",
   "key": "grid.backup",
   "args": {},
   "expected": "Backup power (island)"
@@ -11530,6 +11546,22 @@
   "key": "device.switch_on_mode",
   "args": {},
   "expected": "Mit diesem Modus einschalten"
+ },
+ {
+  "lang": "de",
+  "key": "device.use_ha_name",
+  "args": {
+   "name": "abc"
+  },
+  "expected": "Name aus Home Assistant übernehmen: abc"
+ },
+ {
+  "lang": "de",
+  "key": "device.use_ha_name",
+  "args": {
+   "name": 42
+  },
+  "expected": "Name aus Home Assistant übernehmen: 42"
  },
  {
   "lang": "de",

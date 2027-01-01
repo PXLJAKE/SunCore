@@ -23,6 +23,7 @@
     THERMAL_KINDS,
     needsBehaviourConfirmation,
     programPeakW,
+    uniqueName,
     validateDeviceForm,
     type DeviceForm,
     type DeviceFormError,
@@ -125,11 +126,24 @@
     if (form.deviceIds[role] !== id) form.deviceIds[role] = id;
     const name = c?.device_name ?? null;
     if (form.deviceNames[role] !== name) form.deviceNames[role] = name;
+    // A new device gets its Home Assistant name until the user types one.
+    if (role === controlRole && name && form.id === null && !nameTouched) form.name = haName(name);
   }
+
+  let nameTouched = $state(false);
+  const haName = (name: string): string =>
+    uniqueName(
+      name.slice(0, 80),
+      others.filter((d) => d.id !== form.id).map((d) => d.name),
+    );
 
   // Ranking hint for roles of another device (a power sensor of a second integration): the
   // device name of the control entity. Roles bound by `same_device_as` already follow its device.
   const controlRole = $derived(controlRoleOf(form.control));
+  const offeredName = $derived.by(() => {
+    const name = form.deviceNames[controlRole];
+    return name && haName(name) !== form.name ? haName(name) : null;
+  });
   const hintName = (role: string, spec: DeviceTemplate['roles'][string]): string | undefined =>
     spec.same_device_as === null && role !== controlRole
       ? (form.deviceNames[controlRole] ?? undefined)
@@ -210,7 +224,23 @@
 
   <div class="field">
     <label for="{uid}-name">{t('device.name')}</label>
-    <input id="{uid}-name" class="input" bind:value={form.name} autocomplete="off" maxlength="80" />
+    <input
+      id="{uid}-name"
+      class="input"
+      bind:value={form.name}
+      oninput={() => (nameTouched = true)}
+      autocomplete="off"
+      maxlength="80"
+    />
+    {#if offeredName}
+      <button
+        type="button"
+        class="btn small secondary"
+        data-testid="use-ha-name"
+        onclick={() => (form.name = offeredName)}
+        >{t('device.use_ha_name', { name: offeredName })}</button
+      >
+    {/if}
     <FieldIssues issues={at('name')} id="{uid}-name-err" />
   </div>
 

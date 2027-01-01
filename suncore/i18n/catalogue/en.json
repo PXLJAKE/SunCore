@@ -212,6 +212,7 @@
   "device.switch_on_choose": "Choose a mode",
   "device.switch_on_hint": "A set-point change on a unit that is off also switches it on. Allow this only if you want SunCore to start the unit.",
   "device.switch_on_mode": "Switch on with this mode",
+  "device.use_ha_name": "Use the name from Home Assistant: {name}",
   "grid.backup": "Backup power (island)",
   "grid.backup_enable": "My system can run as an island",
   "grid.backup_entity": "Backup state entity",

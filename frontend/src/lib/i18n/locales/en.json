@@ -341,6 +341,7 @@
   "device.kind.water_heater": "Water heater",
   "device.min_pause": "Minimum pause",
   "device.min_run": "Minimum run time",
+  "device.use_ha_name": "Use the name from Home Assistant: {name}",
   "device.name": "Name",
   "device.new": "New device: {template}",
   "device.nominal": "Nominal power",
