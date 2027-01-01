@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-import { cleanup, render, screen, within } from '@testing-library/svelte';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Flows, SiteControlState } from '../api/types';
+import type { Flows, HistorySummary, SiteControlState } from '../api/types';
 import { device } from '../control/fixtures';
 import { applyLanguage } from '../i18n/index.svelte';
 import EnergyNow from './EnergyNow.svelte';
@@ -97,5 +97,41 @@ describe('EnergyNow', () => {
     });
     expect(screen.getByTestId('site-deficit').className).toContain('bad');
     expect(screen.queryByTestId('site-explain')).toBeNull();
+  });
+
+  it('names the price of a kWh, and what it earns while feeding in', () => {
+    const price = { start: '', import_price: 0.3441, export_price: 0.0727 };
+    const { rerender } = render(EnergyNow, {
+      props: { flows: flows({ grid_w: q(1330) }), hasBattery: true, price, currency: 'EUR' },
+    });
+    expect(screen.getByTestId('grid-price').textContent).toBe('€0.3441 per kWh');
+    void rerender({ flows: flows({ grid_w: q(-500) }) });
+    return waitFor(() =>
+      expect(screen.getByTestId('grid-price').textContent).toBe('You get €0.0727 per kWh'),
+    );
+  });
+
+  it('shows today below the surplus, and no battery rows without a battery', async () => {
+    const day = {
+      days_with_data: 1,
+      energy: {
+        pv_wh: 5200,
+        house_wh: 28000,
+        import_wh: 20000,
+        export_wh: 300,
+        charge_wh: 0,
+        discharge_wh: 2500,
+      },
+      cost: { currency: 'EUR', savings_total: 1.234, export_revenue: null },
+    } as HistorySummary;
+    const { rerender } = render(EnergyNow, {
+      props: { flows: flows(), hasBattery: true, site: site(), day },
+    });
+    expect((await screen.findByTestId('today-house')).textContent).toMatch(/Consumption\s*28.kWh/);
+    expect(screen.getByTestId('today-savings').textContent).toMatch(/1\.23.EUR/);
+    expect(screen.getByTestId('today-revenue').textContent).toContain('–');
+    expect(screen.getByTestId('today-discharge').textContent).toMatch(/2\.5.kWh/);
+    await rerender({ hasBattery: false });
+    expect(screen.queryByTestId('today-discharge')).toBeNull();
   });
 });

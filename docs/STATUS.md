@@ -51,6 +51,16 @@ Asked for before any device leaves shadow mode. No hardware was written.
   are not affected. Limits: nobody watches while SunCore stays shut down, and a charge the user starts
   in those two minutes with exactly the same power is switched off once.
 
+## "Energy now" card and plan chart (one PR)
+
+- "Energy now" shows the price of the current quarter hour under the grid value (feed-in price while
+  exporting) and today's energy and money from `GET /api/v1/history/summary?period=day`, polled by
+  `frontend/src/lib/stores/today.svelte.ts`. "Deficit" is now "Devices beyond the surplus": the value
+  only ever counted what controlled devices cause, so 0 W next to a house that imports was right.
+- Plan chart: one panel per topic with its own legend, measured values strong left of now, plan
+  strong right of it, tooltip as a table (`plan/tooltip.ts`, `PlanTooltip.svelte`).
+- Fixed: step lines held each value one interval too early (ECharts `step: 'start'`).
+
 ## Learned battery values and live floors (ADR-0027, one PR)
 
 - Every night `analysis/battery_learn.py` learns capacity and efficiency from the last 60 days;

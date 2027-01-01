@@ -19,12 +19,13 @@ Alle 5 Sekunden (App-Option `controller_interval_s`) macht der Regler dieselben 
    gesteuerten Geräte gerade aufnehmen. 100 W bleiben unverteilt (Messrauschen, kleine
    Verbraucher), und was die Geräte schon belegen, wird abgezogen. Der Rest ist der **freie
    Überschuss**, den du in der Karte **Überschuss** der Ansicht **Jetzt** siehst, neben
-   **Defizit** und **Läuft mit Überschuss**. Im Schatten- oder assistierten Modus zählt ein Gerät
-   so, als liefe es (der Regler nimmt seine geplante Stufe an); deshalb zeigt die Karte zusätzlich
-   **Würde laufen (nicht geschaltet)**: Diese Leistung wird **nicht** wirklich bezogen, und der
-   freie Überschuss zeigt, was übrig bliebe. Vergleiche die Karte **Überschuss** mit Home
-   Assistant anhand von **Läuft mit Überschuss**; eine Gerätekarte sagt im selben Fall
-   **Würde mit … laufen, nicht geschaltet**.
+   **Geräte ohne Überschuss** (Netzbezug oder Akkuentladung, die erst durch gesteuerte Geräte
+   entsteht; der übrige Verbrauch des Hauses zählt hier nicht) und **Läuft mit Überschuss**.
+   Im Schatten- oder assistierten Modus zählt ein Gerät so, als liefe es (der Regler nimmt seine
+   geplante Stufe an); deshalb zeigt die Karte zusätzlich **Würde laufen (nicht geschaltet)**:
+   Diese Leistung wird **nicht** wirklich bezogen, und der freie Überschuss zeigt, was
+   übrig bliebe. Vergleiche die Karte **Überschuss** mit Home Assistant anhand von **Läuft mit
+   Überschuss**; eine Gerätekarte sagt im selben Fall **Würde mit … laufen, nicht geschaltet**.
 2. **Glättung gegen Wolkenflackern.** Der verfügbare Wert ist der Median der letzten
    60 Sekunden, eine einzelne Wolkenkante bewegt ihn also nicht. Die Streuung der Werte in
    diesem Fenster zählt als Unsicherheit: Flackert die Sonne, wird das Band breiter, und

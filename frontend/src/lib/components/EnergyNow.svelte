@@ -1,6 +1,13 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-  import type { DeviceControlState, Flows, FlowValue, SiteControlState } from '../api/types';
+  import type {
+    DeviceControlState,
+    Flows,
+    FlowValue,
+    HistorySummary,
+    PriceReport,
+    SiteControlState,
+  } from '../api/types';
   import { allocationSplit, qualityKey } from '../control/present';
   import {
     activityOf,
@@ -14,7 +21,7 @@
     type Direction,
     type NodeId,
   } from '../flow';
-  import { t, tPercent, tPower, type MessageKey } from '../i18n/index.svelte';
+  import { t, tNumber, tPercent, tPower, type MessageKey } from '../i18n/index.svelte';
   import Disclosure from '../ui/Disclosure.svelte';
   import Icon from '../ui/Icon.svelte';
   import type { IconName } from '../ui/icons';
@@ -25,8 +32,21 @@
     /** Surplus of the site (null until the control state arrived). */
     site?: SiteControlState | null;
     devices?: readonly DeviceControlState[];
+    /** Price of the current quarter hour (currency per kWh). */
+    price?: PriceReport['slots'][number] | null;
+    currency?: string;
+    /** Today's figures; `null` while they are not known. */
+    day?: HistorySummary | null;
   }
-  let { flows, hasBattery, site = null, devices = [] }: Props = $props();
+  let {
+    flows,
+    hasBattery,
+    site = null,
+    devices = [],
+    price = null,
+    currency = 'EUR',
+    day = null,
+  }: Props = $props();
 
   const LABEL: Record<NodeId, MessageKey> = {
     pv: 'node.pv',
@@ -89,6 +109,21 @@
     }),
   );
 
+  /** What a kWh costs now, or earns while the house feeds in. */
+  const gridPrice = $derived.by(() => {
+    if (!price || !isUsable(flowOf('grid'))) return null;
+    const exporting = directionOf(flowOf('grid')) === 'reverse';
+    const value = exporting ? price.export_price : price.import_price;
+    if (value == null) return null;
+    const text = tNumber(value, {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 4,
+    });
+    return t(exporting ? 'now.price.export' : 'now.price.import', { price: text });
+  });
+
   const soc = $derived(flows?.battery_soc_pct ?? unknown);
   const socPct = $derived(isUsable(soc) ? clampPercent(soc.value) : null);
 
@@ -150,6 +185,9 @@
           <span class="name">{t(LABEL[n.id])}</span>
           <span class="val" data-testid="flow-value">{n.value}</span>
           <span class="state">{n.state}</span>
+          {#if n.id === 'grid' && gridPrice}
+            <span class="price" data-testid="grid-price">{gridPrice}</span>
+          {/if}
           {#if n.id === 'battery'}
             <span class="soc" data-testid="flow-soc">
               {t('now.soc', { soc: socPct === null ? DASH : tPercent(socPct) })}
@@ -163,40 +201,49 @@
     </ul>
   </figure>
 
-  {#if site && split}
-    <section class="surplus" aria-labelledby="site-title" data-testid="site-summary">
-      <h4 id="site-title" class="kicker">{t('site.title')}</h4>
-      {#if siteBad}<p class="chip-tag warn" data-testid="site-quality">{t(siteBad)}</p>{/if}
-      <dl class="stats">
-        <div>
-          <dt>{t('site.free')}</dt>
-          <dd data-testid="site-free">
-            {site.free_w == null ? t('site.unknown') : tPower(Math.max(0, site.free_w))}
-          </dd>
-        </div>
-        <div>
-          <dt>{t('site.deficit')}</dt>
-          <dd data-testid="site-deficit" class:bad={site.deficit_w > 0}>
-            {tPower(site.deficit_w)}
-          </dd>
-        </div>
-        <div>
-          <dt>{t('site.running')}</dt>
-          <dd data-testid="site-running">{tPower(split.running)}</dd>
-        </div>
-        {#if split.wouldRun > 0}
-          <div>
-            <dt>{t('site.would_run')}</dt>
-            <dd data-testid="site-would-run">{tPower(split.wouldRun)}</dd>
-          </div>
-        {/if}
-      </dl>
-      {#if split.wouldRun > 0}
-        <Disclosure summary={t('site.explain')} testid="site-explain">
-          <p class="hint">{t('site.would_run_hint')}</p>
-        </Disclosure>
+  {#if (site && split) || day}
+    <div class="side">
+      {#if site && split}
+        <section class="surplus" aria-labelledby="site-title" data-testid="site-summary">
+          <h4 id="site-title" class="kicker">{t('site.title')}</h4>
+          {#if siteBad}<p class="chip-tag warn" data-testid="site-quality">{t(siteBad)}</p>{/if}
+          <dl class="stats">
+            <div>
+              <dt>{t('site.free')}</dt>
+              <dd data-testid="site-free">
+                {site.free_w == null ? t('site.unknown') : tPower(Math.max(0, site.free_w))}
+              </dd>
+            </div>
+            <div>
+              <dt>{t('site.deficit')}</dt>
+              <dd data-testid="site-deficit" class:bad={site.deficit_w > 0}>
+                {tPower(site.deficit_w)}
+              </dd>
+            </div>
+            <div>
+              <dt>{t('site.running')}</dt>
+              <dd data-testid="site-running">{tPower(split.running)}</dd>
+            </div>
+            {#if split.wouldRun > 0}
+              <div>
+                <dt>{t('site.would_run')}</dt>
+                <dd data-testid="site-would-run">{tPower(split.wouldRun)}</dd>
+              </div>
+            {/if}
+          </dl>
+          {#if split.wouldRun > 0}
+            <Disclosure summary={t('site.explain')} testid="site-explain">
+              <p class="hint">{t('site.would_run_hint')}</p>
+            </Disclosure>
+          {/if}
+        </section>
       {/if}
-    </section>
+      {#if day && day.days_with_data > 0}
+        {#await import('./TodayFigures.svelte') then { default: TodayFigures }}
+          <TodayFigures {day} {hasBattery} />
+        {/await}
+      {/if}
+    </div>
   {/if}
 </section>
 
@@ -392,22 +439,36 @@
   }
 
   /* --- surplus ------------------------------------------------------------------------- */
-  .surplus {
+  .side {
     display: grid;
-    gap: var(--sc-space-2);
+    gap: var(--sc-space-5);
     align-content: start;
     min-width: 0;
     padding-top: var(--sc-space-4);
     border-top: 1px solid var(--sc-outline);
+  }
+  .surplus {
+    display: grid;
+    gap: var(--sc-space-2);
+    min-width: 0;
+  }
+  .price {
+    font-size: var(--sc-font-xs);
+    color: var(--sc-text);
+    font-variant-numeric: tabular-nums;
   }
   .surplus > .chip-tag {
     justify-self: start;
   }
   .stats {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--sc-space-2) var(--sc-space-4);
     margin: 0;
+  }
+  .stats > div {
+    display: grid;
+    align-content: space-between;
   }
   dt {
     font-size: var(--sc-font-xs);
@@ -432,29 +493,26 @@
     }
     .name,
     .state,
+    .price,
     .soc {
       font-size: var(--sc-font-sm);
     }
   }
   @media (min-width: 1024px) {
     .hero {
-      grid-template-columns: minmax(0, 3fr) minmax(15rem, 2fr);
+      grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr);
       grid-template-rows: auto 1fr;
       column-gap: var(--sc-space-6);
     }
     .hero > .kicker {
       grid-column: 1 / -1;
     }
-    .surplus {
+    .side {
       padding: 0 0 0 var(--sc-space-6);
       border-top: 0;
       border-inline-start: 1px solid var(--sc-outline);
       align-self: stretch;
       align-content: center;
-    }
-    .stats {
-      grid-template-columns: 1fr 1fr;
-      row-gap: var(--sc-space-4);
     }
     dd {
       font-size: var(--sc-font-lg);

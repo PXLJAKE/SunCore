@@ -30,26 +30,31 @@ export interface ChartColors {
 
 /** Everything the chart says, already translated and formatted for the active locale. */
 export interface ChartLabels {
+  /** Headings of the panels, top to bottom. */
+  panelPower: string;
+  panelFlows: string;
+  panelSoc: string;
+  panelPrice: string;
   pvBand: string;
-  pvP50: string;
-  load: string;
+  pv: string;
+  /** The whole house: base load and devices. */
+  house: string;
   devices: string;
-  batteryPower: string;
   gridImport: string;
   gridExport: string;
+  charge: string;
+  discharge: string;
   soc: string;
   importPrice: string;
   exportPrice: string;
   morningBuffer: (pct: number) => string;
   eveningTarget: (pct: number) => string;
   now: string;
+  /** Names of the two sides of the now line. */
+  measured: string;
+  planned: string;
   /** The marker of a decision (`#/plan?at=`). */
   decision: string;
-  actualPv: string;
-  actualHouse: string;
-  actualGrid: string;
-  actualBattery: string;
-  actualSoc: string;
   comparedSoc: string;
   comparedBattery: string;
   /** Name of a Gantt lane (a device name, or the battery). */
@@ -72,7 +77,7 @@ export interface ChartInput {
   compact: boolean;
   /** The time axis; defaults to the span of the plan data. */
   window?: TimeWindow;
-  /** What was measured; drawn as wide, faint lines under the planned ones. */
+  /** What was measured: the strong lines of the past, with the plan thin and dashed beside it. */
   actual?: ActualData | null;
   lanes?: readonly GanttLane[];
   /** Plan B of a comparison. */
@@ -96,42 +101,70 @@ export function withAlpha(color: string, alpha: number): string {
 
 type Point = [number, number | null];
 
-const points = (start: readonly number[], values: readonly (number | null)[]): Point[] =>
-  start.map((ms, i) => [ms, values[i] ?? null]);
+/** Values as steps: every interval holds its value from its start to its end. */
+export function stepPoints(
+  start: readonly number[],
+  endMs: number,
+  values: readonly (number | null | undefined)[],
+): Point[] {
+  const out: Point[] = [];
+  start.forEach((ms, i) => {
+    const v = values[i] ?? null;
+    const end = start[i + 1] ?? endMs;
+    out.push([ms, v]);
+    // One millisecond short, so the pointer near the end still finds this interval.
+    if (v !== null && end - 1 > ms) out.push([end - 1, v]);
+  });
+  if (start.length > 0) out.push([endMs, null]);
+  return out;
+}
 
 /** Height of one Gantt lane: its name, the planned bar and the measured bar. */
 export const LANE_HEIGHT = 48;
-const GAP = 24;
-const SOC_H = 90;
-const PRICE_H = 80;
+const GAP = 16;
+const HEADING = 22;
+const LEGEND_ROW = 24;
+/** Height of the plots: power, grid and battery, state of charge, price. */
+const PLOTS = [170, 150, 90, 80] as const;
 
-/** Rows the legend needs for `entries` names (the canvas wraps it by width). */
-const legendRows = (entries: number, compact: boolean): number =>
-  Math.ceil(entries / (compact ? 2 : 5));
+interface Panel {
+  top: number;
+  height: number;
+  /** Top of the panel's own legend. */
+  legendTop: number;
+}
 
 interface Layout {
-  gridTop: number;
-  mainH: number;
-  ganttH: number;
+  panels: Panel[];
   total: number;
 }
 
-function layout(compact: boolean, entries: number, laneCount: number): Layout {
-  const gridTop = 10 + legendRows(entries, compact) * 28 + 12;
-  const mainH = compact ? 190 : 230;
-  const ganttH = laneCount > 0 ? laneCount * LANE_HEIGHT + 6 : 0;
-  const panels = mainH + GAP + SOC_H + GAP + PRICE_H + (ganttH > 0 ? GAP + ganttH : 0);
-  return { gridTop, mainH, ganttH, total: gridTop + panels + 28 };
+/** Each panel has a heading and its own legend, right above the lines it names. */
+function layout(compact: boolean, compare: boolean, laneCount: number): Layout {
+  const names = legendSizes(compare);
+  const panels: Panel[] = [];
+  let y = 0;
+  PLOTS.forEach((height, i) => {
+    const legendTop = y + HEADING;
+    const top = legendTop + Math.ceil(names[i]! / (compact ? 2 : 5)) * LEGEND_ROW + 10;
+    panels.push({ top, height, legendTop });
+    y = top + height + GAP;
+  });
+  if (laneCount > 0) {
+    const height = laneCount * LANE_HEIGHT + 6;
+    panels.push({ top: y, height, legendTop: y });
+    y += height + GAP;
+  }
+  return { panels, total: y - GAP + 28 };
 }
+
+/** Number of names in the legend of each panel. */
+const legendSizes = (compare: boolean): number[] => [4, compare ? 5 : 4, compare ? 2 : 0, 2];
 
 /** Height of the chart container in px for the layout above. */
-export function chartHeight(compact: boolean, entries = 10, laneCount = 0): number {
-  return layout(compact, entries, laneCount).total;
+export function chartHeight(compact: boolean, compare = false, laneCount = 0): number {
+  return layout(compact, compare, laneCount).total;
 }
-
-/** Number of legend names for the given extras (the container height depends on it). */
-export const legendCount = (actual: boolean, compare: boolean): number =>
-  10 + (actual ? 5 : 0) + (compare ? 2 : 0);
 
 /** Fill colour of a segment kind (planned ones are drawn outlined and lighter). */
 export function segColor(c: ChartColors, kind: SegKind): string {
@@ -220,54 +253,14 @@ export function buildOption(input: ChartInput): EChartsCoreOption {
   const lanes = input.lanes ?? [];
   const compare = input.compare ?? null;
   const marker = input.marker ?? null;
-  // A step line needs a closing point at the end of the last interval.
-  const closed = (values: readonly (number | null)[]): Point[] => {
-    const pts = points(start, values);
-    if (start.length > 0) pts.push([data.endMs, values[values.length - 1] ?? null]);
-    return pts;
-  };
-  const band: Point[] = points(
-    start,
-    data.pvP10.map((lo, i) => {
-      const hi = data.pvP90[i];
-      return lo != null && hi != null ? Math.max(0, hi - lo) : null;
-    }),
-  );
-  const actualClosed = (values: readonly (number | null)[]): Point[] => {
-    if (!actual) return [];
-    const pts = points(actual.times, values);
-    const end = (actual.times.at(-1) ?? 0) + actual.stepMs;
-    if (pts.length > 0) pts.push([end, null]);
-    return pts;
-  };
-  const axisLabel = { color: c.textSecondary, fontSize: 11, hideOverlap: true };
+  const lay = layout(compact, compare !== null, lanes.length);
+  const right = compact ? 12 : 24;
+  const lastGrid = lay.panels.length - 1;
+  const actualEnd = actual ? (actual.times.at(-1) ?? 0) + actual.stepMs : 0;
+  /** First interval whose plan is not yet covered by measurements. */
+  const split = actual ? splitIndex(start, Math.min(nowMs, actualEnd)) : 0;
 
-  const legend = [
-    l.pvBand,
-    l.pvP50,
-    l.load,
-    l.devices,
-    l.batteryPower,
-    l.gridImport,
-    l.gridExport,
-    l.soc,
-    l.importPrice,
-    l.exportPrice,
-    ...(actual ? [l.actualPv, l.actualHouse, l.actualGrid, l.actualBattery, l.actualSoc] : []),
-    ...(compare ? [l.comparedSoc, l.comparedBattery] : []),
-  ];
-  const lay = layout(compact, legend.length, lanes.length);
-  const right = compact ? 12 : 56;
-  const socTop = lay.gridTop + lay.mainH + GAP;
-  const priceTop = socTop + SOC_H + GAP;
-  const ganttTop = priceTop + PRICE_H + GAP;
-  const grids = [
-    { left: 52, right, top: lay.gridTop, height: lay.mainH },
-    { left: 52, right, top: socTop, height: SOC_H },
-    { left: 52, right, top: priceTop, height: PRICE_H },
-    ...(lanes.length > 0 ? [{ left: 52, right, top: ganttTop, height: lay.ganttH }] : []),
-  ];
-  const lastGrid = grids.length - 1;
+  const axisLabel = { color: c.textSecondary, fontSize: 11, hideOverlap: true };
   const xAxis = (gridIndex: number) => ({
     type: 'time' as const,
     gridIndex,
@@ -283,64 +276,234 @@ export function buildOption(input: ChartInput): EChartsCoreOption {
     },
     axisPointer: { show: true, lineStyle: { color: c.textSecondary } },
   });
-  const yAxis = (gridIndex: number, format: (v: number) => string, extra: object = {}) => ({
+  const yAxis = (
+    gridIndex: number,
+    name: string,
+    format: (v: number) => string,
+    extra: object = {},
+  ) => ({
     type: 'value' as const,
     gridIndex,
+    // The heading of the panel, above its legend.
+    name,
+    nameLocation: 'end' as const,
+    nameGap: lay.panels[gridIndex]!.top - lay.panels[gridIndex]!.legendTop + 4,
+    nameTextStyle: {
+      align: 'left' as const,
+      padding: [0, 0, 0, -48],
+      color: c.text,
+      fontSize: 13,
+      fontWeight: 600,
+    },
+    splitNumber: 4,
     axisLine: { show: false },
     axisTick: { show: false },
     axisLabel: { ...axisLabel, formatter: format },
     splitLine: { lineStyle: { color: c.divider, opacity: 0.5 } },
     ...extra,
   });
+  const legend = (panel: number, names: string[]) => ({
+    top: lay.panels[panel]!.legendTop,
+    left: 0,
+    itemWidth: 14,
+    itemHeight: 8,
+    itemGap: 12,
+    textStyle: { color: c.text, fontSize: 12 },
+    inactiveColor: c.textSecondary,
+    data: names,
+  });
+
   const nowInside = nowMs >= win.fromMs && nowMs <= win.toMs;
-  const nowLine = {
+  const pastEnd = Math.min(nowMs, win.toMs);
+  const width = win.toMs - win.fromMs;
+  const sideLabel = (text: string, show: boolean, position: string, dx: number) => ({
+    show,
+    formatter: text,
+    position,
+    // Above the plot, on both sides of the word at the now line.
+    offset: [dx, -19],
+    color: c.textSecondary,
+    fontSize: 11,
+    fontWeight: 600,
+  });
+  /** The now line, the shaded past and the marked decision, in every panel. */
+  const marks = lay.panels.map((_, i) => ({
+    name: `marks-${i}`,
+    type: 'line',
+    xAxisIndex: i,
+    yAxisIndex: i,
+    data: [],
     silent: true,
-    symbol: 'none',
-    animation: false,
-    lineStyle: { color: c.now, type: 'solid' as const, width: 1 },
-    label: {
-      show: true,
-      formatter: l.now,
-      color: c.textSecondary,
-      fontSize: 11,
-      position: 'insideStartTop' as const,
-    },
-    data: [
-      ...(nowInside ? [{ xAxis: nowMs }] : []),
-      ...(marker
-        ? [
-            {
-              xAxis: marker.atMs,
-              lineStyle: { color: c.target, type: 'dashed' as const, width: 2 },
-              label: {
-                show: true,
-                formatter: l.decision,
-                color: c.text,
-                fontSize: 11,
-                position: 'insideEndTop' as const,
+    tooltip: { show: false },
+    markLine: {
+      silent: true,
+      symbol: 'none',
+      animation: false,
+      data: [
+        ...(nowInside
+          ? [
+              {
+                xAxis: nowMs,
+                lineStyle: { color: c.text, type: 'solid' as const, width: 1.5 },
+                label: {
+                  show: i === 0,
+                  formatter: l.now,
+                  color: c.text,
+                  fontSize: 11,
+                  fontWeight: 600,
+                  position: 'end' as const,
+                  distance: 1,
+                },
               },
-            },
-          ]
-        : []),
-    ],
-  };
-  const markArea = marker
-    ? {
-        silent: true,
-        itemStyle: { color: withAlpha(c.target, 0.15) },
-        data: [[{ xAxis: marker.fromMs }, { xAxis: marker.toMs }]],
-      }
-    : undefined;
-  const targetLine = (value: number | null, name: string) =>
+            ]
+          : []),
+        ...(marker
+          ? [
+              {
+                xAxis: marker.atMs,
+                lineStyle: { color: c.target, type: 'dashed' as const, width: 2 },
+                label: {
+                  show: i === 0,
+                  formatter: l.decision,
+                  color: c.text,
+                  fontSize: 11,
+                  position: 'insideEndTop' as const,
+                },
+              },
+            ]
+          : []),
+      ],
+    },
+    markArea: {
+      silent: true,
+      data: [
+        ...(actual && pastEnd > win.fromMs
+          ? [
+              [
+                {
+                  xAxis: win.fromMs,
+                  itemStyle: { color: withAlpha(c.textSecondary, 0.08) },
+                  label: sideLabel(
+                    l.measured,
+                    i === 0 && pastEnd - win.fromMs > width * (compact ? 0.35 : 0.1),
+                    'insideTopRight',
+                    -16,
+                  ),
+                },
+                { xAxis: pastEnd },
+              ],
+            ]
+          : []),
+        ...(actual && nowInside
+          ? [
+              [
+                {
+                  xAxis: nowMs,
+                  itemStyle: { color: 'transparent' },
+                  label: sideLabel(
+                    l.planned,
+                    i === 0 && win.toMs - nowMs > width * (compact ? 0.35 : 0.1),
+                    'insideTopLeft',
+                    16,
+                  ),
+                },
+                { xAxis: win.toMs },
+              ],
+            ]
+          : []),
+        ...(marker
+          ? [
+              [
+                { xAxis: marker.fromMs, itemStyle: { color: withAlpha(c.target, 0.15) } },
+                { xAxis: marker.toMs },
+              ],
+            ]
+          : []),
+      ],
+    },
+  }));
+
+  const line = (
+    name: string,
+    panel: number,
+    points: Point[],
+    color: string,
+    extra: object = {},
+  ) => ({
+    name,
+    type: 'line',
+    xAxisIndex: panel,
+    yAxisIndex: panel,
+    data: points,
+    symbol: 'none',
+    lineStyle: { color, width: 2 },
+    itemStyle: { color },
+    z: 3,
+    ...extra,
+  });
+  const faint = (color: string) => ({
+    lineStyle: { color, width: 1.25, type: [4, 3], opacity: 0.75 },
+    z: 2,
+  });
+  const fill = (color: string, alpha: number) => ({
+    areaStyle: { color: withAlpha(color, alpha) },
+  });
+  /**
+   * One quantity over the whole window. What counts is drawn strong: the measurement where there
+   * is one, the plan after it. The plan of the measured part stays as a thin dashed line. All
+   * parts carry one name, so one legend entry switches them together.
+   */
+  const quantity = (
+    name: string,
+    panel: number,
+    color: string,
+    plan: readonly (number | null)[],
+    measured: readonly (number | null)[] | null,
+    extra: object = {},
+  ) => [
+    line(name, panel, stepPoints(start.slice(split), data.endMs, plan.slice(split)), color, extra),
+    ...(actual && measured
+      ? [
+          line(name, panel, stepPoints(actual.times, actualEnd, measured), color, extra),
+          ...(split > 0
+            ? [
+                line(
+                  name,
+                  panel,
+                  stepPoints(
+                    start.slice(0, split),
+                    start[split] ?? data.endMs,
+                    plan.slice(0, split),
+                  ),
+                  color,
+                  faint(color),
+                ),
+              ]
+            : []),
+        ]
+      : []),
+  ];
+  const sumLoad = data.loadW.map((w, i) => w + (data.devicesW[i] ?? 0));
+  /** One direction of a signed power; the other one leaves a gap instead of a line at zero. */
+  const only = (values: readonly (number | null)[], sign: 1 | -1): (number | null)[] =>
+    values.map((w) => (w != null && w * sign >= MIN_FLOW_W ? w : null));
+  const signedGrid = data.importW.map((w, i) => w - (data.exportW[i] ?? 0));
+
+  // The planned SoC is the value at the END of an interval.
+  const socAt = (values: readonly (number | null)[], from: number, to: number): Point[] =>
+    start
+      .slice(from, to)
+      .map((ms, k): Point => [ms + intervalMs(data, from + k), values[from + k] ?? null]);
+  const targetLine = (value: number | null, name: (pct: number) => string) =>
     value == null
       ? []
       : [
           {
             yAxis: value,
-            name,
+            name: name(value),
             label: {
               show: true,
-              formatter: name,
+              formatter: name(value),
               position: 'insideEndTop' as const,
               color: c.text,
               fontSize: 11,
@@ -353,58 +516,10 @@ export function buildOption(input: ChartInput): EChartsCoreOption {
     animation: false,
     lineStyle: { color: c.target, type: 'dashed' as const, width: 1.5 },
     data: [
-      ...targetLine(
-        lines.morningPct,
-        lines.morningPct == null ? '' : l.morningBuffer(lines.morningPct),
-      ),
-      ...targetLine(
-        lines.eveningPct,
-        lines.eveningPct == null ? '' : l.eveningTarget(lines.eveningPct),
-      ),
+      ...targetLine(lines.morningPct, l.morningBuffer),
+      ...targetLine(lines.eveningPct, l.eveningTarget),
     ],
   };
-  /** What was measured: a wide, faint line behind the thin planned one of the same colour. */
-  const actualLine = (
-    name: string,
-    gridIndex: number,
-    values: readonly (number | null)[],
-    color: string,
-    stepped = true,
-  ) => ({
-    name,
-    type: 'line',
-    xAxisIndex: gridIndex,
-    yAxisIndex: gridIndex,
-    data: stepped
-      ? actualClosed(values)
-      : points(
-          (actual?.times ?? []).map((ms) => ms + (actual?.stepMs ?? 0) / 2),
-          values,
-        ),
-    symbol: 'none',
-    step: stepped ? ('start' as const) : false,
-    z: 1,
-    lineStyle: { color, width: 5, opacity: 0.35 },
-    itemStyle: { color },
-  });
-  const comparedLine = (
-    name: string,
-    gridIndex: number,
-    data: Point[],
-    color: string,
-    stepped: boolean,
-  ) => ({
-    name,
-    type: 'line',
-    xAxisIndex: gridIndex,
-    yAxisIndex: gridIndex,
-    data,
-    symbol: 'none',
-    step: stepped ? ('start' as const) : false,
-    z: 4,
-    lineStyle: { color, width: 2, type: [6, 3] as number[] },
-    itemStyle: { color },
-  });
 
   const laneIndex = lanes.map((_, i) => i);
   const segData = lanes.flatMap((lane, i) =>
@@ -418,8 +533,8 @@ export function buildOption(input: ChartInput): EChartsCoreOption {
           {
             name: 'gantt',
             type: 'custom',
-            xAxisIndex: 3,
-            yAxisIndex: 3,
+            xAxisIndex: 4,
+            yAxisIndex: 4,
             data: segData,
             encode: { x: [0, 1], y: 2 },
             renderItem: renderSegment(c),
@@ -428,8 +543,8 @@ export function buildOption(input: ChartInput): EChartsCoreOption {
           {
             name: 'gantt-names',
             type: 'custom',
-            xAxisIndex: 3,
-            yAxisIndex: 3,
+            xAxisIndex: 4,
+            yAxisIndex: 4,
             data: laneIndex.map((i) => [win.fromMs, win.fromMs, i]),
             encode: { x: [0, 1], y: 2 },
             renderItem: renderLaneName(c, (i) => l.laneName(lanes[i]?.id ?? '')),
@@ -438,21 +553,24 @@ export function buildOption(input: ChartInput): EChartsCoreOption {
           },
         ]
       : [];
+  const comparedStyle = { lineStyle: { color: c.target, width: 2, type: [6, 3] }, z: 4 };
 
   return {
     animation: false,
     backgroundColor: 'transparent',
     textStyle: { color: c.text },
-    legend: {
-      top: 0,
-      left: 0,
-      itemWidth: 16,
-      itemHeight: 8,
-      itemGap: 10,
-      textStyle: { color: c.text, fontSize: 12 },
-      inactiveColor: c.textSecondary,
-      data: legend,
-    },
+    legend: [
+      legend(0, [l.pv, l.pvBand, l.house, l.devices]),
+      legend(1, [
+        l.gridImport,
+        l.gridExport,
+        l.charge,
+        l.discharge,
+        ...(compare ? [l.comparedBattery] : []),
+      ]),
+      ...(compare ? [legend(2, [l.soc, l.comparedSoc])] : []),
+      legend(3, [l.importPrice, l.exportPrice]),
+    ],
     tooltip: {
       trigger: 'axis',
       triggerOn: 'mousemove|click',
@@ -463,7 +581,7 @@ export function buildOption(input: ChartInput): EChartsCoreOption {
       borderColor: c.divider,
       textStyle: { color: c.text, fontSize: 12 },
       axisPointer: { type: 'line', lineStyle: { color: c.textSecondary } },
-      extraCssText: 'max-width: min(26rem, 90vw); white-space: normal;',
+      extraCssText: 'max-width: min(24rem, 92vw); white-space: normal;',
       formatter: (params: unknown): HTMLElement => {
         const first = (Array.isArray(params) ? params[0] : params) as
           { axisValue?: number } | undefined;
@@ -475,7 +593,7 @@ export function buildOption(input: ChartInput): EChartsCoreOption {
     dataZoom: [
       {
         type: 'inside',
-        xAxisIndex: grids.map((_, i) => i),
+        xAxisIndex: lay.panels.map((_, i) => i),
         filterMode: 'none',
         zoomOnMouseWheel: 'ctrl',
         moveOnMouseMove: true,
@@ -484,17 +602,18 @@ export function buildOption(input: ChartInput): EChartsCoreOption {
         minSpan: 4,
       },
     ],
-    grid: grids,
-    xAxis: grids.map((_, i) => xAxis(i)),
+    grid: lay.panels.map((p) => ({ left: 52, right, top: p.top, height: p.height })),
+    xAxis: lay.panels.map((_, i) => xAxis(i)),
     yAxis: [
-      yAxis(0, (v) => l.power(v)),
-      yAxis(1, (v) => l.percent(v), { min: 0, max: 100, interval: 25 }),
-      yAxis(2, (v) => l.price(v), { scale: true }),
+      yAxis(0, l.panelPower, (v) => l.power(v)),
+      yAxis(1, l.panelFlows, (v) => l.power(v)),
+      yAxis(2, l.panelSoc, (v) => l.percent(v), { min: 0, max: 100, interval: 25 }),
+      yAxis(3, l.panelPrice, (v) => l.price(v), { scale: true }),
       ...(lanes.length > 0
         ? [
             {
               type: 'category' as const,
-              gridIndex: 3,
+              gridIndex: 4,
               data: laneIndex,
               inverse: true,
               axisLine: { show: false },
@@ -506,15 +625,17 @@ export function buildOption(input: ChartInput): EChartsCoreOption {
         : []),
     ],
     series: [
+      ...marks,
       {
-        name: `${l.pvBand} (low)`,
+        name: l.pvBand,
         type: 'line',
         xAxisIndex: 0,
         yAxisIndex: 0,
-        data: points(start, data.pvP10),
+        data: stepPoints(start.slice(split), data.endMs, data.pvP10.slice(split)),
         stack: 'pv-band',
         symbol: 'none',
         lineStyle: { opacity: 0 },
+        itemStyle: { color: withAlpha(c.pv, 0.35) },
         silent: true,
         tooltip: { show: false },
       },
@@ -523,141 +644,109 @@ export function buildOption(input: ChartInput): EChartsCoreOption {
         type: 'line',
         xAxisIndex: 0,
         yAxisIndex: 0,
-        data: band,
+        data: stepPoints(
+          start.slice(split),
+          data.endMs,
+          data.pvP10.slice(split).map((lo, i) => {
+            const hi = data.pvP90[split + i];
+            return lo != null && hi != null ? Math.max(0, hi - lo) : null;
+          }),
+        ),
         stack: 'pv-band',
         symbol: 'none',
         lineStyle: { opacity: 0 },
-        areaStyle: { color: withAlpha(c.pv, 0.25) },
-        itemStyle: { color: withAlpha(c.pv, 0.45) },
+        areaStyle: { color: withAlpha(c.pv, 0.2) },
+        itemStyle: { color: withAlpha(c.pv, 0.35) },
         silent: true,
       },
-      {
-        name: l.pvP50,
-        type: 'line',
-        xAxisIndex: 0,
-        yAxisIndex: 0,
-        data: points(start, data.pvP50),
-        symbol: 'none',
-        lineStyle: { color: c.pv, width: 2 },
-        itemStyle: { color: c.pv },
-        markLine: nowLine,
-        ...(markArea ? { markArea } : {}),
-      },
-      {
-        name: l.load,
-        type: 'line',
-        xAxisIndex: 0,
-        yAxisIndex: 0,
-        data: points(start, data.loadW),
-        symbol: 'none',
-        step: 'start',
-        lineStyle: { color: c.load, width: 2, type: 'dashed' },
-        itemStyle: { color: c.load },
-      },
-      {
-        name: l.devices,
-        type: 'line',
-        xAxisIndex: 0,
-        yAxisIndex: 0,
-        data: closed(data.devicesW),
-        symbol: 'none',
-        step: 'start',
-        lineStyle: { color: c.devices, width: 2, type: 'dotted' },
-        itemStyle: { color: c.devices },
-      },
-      {
-        name: l.batteryPower,
-        type: 'line',
-        xAxisIndex: 0,
-        yAxisIndex: 0,
-        data: closed(data.batteryW),
-        symbol: 'none',
-        step: 'start',
-        lineStyle: { color: c.battery, width: 2 },
-        itemStyle: { color: c.battery },
-      },
-      {
-        name: l.gridImport,
-        type: 'bar',
-        xAxisIndex: 0,
-        yAxisIndex: 0,
-        data: points(start, data.importW),
-        barGap: '-100%',
-        barCategoryGap: 0,
-        itemStyle: { color: withAlpha(c.gridImport, 0.7) },
-      },
-      {
-        name: l.gridExport,
-        type: 'bar',
-        xAxisIndex: 0,
-        yAxisIndex: 0,
-        data: points(
-          start,
-          data.exportW.map((w) => -w),
-        ),
-        barGap: '-100%',
-        barCategoryGap: 0,
-        itemStyle: { color: withAlpha(c.gridExport, 0.7) },
-      },
-      {
-        name: l.soc,
-        type: 'line',
-        xAxisIndex: 1,
-        yAxisIndex: 1,
-        // The planned SoC is the value at the END of an interval.
-        data: start.map((ms, i): Point => [ms + intervalMs(data, i), data.socPct[i] ?? null]),
-        symbol: 'none',
-        lineStyle: { color: c.battery, width: 2 },
-        itemStyle: { color: c.battery },
-        areaStyle: { color: withAlpha(c.battery, 0.12) },
+      line(
+        l.devices,
+        0,
+        stepPoints(start.slice(split), data.endMs, only(data.devicesW.slice(split), 1)),
+        c.devices,
+        {
+          lineStyle: { opacity: 0 },
+          ...fill(c.devices, 0.3),
+          z: 1,
+        },
+      ),
+      ...quantity(l.pv, 0, c.pv, data.pvP50, actual?.pvW ?? null),
+      ...quantity(l.house, 0, c.load, sumLoad, actual?.houseW ?? null),
+      ...quantity(
+        l.gridImport,
+        1,
+        c.gridImport,
+        only(signedGrid, 1),
+        actual && only(actual.gridW, 1),
+        { lineStyle: { color: c.gridImport, width: 1 }, ...fill(c.gridImport, 0.35), z: 1 },
+      ),
+      ...quantity(
+        l.gridExport,
+        1,
+        c.gridExport,
+        only(signedGrid, -1),
+        actual && only(actual.gridW, -1),
+        { lineStyle: { color: c.gridExport, width: 1 }, ...fill(c.gridExport, 0.35), z: 1 },
+      ),
+      ...quantity(
+        l.charge,
+        1,
+        c.battery,
+        only(data.batteryW, 1),
+        actual && only(actual.batteryW, 1),
+      ),
+      ...quantity(
+        l.discharge,
+        1,
+        c.batteryOut,
+        only(data.batteryW, -1),
+        actual && only(actual.batteryW, -1),
+      ),
+      line(l.soc, 2, socAt(data.socPct, Math.max(0, split - 1), start.length), c.battery, {
+        ...fill(c.battery, 0.12),
         markLine: targetLines,
-      },
-      {
-        name: l.importPrice,
-        type: 'line',
-        xAxisIndex: 2,
-        yAxisIndex: 2,
-        data: closed(data.importPrice),
-        symbol: 'none',
-        step: 'start',
-        lineStyle: { color: c.gridImport, width: 2 },
-        itemStyle: { color: c.gridImport },
-      },
-      {
-        name: l.exportPrice,
-        type: 'line',
-        xAxisIndex: 2,
-        yAxisIndex: 2,
-        data: closed(data.exportPrice),
-        symbol: 'none',
-        step: 'start',
-        lineStyle: { color: c.gridExport, width: 2, type: 'dashed' },
-        itemStyle: { color: c.gridExport },
-      },
+      }),
       ...(actual
         ? [
-            actualLine(l.actualPv, 0, actual.pvW, c.pv),
-            actualLine(l.actualHouse, 0, actual.houseW, c.load),
-            actualLine(l.actualGrid, 0, actual.gridW, c.gridImport),
-            actualLine(l.actualBattery, 0, actual.batteryW, c.battery),
-            actualLine(l.actualSoc, 1, actual.socPct, c.battery, false),
+            line(
+              l.soc,
+              2,
+              actual.times.map((ms, i): Point => [
+                ms + actual.stepMs / 2,
+                actual.socPct[i] ?? null,
+              ]),
+              c.battery,
+              fill(c.battery, 0.12),
+            ),
+            line(l.soc, 2, socAt(data.socPct, 0, split), c.battery, faint(c.battery)),
           ]
         : []),
+      line(l.importPrice, 3, stepPoints(start, data.endMs, data.importPrice), c.gridImport),
+      line(l.exportPrice, 3, stepPoints(start, data.endMs, data.exportPrice), c.gridExport),
       ...(compare
         ? [
-            comparedLine(
-              l.comparedSoc,
+            line(l.comparedSoc, 2, socAt(compare.socPct, 0, start.length), c.target, comparedStyle),
+            line(
+              l.comparedBattery,
               1,
-              start.map((ms, i): Point => [ms + intervalMs(data, i), compare.socPct[i] ?? null]),
+              stepPoints(start, data.endMs, compare.batteryW),
               c.target,
-              false,
+              comparedStyle,
             ),
-            comparedLine(l.comparedBattery, 0, closed(compare.batteryW), c.target, true),
           ]
         : []),
       ...ganttSeries,
     ],
   };
+}
+
+/** Powers below this are noise: the grid and battery lines leave a gap there. */
+const MIN_FLOW_W = 10;
+
+/** Index of the first interval that starts at or after `ms`. */
+function splitIndex(start: readonly number[], ms: number): number {
+  const i = start.findIndex((s) => s >= ms);
+  return i < 0 ? start.length : i;
 }
 
 /** Length of interval `i` in ms (the next start, or the plan end for the last one). */
