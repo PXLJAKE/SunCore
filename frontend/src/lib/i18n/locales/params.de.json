@@ -50,7 +50,7 @@
   "param.planner.mip_gap.name": "Optimalitätslücke des Solvers",
   "param.planner.mip_gap.help": "Relativer Abstand zum Optimum, bei dem der Solver aufhört. Kleiner ist genauer und langsamer.",
   "param.planner.min_event_gap_s.name": "Mindestabstand ausgelöster Läufe",
-  "param.planner.min_event_gap_s.help": "In dieser Zeit wird höchstens ein Planerlauf durch ein Ereignis gestartet (Preis, Prognose oder Konfigurationsänderung).",
+  "param.planner.min_event_gap_s.help": "In dieser Zeit wird höchstens ein Planerlauf durch ein Ereignis gestartet (Konfigurationsänderung, Abweichung vom Plan, Eingriff). Neue Preise und Prognosen allein starten höchstens alle 5 Minuten einen Lauf.",
   "param.planner.stale_after_s.name": "Veralten des Plans",
   "param.planner.stale_after_s.help": "Ein Plan, der älter ist, wird als veraltet markiert und nicht mehr an den Regler gegeben; dieser fällt dann auf sein Standardverhalten zurück.",
   "param.planner.soc_deviation_pct.name": "SoC-Abweichung für einen neuen Plan",

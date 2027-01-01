@@ -14,8 +14,10 @@ services, so tests and the accelerated demo run it in simulated time.
   refreshes of the same quarter land first);
 * *on events* (:meth:`request`): new prices, a forecast update, a deviation, a configuration
   change, a user override and a manual replan. Event runs are debounced: at most one per
-  ``min_event_gap_s`` (60 s); events that arrive meanwhile are merged into one run. A run starts
-  only when no other run is active (single flight) - events during a run wait for its end.
+  ``min_event_gap_s`` (60 s), and at most one per ``refresh_gap_s`` (5 min) for refreshed prices
+  and forecasts alone, which come every minute with some sources (ADR-0025); events that arrive
+  meanwhile are merged into one run. A run starts only when no other run is active (single
+  flight) - events during a run wait for its end.
 
 **Deviation** (documented thresholds, all in :class:`PlanningSettings`): the live SoC differs from
 the plan's SoC at ``now`` (linear between the interval boundaries) by more than
@@ -78,6 +80,8 @@ EVENT_PRIORITY: Final[tuple[Trigger, ...]] = (
     "forecast",
 )
 """The trigger a merged event run reports: the first of these that is pending."""
+REFRESH_TRIGGERS: Final[frozenset[Trigger]] = frozenset({"prices", "forecast"})
+"""Routine refreshes of the inputs; the quarter-hourly run covers them anyway."""
 SOC_START_KEY: Final = "soc_start_pct"
 """``Plan.assumptions`` entry: the live SoC the run started from (deviation check)."""
 NET_EMA_S: Final = 600.0
@@ -94,6 +98,8 @@ class PlanningSettings:
     """The scheduled run starts this long after the quarter hour."""
     min_event_gap_s: float = 60.0
     """Debounce: at most one event-triggered run per this many seconds."""
+    refresh_gap_s: float = 300.0
+    """Debounce of refreshed prices and forecasts (never shorter than ``min_event_gap_s``)."""
     stale_after_s: float = 7200.0
     """Age after which a plan is stale: flagged, and no longer handed to the controller."""
     soc_deviation_pct: float = 10.0
@@ -306,7 +312,10 @@ class PlanningService:
     def _earliest_event_run(self, now: datetime) -> datetime:
         if self._last_started is None or self._plan is None:
             return now
-        return max(now, self._last_started + timedelta(seconds=self._settings.min_event_gap_s))
+        gap = self._settings.min_event_gap_s
+        if self._pending and self._pending.keys() <= REFRESH_TRIGGERS:
+            gap = max(gap, self._settings.refresh_gap_s)
+        return max(now, self._last_started + timedelta(seconds=gap))
 
     def add_listener(self, listener: PlanListener) -> Callable[[], None]:
         """Call ``listener`` after every new plan; returns the remover."""

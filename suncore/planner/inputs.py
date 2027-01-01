@@ -28,10 +28,10 @@ prices (export) and counted (``prices_filled_slots``); grid charging is never pl
 without a known price. ``storage_value`` carries what energy left at the end of the horizon is
 worth in the days after it (same module).
 
-On a tariff whose known prices vary, the derived evening target only orders the surplus (battery
-before devices): it is capped at the SoC self-consumption reaches (:func:`self_consumption_wh`),
-so it neither buys energy nor holds it back through expensive hours. When to do that is a matter
-of price there (ADR-0023). The user's own target is never capped.
+The derived evening target only orders the surplus (battery before devices): it is capped at the
+SoC self-consumption reaches (:func:`self_consumption_wh`), so it neither buys energy nor holds it
+back. When to do that is a matter of price (ADR-0023); on a fixed price holding gains nothing
+(ADR-0025). The user's own target and the strategy ``prefer_full`` are never capped.
 
 Times are UTC, powers W (mean over the slot), energies Wh, prices currency/kWh; battery
 + = charging (``core/units.py``). Energy in slot ``t`` is ``power * hours[t]``: the first slot
@@ -145,7 +145,7 @@ class SocGoal:
     reason: Reason
     orders_only: bool = False
     """The goal only puts the battery before the devices; it never holds energy back or buys it
-    (derived evening target on a tariff with varying prices, ADR-0023)."""
+    (derived evening target, except with ``prefer_full``; ADR-0023, ADR-0025)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -740,7 +740,6 @@ def _soc_goals(
     morning_buffer: TargetLike | None,
     evening_target: TargetLike | None,
     evening_at: datetime | None,
-    price_varies: bool = False,
 ) -> tuple[list[SocGoal], float | None]:
     if battery is None:
         return [], None
@@ -755,7 +754,7 @@ def _soc_goals(
         if soc >= cap - 1e-6:
             at = _deficit_start(starts, step, pv, load, evening)
         reason = evening_target.reason
-        orders_only = price_varies and battery.strategy is not BatteryStrategy.PREFER_FULL
+        orders_only = battery.strategy is not BatteryStrategy.PREFER_FULL
         if orders_only:
             kept = battery.model.wh_to_soc(
                 self_consumption_wh(
@@ -995,7 +994,6 @@ def build_inputs(  # noqa: PLR0912, PLR0915 - one step per input family
         morning_buffer=morning_buffer,
         evening_target=evening_target,
         evening_at=evening_at,
-        price_varies=price_data.varies,
     )
     weights = weights or PlannerWeights(autarky_per_kwh=battery.autarky_weight_per_kwh)
     left_over = _storage_value(

@@ -6,6 +6,7 @@
   "controller.battery.ev_lock": "The home battery is held back while the car charges from the grid (it does not discharge into the car).",
   "controller.battery.grid_charge": "The plan charges the battery from the grid with {power_w} W now.",
   "controller.battery.grid_charge_unsupported": "The plan would charge from the grid with {power_w} W, but the battery adapter cannot force charging: shown only.",
+  "controller.battery.lock_waits": "Battery released only just now: waiting {remaining_s} s before it is held back again.",
   "controller.battery.manual_cancelled": "You ended the charging.",
   "controller.battery.manual_charge": "You asked for it: the battery charges with {power_w} W from the grid up to {target_soc_pct} %.",
   "controller.battery.manual_done": "The battery reached the target you set.",

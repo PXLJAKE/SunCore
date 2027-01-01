@@ -50,7 +50,7 @@
   "param.planner.mip_gap.name": "Solver optimality gap",
   "param.planner.mip_gap.help": "Relative distance to the optimum at which the solver stops. Smaller is more exact and slower.",
   "param.planner.min_event_gap_s.name": "Minimum gap between triggered runs",
-  "param.planner.min_event_gap_s.help": "At most one planner run is started by an event (price, forecast or configuration change) in this time.",
+  "param.planner.min_event_gap_s.help": "At most one planner run is started by an event (configuration change, deviation from the plan, override) in this time. New prices and forecasts alone start at most one run per 5 minutes.",
   "param.planner.stale_after_s.name": "Plan staleness",
   "param.planner.stale_after_s.help": "A plan older than this is flagged as stale and is no longer handed to the controller, which then falls back to its default behaviour.",
   "param.planner.soc_deviation_pct.name": "SoC deviation for a new plan",

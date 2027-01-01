@@ -6,6 +6,7 @@
   "controller.battery.ev_lock": "Die Hausbatterie wird gesperrt, während das Auto aus dem Netz lädt (sie entlädt nicht ins Auto).",
   "controller.battery.grid_charge": "Der Plan lädt den Akku jetzt mit {power_w} W aus dem Netz.",
   "controller.battery.grid_charge_unsupported": "Der Plan würde mit {power_w} W aus dem Netz laden, aber der Akku-Adapter kann kein Zwangsladen: nur angezeigt.",
+  "controller.battery.lock_waits": "Akku gerade erst freigegeben: noch {remaining_s} s warten, bevor er wieder zurückgehalten wird.",
   "controller.battery.manual_cancelled": "Du hast das Laden beendet.",
   "controller.battery.manual_charge": "Von dir gestartet: Der Akku lädt mit {power_w} W aus dem Netz bis {target_soc_pct} %.",
   "controller.battery.manual_done": "Der Akku hat das eingestellte Ladeziel erreicht.",

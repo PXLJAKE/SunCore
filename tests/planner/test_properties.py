@@ -19,6 +19,7 @@ import numpy as np
 import pytest
 from hypothesis import HealthCheck, given, settings
 
+from suncore.planner.calm import SWITCH_COST
 from suncore.planner.heuristic import heuristic_schedule
 from suncore.planner.inputs import PlannerInputs, PriceMode
 from suncore.planner.model import (
@@ -29,6 +30,7 @@ from suncore.planner.model import (
     economics,
     goal_shortfall_wh,
     objective,
+    schedule_from_vector,
     violations,
 )
 from suncore.planner.run import run
@@ -179,6 +181,11 @@ def test_objective_is_the_lp_value(situation) -> None:  # type: ignore[no-untype
     gap = objective(inputs, result.schedule) - result.solver.objective
     tolerance = 1e-4 * max(1.0, abs(result.solver.objective))
     assert gap >= -tolerance
-    # Merged blocks of grid charging (ADR-0023) cost a little more than the LP's optimum.
-    if not any(result.schedule.grid_charge_w):
+    # Merged blocks of grid charging (ADR-0023) and a calm discharge lock (ADR-0025) cost a little
+    # more than the LP's optimum. Without either it is the optimum.
+    if result.schedule == schedule_from_vector(
+        inputs, build_problem(inputs, economics(inputs))[1], result.solver.x
+    ):
         assert gap <= tolerance
+    elif not any(result.schedule.grid_charge_w):
+        assert gap <= SWITCH_COST * inputs.n

@@ -358,3 +358,43 @@ def test_a_reached_target_does_not_outlive_a_gap_without_a_plan() -> None:
     later = T0 + timedelta(hours=24)
     block = plan(later, grid_charge_max_w=3000, grid_charge_target_soc_pct=70)
     assert p.wanted(later, block, inputs(), 30.0)[0] == BatteryAction(grid_charge_w=3000)
+
+
+def _tick(
+    p: BatteryIntents, at: datetime, held: BatteryAction | None, **band: Any
+) -> BatteryAction | None:
+    p.step(at, plan(at, **band), inputs(held=held, under_control=held is not None), 50)
+    assert p.view is not None
+    return p.view.wanted
+
+
+def test_a_lock_the_plan_just_ended_does_not_come_back_at_once() -> None:
+    """ADR-0025: on and off within a minute happened 46 times in the trial of December 2026."""
+    p = BatteryIntents()
+    lock = BatteryAction(max_discharge_w=0)
+    assert _tick(p, T0, None, discharge_lock=True) == lock
+    assert _tick(p, T0 + timedelta(minutes=1), lock) is None
+    assert _tick(p, T0 + timedelta(minutes=2), None, discharge_lock=True) is None
+    assert keys(p) == ["controller.battery.lock_waits"]
+    assert p.view is not None
+    assert p.view.reasons[0].args == {"remaining_s": 540}
+    assert _tick(p, T0 + timedelta(minutes=11), None, discharge_lock=True) == lock
+    # While it holds, nothing waits.
+    assert _tick(p, T0 + timedelta(minutes=12), lock, discharge_lock=True) == lock
+
+
+def test_the_wait_is_only_for_the_plans_own_flapping() -> None:
+    lock = BatteryAction(max_discharge_w=0)
+    later = T0 + timedelta(minutes=2)
+    # A charging EV needs the lock at once (E6).
+    p = BatteryIntents()
+    _tick(p, T0, None, discharge_lock=True)
+    _tick(p, T0 + timedelta(minutes=1), lock)
+    p.step(later, plan(later), inputs(), 50, ev_lock=True)
+    assert p.view is not None
+    assert p.view.wanted == lock
+    # Lock, grid charge, lock: the battery was never free in between.
+    p = BatteryIntents()
+    _tick(p, T0, None, discharge_lock=True)
+    _tick(p, T0 + timedelta(minutes=1), lock, grid_charge_max_w=3000)
+    assert _tick(p, later, None, discharge_lock=True) == lock

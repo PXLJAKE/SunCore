@@ -77,6 +77,22 @@
  },
  {
   "lang": "en",
+  "key": "controller.battery.lock_waits",
+  "args": {
+   "remaining_s": "abc"
+  },
+  "expected": "Battery released only just now: waiting abc s before it is held back again."
+ },
+ {
+  "lang": "en",
+  "key": "controller.battery.lock_waits",
+  "args": {
+   "remaining_s": 42
+  },
+  "expected": "Battery released only just now: waiting 42 s before it is held back again."
+ },
+ {
+  "lang": "en",
   "key": "controller.battery.manual_cancelled",
   "args": {},
   "expected": "You ended the charging."
@@ -9386,6 +9402,22 @@
    "power_w": 42
   },
   "expected": "Der Plan würde mit 42 W aus dem Netz laden, aber der Akku-Adapter kann kein Zwangsladen: nur angezeigt."
+ },
+ {
+  "lang": "de",
+  "key": "controller.battery.lock_waits",
+  "args": {
+   "remaining_s": "abc"
+  },
+  "expected": "Akku gerade erst freigegeben: noch abc s warten, bevor er wieder zurückgehalten wird."
+ },
+ {
+  "lang": "de",
+  "key": "controller.battery.lock_waits",
+  "args": {
+   "remaining_s": 42
+  },
+  "expected": "Akku gerade erst freigegeben: noch 42 s warten, bevor er wieder zurückgehalten wird."
  },
  {
   "lang": "de",

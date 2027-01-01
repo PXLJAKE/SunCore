@@ -111,10 +111,9 @@ def test_a_fixed_price_never_charges_in_automatic_mode(level: float) -> None:
     assert not any(inputs.grid_charge_w)
     result = run(inputs)
     assert not any(result.schedule.grid_charge_w)
-    # Nor does it hold anything back: every hour costs the same.
+    # Nor does it hold anything back: every hour costs the same (trial, 2027-01-01).
     full = run(situation_inputs(winter(lambda _at: level, soc_pct=80.0)))
-    locks = [i for i in full.plan.intervals if i.battery.discharge_lock]
-    assert all(rk.HOLD_FOR_EVENING in {r.key for r in i.reasons} for i in locks)
+    assert not any(i.battery.discharge_lock for i in full.plan.intervals)
 
 
 def test_no_discharge_at_the_price_the_energy_was_bought_for() -> None:
@@ -137,7 +136,7 @@ def test_no_discharge_at_the_price_the_energy_was_bought_for() -> None:
     )
 
 
-def test_the_evening_target_neither_buys_nor_holds_when_prices_vary() -> None:
+def test_the_evening_target_neither_buys_nor_holds() -> None:
     # 17:00 is the dearest hour: a poor next day must not lock the battery through it.
     now = datetime(WINTER.year, WINTER.month, WINTER.day, 16, tzinfo=TZ)
     s = winter(cheap_night, now=now, soc_pct=60.0, grid_charge=GridChargePolicy())
@@ -148,7 +147,12 @@ def test_the_evening_target_neither_buys_nor_holds_when_prices_vary() -> None:
     result = run(inputs)
     assert not result.plan.intervals[0].battery.discharge_lock
     flat = situation_inputs(replace(s, import_price=lambda _at: 0.3))
-    assert not next(g for g in flat.goals if g.kind == "evening_target").orders_only
+    assert next(g for g in flat.goals if g.kind == "evening_target").orders_only
+    # Who asked for a full battery still gets it held, on any tariff.
+    full = situation_inputs(
+        replace(s, import_price=lambda _at: 0.3, strategy=BatteryStrategy.PREFER_FULL)
+    )
+    assert not next(g for g in full.goals if g.kind == "evening_target").orders_only
 
 
 def test_the_users_own_target_and_prefer_full_still_bind() -> None:
