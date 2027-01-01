@@ -6128,6 +6128,8 @@ export interface components {
             /** Known Until */
             known_until: string | null;
             last_error: components["schemas"]["PriceErrorOut"] | null;
+            /** Missing Since */
+            missing_since?: string | null;
             /** Next Refresh At */
             next_refresh_at: string | null;
             /**

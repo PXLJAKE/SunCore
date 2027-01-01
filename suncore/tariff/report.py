@@ -66,6 +66,8 @@ class PriceFreshness(_Out):
     known_until: AwareDatetime | None
     """End of the last interval the source has a price for."""
     next_refresh_at: AwareDatetime | None
+    missing_since: AwareDatetime | None = None
+    """Since when the current interval has no price; ``null`` while there is one."""
     last_error: PriceErrorOut | None
 
 

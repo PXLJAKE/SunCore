@@ -451,6 +451,8 @@
   "notify.error.paused_by_input.title": "SunCore: {count, plural, one {{devices} pausiert} other {# Geräte pausiert}}",
   "notify.error.planner_failed": "SunCore konnte seit {hours, plural, one {# Stunde} other {# Stunden}} keinen Plan erstellen. Die Geräte folgen dem letzten Plan oder den sicheren Standardwerten. Siehe Systemprüfung im SunCore-Panel.",
   "notify.error.planner_failed.title": "SunCore: kein Plan",
+  "notify.error.prices_missing": "SunCore bekommt seit {hours} Stunden keine Strompreise. Der Plan rechnet so lange ohne Preise. Prüfe die Preisquelle in Home Assistant oder wähle in den Tarif-Einstellungen eine andere.",
+  "notify.error.prices_missing.title": "SunCore: keine Strompreise",
   "notify.error.write_failed": "Das Schalten von {device} ist {count}-mal hintereinander fehlgeschlagen. SunCore steuert es nicht mehr, bis es wieder funktioniert. Prüfe das Gerät in Home Assistant.",
   "notify.error.write_failed.title": "SunCore: {device} reagiert nicht",
   "notify.ev_target.at_risk": "{device} erreicht sein Ladeziel bis {time} Uhr voraussichtlich nicht: der Plan deckt {planned_kwh, number} von {need_kwh, number} kWh. Früher anstecken, das Ziel senken oder den Modus „Sofort“ wählen.",

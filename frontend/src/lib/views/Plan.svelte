@@ -8,6 +8,7 @@
   import PlannedActions from '../components/PlannedActions.svelte';
   import PlanNow from '../components/PlanNow.svelte';
   import PlanTerms from '../components/PlanTerms.svelte';
+  import PriceNotice from '../components/PriceNotice.svelte';
   import ReasonList from '../components/ReasonList.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -30,6 +31,7 @@
   import { app } from '../stores/app.svelte';
   import { live } from '../stores/live.svelte';
   import { plan } from '../stores/plan.svelte';
+  import { TodayStore } from '../stores/today.svelte';
 
   const uid = $props.id();
   const hintId = `${uid}-hint`;
@@ -62,6 +64,9 @@
     { value: 'day' as Range, label: t('plan.range.today') },
   ]);
 
+  /** Only for the price notice: refreshed with every new plan. */
+  const prices = new TodayStore();
+
   onMount(() => {
     void plan.refresh();
     void plan.refreshForecasts();
@@ -72,6 +77,7 @@
     void live.planUpdates;
     void live.snapshotCount;
     plan.syncWithFeed(true);
+    void prices.loadPrice();
   });
 
   const view = $derived(plan.view);
@@ -142,6 +148,7 @@
   {:else if !plan.loaded}
     <Loading />
   {:else}
+    <PriceNotice missing={prices.missing} />
     {#if view?.fallback}
       <p class="notice warn" data-testid="plan-fallback">
         {tDynamic(view.fallback.key, view.fallback.args)}

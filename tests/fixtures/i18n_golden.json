@@ -3918,6 +3918,28 @@
  },
  {
   "lang": "en",
+  "key": "notify.error.prices_missing",
+  "args": {
+   "hours": "abc"
+  },
+  "expected": "SunCore has received no electricity prices for abc hours. The plan works without prices. Check the price source in Home Assistant or choose another one in the tariff settings."
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.prices_missing",
+  "args": {
+   "hours": 42
+  },
+  "expected": "SunCore has received no electricity prices for 42 hours. The plan works without prices. Check the price source in Home Assistant or choose another one in the tariff settings."
+ },
+ {
+  "lang": "en",
+  "key": "notify.error.prices_missing.title",
+  "args": {},
+  "expected": "SunCore: no electricity prices"
+ },
+ {
+  "lang": "en",
   "key": "notify.error.write_failed",
   "args": {
    "device": "abc",
@@ -13475,6 +13497,28 @@
   "key": "notify.error.planner_failed.title",
   "args": {},
   "expected": "SunCore: kein Plan"
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.prices_missing",
+  "args": {
+   "hours": "abc"
+  },
+  "expected": "SunCore bekommt seit abc Stunden keine Strompreise. Der Plan rechnet so lange ohne Preise. Prüfe die Preisquelle in Home Assistant oder wähle in den Tarif-Einstellungen eine andere."
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.prices_missing",
+  "args": {
+   "hours": 42
+  },
+  "expected": "SunCore bekommt seit 42 Stunden keine Strompreise. Der Plan rechnet so lange ohne Preise. Prüfe die Preisquelle in Home Assistant oder wähle in den Tarif-Einstellungen eine andere."
+ },
+ {
+  "lang": "de",
+  "key": "notify.error.prices_missing.title",
+  "args": {},
+  "expected": "SunCore: keine Strompreise"
  },
  {
   "lang": "de",

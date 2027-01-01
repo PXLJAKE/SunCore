@@ -155,6 +155,13 @@ Goal: missing prices are visible at once, and SunCore can read the source that w
 | 2.2 | The empty answer is an error of its own ("Tibber knows no home with prices") instead of "not reachable", with a help text | `tariff/parse.py`, `tariff/errors.py` | unit test with `{"prices": {}}` |
 | 2.3 | Second price source as a template: a price sensor with forecast attributes. The attributes of the HACS integration `tibber_prices` are read on the maintainer's system first, nothing is guessed | `templates/tariff/`, `tariff/sources.py`, skill `new-adapter` | template with a simulator scenario and source |
 
+### 2.1 and 2.2 as built (PR 8-E)
+
+- `TariffService.missing_since`: the end of the last price before now, or the start of the service.
+  The panel waits 15 minutes after a start before it says so, unless the source reported an error.
+- The notice does not name the source ("no prices from Tibber"): the error text below it does.
+- Diagnostics already show the tariff's last error; nothing was added there.
+
 ## 3. Package 3 – Air conditioners
 
 | No | Change | Where | Done when |

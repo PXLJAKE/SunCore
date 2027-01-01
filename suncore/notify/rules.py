@@ -37,6 +37,8 @@ PAUSE_KIND_COOLDOWN: Final = "cooldown"
 """The kind of the cool-down after a fault: it does not say what the fault was."""
 PAUSE_KIND_OTHER: Final = "other"
 PLANNER_FAILED_S: Final = 3600.0
+PRICES_MISSING_S: Final = 6 * 3600.0
+"""A dynamic tariff whose source was quiet for an hour or two usually recovers by itself."""
 MQTT_LOST_S: Final = 900.0
 SUMMARY_HOUR: Final = 20
 FLAG_END_STABLE_S: Final = 120.0
@@ -96,6 +98,8 @@ class Observation:
     proposals: Sequence[ProposalObs] = ()
     planner_failing_s: float | None = None
     """How long the planner has produced no plan (``None`` = it is fine or not running)."""
+    prices_missing_s: float | None = None
+    """How long the tariff has had no price for the present (``None`` = it has, or no tariff)."""
     mqtt_enabled: bool = False
     mqtt_connected: bool = False
     island: bool | None = None
@@ -478,6 +482,15 @@ class RuleEngine:
         elif failing is None and "planner_failed" in self._active:
             self._active.discard("planner_failed")
             acc.resolved.append("planner_failed")
+        missing = obs.prices_missing_s
+        if missing is not None and missing >= PRICES_MISSING_S:
+            hours = int(missing // 3600)
+            key = "notify.error.prices_missing"
+            acc.events.append(_event(Category.ERROR, "prices_missing", key, obs.now, hours=hours))
+            self._active.add("prices_missing")
+        elif missing is None and "prices_missing" in self._active:
+            self._active.discard("prices_missing")
+            acc.resolved.append("prices_missing")
         if obs.mqtt_enabled and not obs.mqtt_connected:
             if self._mqtt_lost_since is None:
                 self._mqtt_lost_since = obs.now

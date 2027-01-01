@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any, ClassVar, Final
 
 ERR_UNAVAILABLE: Final = "tariff.error.source_unavailable"
+ERR_EMPTY: Final = "tariff.error.source_empty"
 ERR_MALFORMED: Final = "tariff.error.malformed_payload"
 ERR_AMBIGUOUS: Final = "tariff.error.ambiguous_series"
 ERR_MISSING_PARAM: Final = "tariff.error.missing_param"
@@ -41,6 +42,12 @@ class SourceUnavailableError(TariffError):
     """The price entity (or all of them) is unknown, ``unavailable`` or has no price list."""
 
     key = ERR_UNAVAILABLE
+
+
+class SourceEmptyError(SourceUnavailableError):
+    """The source answered, but without a single price (Tibber: no home with a running contract)."""
+
+    key = ERR_EMPTY
 
 
 class MalformedPayloadError(TariffError):
