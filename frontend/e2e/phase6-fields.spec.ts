@@ -30,6 +30,8 @@ test.describe('Phase 6 fields in Settings', () => {
     await page.goto('/#/settings/devices');
     const box = page.getByTestId('device-grid-settings');
     await expect(box).toBeVisible();
+    // Nothing is set yet, so the card starts closed.
+    await box.getByRole('button', { expanded: false }).click();
     await expect(box.getByTestId('device-grid-save')).toBeDisabled();
 
     await box.getByTestId(`para14a-${first.id}`).check();
@@ -59,6 +61,7 @@ test.describe('Phase 6 fields in Settings', () => {
     const target = (await devices(request))[0]!;
     await page.goto('/#/settings/devices');
     const box = page.getByTestId('device-grid-settings');
+    await box.getByRole('button', { expanded: false }).click();
     await box.getByTestId(`shed-rank-${target.id}`).fill('20000');
     await box.getByTestId('device-grid-save').click();
     const input = box.getByTestId(`shed-rank-${target.id}`);

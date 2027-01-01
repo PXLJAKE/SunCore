@@ -767,7 +767,7 @@ eröffne ein Issue mit deinen Messwerten.
 - **„Es gibt noch keinen Plan: SunCore regelt nur nach den Überschussregeln.“** Der Planer ist noch
   nicht gelaufen. Er wartet auf Preise und Prognosen und startet spätestens 5 Minuten nach der
   ersten Verbindung; der Hinweis in der Planansicht nennt, was fehlt (zum Beispiel „Warte auf den
-  Ladestand der Batterie“ oder „Noch nichts zu planen: Die Anlage ist nicht eingerichtet oder Home
+  Ladestand des Akkus“ oder „Noch nichts zu planen: Die Anlage ist nicht eingerichtet oder Home
   Assistant ist nicht verbunden“). Drücke **Jetzt neu planen**, wenn du es behoben hast.
 - **„Der Plan ist älter als … h“ / veraltet.** Nach 2 Stunden ohne neuen Plan nutzt SunCore ihn nicht
   mehr und regelt nur nach den Überschussregeln (das Verhalten von Phase 3). Sieh im Block **Planer**

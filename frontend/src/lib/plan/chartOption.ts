@@ -494,7 +494,12 @@ export function buildOption(input: ChartInput): EChartsCoreOption {
     start
       .slice(from, to)
       .map((ms, k): Point => [ms + intervalMs(data, from + k), values[from + k] ?? null]);
-  const targetLine = (value: number | null, name: (pct: number) => string) =>
+  /** Two goals this close (percentage points) write their names at opposite ends of the chart. */
+  const namesCollide =
+    lines.morningPct != null &&
+    lines.eveningPct != null &&
+    Math.abs(lines.morningPct - lines.eveningPct) < 20;
+  const targetLine = (value: number | null, name: (pct: number) => string, atStart = false) =>
     value == null
       ? []
       : [
@@ -504,7 +509,7 @@ export function buildOption(input: ChartInput): EChartsCoreOption {
             label: {
               show: true,
               formatter: name(value),
-              position: 'insideEndTop' as const,
+              position: atStart ? ('insideStartTop' as const) : ('insideEndTop' as const),
               color: c.text,
               fontSize: 11,
             },
@@ -516,7 +521,7 @@ export function buildOption(input: ChartInput): EChartsCoreOption {
     animation: false,
     lineStyle: { color: c.target, type: 'dashed' as const, width: 1.5 },
     data: [
-      ...targetLine(lines.morningPct, l.morningBuffer),
+      ...targetLine(lines.morningPct, l.morningBuffer, namesCollide),
       ...targetLine(lines.eveningPct, l.eveningTarget),
     ],
   };

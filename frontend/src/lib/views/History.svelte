@@ -43,6 +43,7 @@
     type MessageKey,
   } from '../i18n/index.svelte';
   import { router } from '../router.svelte';
+  import { sourceName } from '../plan/sourceName';
   import { HistoryStore } from '../stores/history.svelte';
   import Card from '../ui/Card.svelte';
   import Chip from '../ui/Chip.svelte';
@@ -141,7 +142,7 @@
     hour: (h) => hourLabel(h, locale),
     skillName: (source, kind, horizon) =>
       t('history.skill.name', {
-        source,
+        source: sourceName(source),
         kind: t(kind === 'pv' ? 'history.s.pv' : 'history.skill.load'),
         horizon: t(HORIZON[horizon] ?? 'fc.horizon.0_6h'),
       }),

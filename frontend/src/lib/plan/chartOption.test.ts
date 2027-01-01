@@ -147,6 +147,15 @@ describe('buildOption', () => {
         .markLine!.data,
     ).toEqual([]);
   });
+  it('writes the names of two close target lines at opposite ends', () => {
+    const at = (morningPct: number, eveningPct: number) =>
+      (
+        build({ lines: { morningPct, eveningPct } }).series.find((s) => s.name === 'soc')!.markLine!
+          .data as unknown as { label: { position: string } }[]
+      ).map((d) => d.label.position);
+    expect(at(51, 51)).toEqual(['insideStartTop', 'insideEndTop']);
+    expect(at(30, 80)).toEqual(['insideEndTop', 'insideEndTop']);
+  });
   it('shows the now line only inside the plan', () => {
     const inside = build().series.find((s) => s.name === 'marks-0')!.markLine!.data;
     expect(inside).toHaveLength(1);

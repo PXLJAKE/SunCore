@@ -66,6 +66,14 @@ describe('DayLine', () => {
         'The battery stays at about 6 %. SunCore does not plan to intervene today.',
     );
   });
+
+  it('does not claim to intervene while SunCore only watches', () => {
+    const o = outlook([hour(0, 60, 'planner.battery.grid_charge')])!;
+    render(DayLine, { props: { outlook: o, watching: true } });
+    expect(screen.getByTestId('plan-day-line').textContent).toMatch(
+      /SunCore would intervene right now, but switches nothing\./,
+    );
+  });
 });
 
 describe('PlanTerms', () => {

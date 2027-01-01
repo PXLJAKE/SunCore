@@ -43,6 +43,13 @@ describe('catalogues', () => {
     expect(tr.render('en', 'b')).toBe('B');
   });
 
+  it('finds a message that only the shown language has loaded', () => {
+    const tr = createTranslator({ en: { a: 'A' }, de: { a: 'A' } });
+    tr.extend('de', { late: 'Spät' });
+    expect(tr.has('late')).toBe(false);
+    expect(tr.has('late', 'de')).toBe(true);
+  });
+
   it('contain the backend reason and error keys', () => {
     for (const key of [
       'safety.shadow_mode',

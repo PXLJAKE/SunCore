@@ -32,7 +32,7 @@ setzen oder den Link teilen.
 | Netzkosten (netto) | Bezugskosten minus Einspeiseerlös, mit den damals gespeicherten Preisen |
 | Ersparnis PV und Akku | Kosten eines Hauses ohne PV und Akku minus deine tatsächlichen Kosten, plus der Wert der Energie, die im Akku steckt |
 | davon durch den Akku | Kosten eines Hauses mit deiner PV, aber ohne Akku und ohne SunCore-Steuerung, minus deine tatsächlichen Kosten, plus der Wert der Energie, die im Akku steckt |
-| Batteriezyklen | Äquivalente Vollzyklen, gerechnet über die **nutzbare** Kapazität |
+| Akkuzyklen | Äquivalente Vollzyklen, gerechnet über die **nutzbare** Kapazität |
 
 Dazu PV-Erzeugung, Verbrauch, Bezug, Einspeisung sowie niedrigster und höchster Ladestand.
 
@@ -74,7 +74,7 @@ Jedes Diagramm hat eine Datentabelle als Textalternative, einen **CSV**-Link und
   Netz lädt den Akku nur um das, was PV nicht schafft.
 - **Verbrauch nach Stunde und Wochentag:** eine Heatmap der mittleren Hauslast. Sie deckt
   mindestens die letzten 28 Tage ab.
-- **Batteriezyklen:** äquivalente Vollzyklen je Tag und der Bereich des Ladestands.
+- **Akkuzyklen:** äquivalente Vollzyklen je Tag und der Bereich des Ladestands.
 - **Prognosegüte:** mittlerer absoluter Fehler und Abweichung je Quelle, nach Vorlaufzeit.
   Weniger ist besser. Die Abweichung ist Ist minus Prognose.
 - **Laufzeiten der Geräte:** je gesteuertem Gerät, wie lange und wie oft es lief.

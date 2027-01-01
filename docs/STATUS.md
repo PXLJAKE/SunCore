@@ -51,6 +51,19 @@ Asked for before any device leaves shadow mode. No hardware was written.
   are not affected. Limits: nobody watches while SunCore stays shut down, and a charge the user starts
   in those two minutes with exactly the same power is switched off once.
 
+## Review of every page (PR 8-N)
+
+- Walked every page on a phone in German. Changed: one word for the battery (`Akku`) and one form of
+  address (`du`) in the German texts; the manual charge form, which took half the battery card, and
+  the grid settings per device open on demand; a state of charge that stays gets no chip; the day
+  line no longer claims to intervene while the battery is in shadow mode or only observed; short
+  PNG and CSV buttons; the explanation of an option sits next to it; *Advanced* has its own icon.
+- Fixed on the way: in German the sources of the forecast showed as raw ids (`hasMessage` only asked
+  the English catalogue, whose late texts are not loaded then), and the names of two target lines at
+  the same height were drawn over each other.
+- Left: prices inside a reason have no currency (`0.317/kWh`): the planner does not know it. The MQTT
+  entity names keep `Batterie`, because a new name would show up in existing dashboards.
+
 ## Feed in instead of charging (ADR-0031, one PR)
 
 - `planner/feed_in.py` marks `BatteryBand.charge_lock`; the controller caps charging at 0 W, the gate
