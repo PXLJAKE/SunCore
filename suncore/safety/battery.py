@@ -270,6 +270,9 @@ class BatteryContext:
     """The user's manual charge (ADR-0024): replaces the plan and price conditions of B3."""
     phases: PhaseGuard | None = None
     """The per-phase limit of the house connection (``None`` = not configured)."""
+    claimed_w: float = 0.0
+    """Increases of other assets the gate already let through against the same snapshot: not yet
+    in ``live``, so they take their share of the import limit (as for a device, G1)."""
 
 
 def plan_band(plan: Plan, now: datetime) -> tuple[BatteryBand | None, bool]:
@@ -329,7 +332,7 @@ def is_discharge_lock(ctx: BatteryContext) -> bool:
     if (target.grid_charge_w or 0.0) > 0:
         return False
     if target.max_discharge_w is not None:
-        deficit = ctx.live.deficit_w
+        deficit = claimed_deficit_w(ctx)
         if deficit is None or target.max_discharge_w + POWER_TOLERANCE_W < deficit:
             return True
     if target.min_soc_pct is not None:
@@ -347,10 +350,27 @@ def can_cause_import(ctx: BatteryContext) -> bool:
 def projected_import_w(ctx: BatteryContext) -> float | None:
     """Import under the action, assuming the battery covers nothing (conservative).
 
-    ``max(0, house - pv) + grid_charge_w``; ``None`` when grid or battery power is unknown.
+    ``max(0, house - pv + claimed) + grid_charge_w``; ``None`` when grid or battery power is
+    unknown.
     """
-    deficit = ctx.live.deficit_w
+    deficit = claimed_deficit_w(ctx)
     return None if deficit is None else deficit + grid_charge_w(ctx)
+
+
+def claimed_deficit_w(ctx: BatteryContext) -> float | None:
+    """The house deficit once the increases already let through show up."""
+    net = ctx.live.house_net_w
+    return None if net is None else max(0.0, net + max(0.0, ctx.claimed_w))
+
+
+def added_import_w(ctx: BatteryContext) -> float:
+    """What the action adds to the grid import at most, for the gate's claim: the charge power
+    beyond the present one, or the discharge a lock ends (unknown battery power counts as 0)."""
+    battery = ctx.live.battery_w or 0.0
+    charge = grid_charge_w(ctx)
+    if charge > 0:
+        return max(0.0, charge - battery)
+    return max(0.0, -battery) if is_discharge_lock(ctx) else 0.0
 
 
 def manual_grant(ctx: BatteryContext) -> ManualCharge | None:
@@ -371,13 +391,13 @@ def grid_charge_bound_w(ctx: BatteryContext) -> float | None:
     """B2: ``min(model max charge, adapter limit, granted power, import and phase headroom)``.
 
     ``None`` when any bound is unknown (then no grid charging at all). Import headroom =
-    ``import_limit_w - max(0, house - pv) - reserve_w`` (the current import without the
+    ``import_limit_w - max(0, house - pv + claimed) - reserve_w`` (the current import without the
     battery, so a battery already charging from the grid does not count twice).
     """
     model, limit = ctx.model, ctx.import_limit_w
     allowed = granted_charge_w(ctx)
     adapter = ctx.ranges.grid_charge_w
-    deficit = ctx.live.deficit_w
+    deficit = claimed_deficit_w(ctx)
     if model is None or allowed is None or adapter is None or limit is None or deficit is None:
         return None
     headroom = limit - deficit - ctx.reserve_w
@@ -786,6 +806,7 @@ __all__ = [
     "BatteryGateConfig",
     "BatteryLive",
     "BatteryWatch",
+    "added_import_w",
     "can_cause_import",
     "check_capabilities",
     "check_discharge_lock",
@@ -795,6 +816,7 @@ __all__ = [
     "check_min_soc",
     "check_model",
     "check_ranges",
+    "claimed_deficit_w",
     "evaluate_battery",
     "granted_charge_w",
     "grid_charge_bound_w",

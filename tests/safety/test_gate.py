@@ -1307,5 +1307,5 @@ def test_invariant_helpers_treat_battery_actions_as_no_device_change() -> None:
     action = BatteryAction(min_soc_pct=20)
     device = switch_device()
     assert action_turns_on(action, device) is None
-    assert expected_power_w(action, device, None) is None
+    assert expected_power_w(action, device) is None
     assert action_matches_state(action, DeviceState(on=True)) is False

@@ -215,7 +215,8 @@ def test_grid_examples() -> None:
 
 def test_setpoint_toward_base_never_adds_load() -> None:
     dev = climate_device()
-    rt = runtime(dev.id, base_setpoint_c=22.0)
+    base = SetpointAction(setpoint_c=22.0, base_c=22.0)
+    rt = runtime(dev.id, base_setpoint_c=22.0, baseline=base)
     state = DeviceState(on=True, setpoint_c=20.0, mode="cool")
     back = ctx(SetpointAction(setpoint_c=21.0, base_c=22.0), dev, state=state, rt=rt)
     assert inv.power_delta_w(back) is not None
@@ -228,15 +229,14 @@ def test_setpoint_toward_base_never_adds_load() -> None:
 def test_continuous_power_conversion() -> None:
     # The action carries W for every unit of the control (review of PR 8-A, R3-2).
     amps = continuous_device(unit="A")  # 0 to 16 A on three phases
-    assert inv.expected_power_w(PowerSetpointAction(power_w=4140.0), amps, None) == 4140.0
-    assert inv.expected_power_w(PowerSetpointAction(power_w=99_000.0), amps, None) == 16 * 690
+    assert inv.expected_power_w(PowerSetpointAction(power_w=4140.0), amps) == 4140.0
+    assert inv.expected_power_w(PowerSetpointAction(power_w=99_000.0), amps) == 16 * 690
     watts = continuous_device()
-    assert inv.expected_power_w(PowerSetpointAction(power_w=1234.0), watts, None) == 1234.0
-    assert inv.expected_power_w(StepAction(step=2), steps_device(), None) == 3000.0
-    assert inv.expected_power_w(StepAction(step=9), steps_device(), None) is None
-    assert inv.expected_power_w(ModeAction(mode="off"), climate_device(), None) == 0.0
-    assert inv.expected_power_w(ReleaseAction(), switch_device(), None) is None
-    est = PowerEstimate(value_w=500.0, uncertainty_w=100.0)
+    assert inv.expected_power_w(PowerSetpointAction(power_w=1234.0), watts) == 1234.0
+    assert inv.expected_power_w(StepAction(step=2), steps_device()) == 3000.0
+    assert inv.expected_power_w(StepAction(step=9), steps_device()) is None
+    assert inv.expected_power_w(ModeAction(mode="off"), climate_device()) == 0.0
+    assert inv.expected_power_w(ReleaseAction(), switch_device()) is None
     dev = switch_device().model_copy(
         update={
             "power_model": switch_device().power_model.model_copy(
@@ -244,7 +244,7 @@ def test_continuous_power_conversion() -> None:
             )
         }
     )
-    assert inv.expected_power_w(SwitchAction(on=True), dev, est) == 600.0
+    assert inv.expected_power_w(SwitchAction(on=True), dev) is None
 
 
 # --- comfort -------------------------------------------------------------------------

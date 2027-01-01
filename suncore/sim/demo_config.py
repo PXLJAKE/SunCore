@@ -39,11 +39,13 @@ from suncore.sim.demo_devices import (
     AC_ENERGY_TODAY_ID,
     AC_ENERGY_YESTERDAY_ID,
     AC_ID,
+    AC_POWER_W,
     FORECAST_TODAY_ID,
     FORECAST_TOMORROW_ID,
     OPEN_METEO_TODAY_ID,
     OPEN_METEO_TOMORROW_ID,
     POOL_POWER_ID,
+    POOL_PUMP_POWER_W,
     POOL_SWITCH_ID,
     PRICE_ID,
     ROD_LIMIT_ID,
@@ -91,7 +93,7 @@ def instantiate_device(
             power_model["power_role"] = "power"
             power_model.pop("energy_role", None)
             power_model.pop("counter_update_s", None)
-    if nominal_w is not None and power_model["kind"] in ("learned", "nominal"):
+    if nominal_w is not None:
         power_model["nominal_w"] = nominal_w
     if power_model["kind"] == "nominal":
         power_model.pop("power_role", None)
@@ -152,6 +154,7 @@ def demo_devices(catalog: TemplateCatalog, *, flex: bool = False) -> DevicesConf
                 },
                 priority=20,
                 power_kind="measured",
+                nominal_w=AC_POWER_W,
                 comfort=(22.0, 26.0),
             ),
             instantiate_device(
@@ -161,6 +164,7 @@ def demo_devices(catalog: TemplateCatalog, *, flex: bool = False) -> DevicesConf
                 entities={"switch": POOL_SWITCH_ID, "power": POOL_POWER_ID},
                 priority=10,
                 power_kind="measured",
+                nominal_w=POOL_PUMP_POWER_W,
             ),
             instantiate_device(
                 _device_template(catalog, "generic.number_load"),

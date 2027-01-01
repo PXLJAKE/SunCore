@@ -170,7 +170,8 @@ def action_turns_on(action: Action, device: DeviceConfig) -> bool | None:  # noq
             stepped = step_power_w(device.control, step)
             return stepped > 0 if stepped is not None else step > 0
         case PowerSetpointAction(power_w=power):
-            return power > 0
+            # "0 W" on a number whose minimum is above zero is a level, not a switch-off
+            return power > 0 or _held_at_minimum(action, device)
         case SetpointAction():
             return True
         case ChargeAction():
@@ -202,11 +203,13 @@ def is_switch_transition(action: Action, device: DeviceConfig, state: DeviceStat
 def expected_power_w(  # noqa: PLR0911, PLR0912 - one branch per action kind
     action: Action,
     device: DeviceConfig,
-    estimate: PowerEstimate | None,
     observed: ChargeAction | None = None,
     ctx_observed: LoadpointAction | None = None,
 ) -> float | None:
     """Power the device is expected to draw after the action (``None`` = unknown).
+
+    Without a nominal power an on/off, set-point or SG-ready load is unknown, whatever its meter
+    shows now: the draw in a pause or at part load says nothing about the draw after a raise.
 
     A ``ChargeAction`` without ``phases`` runs on the ``observed`` phases, else on the wired
     ones (the upper bound). A ``LoadpointAction`` is the **potential** power (``maxCurrent`` on
@@ -218,14 +221,14 @@ def expected_power_w(  # noqa: PLR0911, PLR0912 - one branch per action kind
                 return 0.0
             if device.program is not None:
                 return program_peak_w(device)  # P5: a start draws up to the profile's peak
-            return nominal if nominal is not None else _upper(estimate)
+            return nominal
         case StepAction(step=step):
             if isinstance(device.control, SgReadyControl):
                 # SG state 2 is the heat pump's own operation (nothing SunCore adds, like a
                 # climate base set-point); states 3/4 may run it flat out (H4, PR 6-K).
                 if step == SG_NORMAL:
                     return 0.0
-                return nominal if nominal is not None else _upper(estimate)
+                return nominal
             return step_power_w(device.control, step)
         case ModeAction(mode=mode):
             if mode == HVAC_OFF:
@@ -235,14 +238,14 @@ def expected_power_w(  # noqa: PLR0911, PLR0912 - one branch per action kind
                 for entry in control.modes:
                     if entry.value == mode:
                         return entry.power_w
-            return nominal if nominal is not None else _upper(estimate)
+            return nominal
         case PowerSetpointAction(power_w=power):
             control = device.control
             if isinstance(control, ContinuousControl):
                 return _commanded_power_w(power, control, nominal)
             return max(0.0, power)
         case SetpointAction():
-            return nominal if nominal is not None else _upper(estimate)
+            return nominal
         case ChargeAction():
             control = device.control
             if not isinstance(control, ChargerControl):
@@ -259,10 +262,6 @@ def expected_power_w(  # noqa: PLR0911, PLR0912 - one branch per action kind
         case InverterLimitAction():
             return None  # rejected by the gate before the invariants (6-B, not supported)
     return None  # pragma: no cover - exhaustive
-
-
-def _upper(estimate: PowerEstimate | None) -> float | None:
-    return None if estimate is None else estimate.upper_w
 
 
 def _continuous_power_w(value: float, control: ContinuousControl, nominal: float | None) -> float:
@@ -283,41 +282,51 @@ def _commanded_power_w(power_w: float, control: ContinuousControl, nominal: floa
     return value_to_power_w(min(max(value, control.min), control.max), control, nominal)
 
 
-def power_delta_w(ctx: InvariantContext) -> float | None:
+def power_delta_w(ctx: InvariantContext) -> float | None:  # noqa: PLR0911
     """Added demand of the action in W (negative = reduces load); ``None`` = unknown.
 
     A set-point shift back toward the user's base never adds load. A shift away from
     the base on a running unit adds an unknown amount up to the nominal power, so the
     delta is ``nominal - estimate.lower`` (the full nominal without an estimate).
+
+    The direction is the command's, never the estimate's: a command that lowers the level of
+    the control adds nothing, whatever the device draws, and one that raises it is counted from
+    the lower of the observed level and the estimate. A device observed off starts from 0 W.
     """
-    expected = expected_power_w(
-        ctx.action, ctx.device, ctx.estimate, ctx.ev.observed, ctx.lp.observed
+    if isinstance(ctx.action, SetpointAction) and _toward_base(ctx):
+        return _toward_base_delta_w(ctx)
+    level = observed_level_w(ctx)
+    # Not for an SG-ready heat pump: at a full store every intensified state counts as load (H4).
+    lowers = (
+        level is not None
+        and not isinstance(ctx.device.control, SgReadyControl)
+        and not command_raises(ctx)
     )
+    expected = expected_power_w(ctx.action, ctx.device, ctx.ev.observed, ctx.lp.observed)
     if expected is None:
         return None
-    has_estimate = ctx.estimate is not None and ctx.estimate.quality in (
-        Quality.OK,
-        Quality.STALE,
-    )
+    drawn = ctx.estimate.lower_w if ctx.estimate is not None and ctx.estimate.usable else None
     if isinstance(ctx.action, SetpointAction):
-        if _toward_base(ctx.action, ctx.runtime, ctx.state):
-            current = ctx.estimate.lower_w if has_estimate and ctx.estimate else expected
-            return min(0.0, expected - current)
-        current = ctx.estimate.lower_w if has_estimate and ctx.estimate else 0.0
-        return expected - current
-    if has_estimate and ctx.estimate is not None:
-        current = ctx.estimate.lower_w
-    else:
-        level = observed_level_w(ctx)
-        if level is not None:
-            current = level
-        else:
-            on = device_is_on(ctx.state)
-            if on is True and ctx.device.power_model.nominal_w is not None:
-                current = ctx.device.power_model.nominal_w
-            else:
-                current = 0.0  # off or unknown: assume nothing is running (conservative)
-    return expected - current
+        # A unit that is off is switched on by a set-point write (lg_thinq): from 0 W.
+        return expected if device_is_on(ctx.state) is False else expected - (drawn or 0.0)
+    if level is not None:
+        current = level if drawn is None else min(level, drawn)
+        return min(0.0, expected - current) if lowers else expected - current
+    on = device_is_on(ctx.state)
+    if on is False:
+        return expected  # the meter may still show the power from before the switch-off
+    if drawn is not None:
+        return expected - drawn
+    nominal = ctx.device.power_model.nominal_w
+    # unknown state: assume nothing is running (conservative)
+    return expected - (nominal if on is True and nominal is not None else 0.0)
+
+
+def _toward_base_delta_w(ctx: InvariantContext) -> float:
+    nominal = ctx.device.power_model.nominal_w
+    if nominal is None or ctx.estimate is None or not ctx.estimate.usable:
+        return 0.0
+    return min(0.0, nominal - ctx.estimate.lower_w)
 
 
 def observed_level_w(ctx: InvariantContext) -> float | None:  # noqa: PLR0911 - one per control
@@ -364,12 +373,15 @@ def _recorded_base_c(runtime: DeviceRuntime) -> float | None:
     return runtime.base_setpoint_c if runtime.under_control else None
 
 
-def _toward_base(action: SetpointAction, runtime: DeviceRuntime, state: DeviceState | None) -> bool:
-    """Set-point moves toward (or onto) the user's base: demand does not increase."""
-    recorded = _recorded_base_c(runtime)
-    base = recorded if recorded is not None else action.base_c
-    current = state.setpoint_c if state is not None and state.setpoint_c is not None else base
-    return abs(action.setpoint_c - base) <= abs(current - base) + SETPOINT_TOLERANCE_C
+def _known_state(ctx: InvariantContext) -> DeviceState | None:
+    return ctx.state if ctx.state is not None and ctx.state.known else None
+
+
+def _toward_base(ctx: InvariantContext) -> bool:
+    """Set-point moves toward (or onto) the user's base: demand does not increase. The base is
+    the recorded or the observed one, never what the action claims (review R3-3)."""
+    assert isinstance(ctx.action, SetpointAction)
+    return not _setpoint_raises(ctx.action, ctx.runtime, _known_state(ctx))
 
 
 # --- invariants -----------------------------------------------------------------
@@ -460,7 +472,7 @@ def _check_charge_grid(ctx: InvariantContext, delta: float) -> Reason | None:
     surplus = ctx.surplus
     lower = None if surplus is None or surplus.quality is not Quality.OK else surplus.lower_w
     grid = None if ctx.flows is None else ctx.flows.grid_w.value
-    after = expected_power_w(ctx.action, ctx.device, ctx.estimate, ctx.ev.observed, ctx.lp.observed)
+    after = expected_power_w(ctx.action, ctx.device, ctx.ev.observed, ctx.lp.observed)
     assert after is not None  # a known delta has a known expected power
     return check_charge_grid(
         after_w=after,
@@ -486,7 +498,7 @@ def _check_program_grid(ctx: InvariantContext, delta: float) -> Reason | None:
     surplus = ctx.surplus
     lower = None if surplus is None or surplus.quality is not Quality.OK else surplus.lower_w
     grid = None if ctx.flows is None else ctx.flows.grid_w.value
-    after = expected_power_w(ctx.action, ctx.device, ctx.estimate)
+    after = expected_power_w(ctx.action, ctx.device)
     assert after is not None  # a known delta has a known expected power
     return check_program_grid(
         after_w=after,
@@ -720,10 +732,13 @@ def _fuse_shed(ctx: InvariantContext) -> bool:
     )
 
 
-def _user_base_c(runtime: DeviceRuntime) -> float | None:
+def _user_base_c(runtime: DeviceRuntime, state: DeviceState | None) -> float | None:
     """The user's own set-point for H4 (review 6-K, A3): the takeover baseline the gate read
     back (renewed after a detected override), never the controller's ``base_c`` that the gate
-    copies into ``base_setpoint_c`` on every write."""
+    copies into ``base_setpoint_c`` on every write. Before the take-over it is the observed
+    set-point, which is then still the user's own."""
+    if not runtime.under_control and state is not None and state.setpoint_c is not None:
+        return state.setpoint_c
     baseline = runtime.baseline
     if isinstance(baseline, SetpointAction):
         return baseline.setpoint_c
@@ -754,7 +769,7 @@ def check_heat_pump(ctx: InvariantContext) -> Reason | None:
             ctx.now,
             waived=_failsafe(ctx),
         ),
-        check_lift_base(action, device, _user_base_c(ctx.runtime)),
+        check_lift_base(action, device, _user_base_c(ctx.runtime, _known_state(ctx))),
         check_heat_pump_failsafe(
             is_load_increase(ctx),
             device,
@@ -769,14 +784,17 @@ def check_heat_pump(ctx: InvariantContext) -> Reason | None:
 
 
 def is_load_increase(ctx: InvariantContext) -> bool:
-    """The action may add load: not a release, not a switch-off, and a positive or unknown
-    added demand (an unknown one counts as an increase - the conservative direction)."""
+    """The action may add load: not a release, not a switch-off, and either a command that asks
+    for more (:func:`command_raises`) or a positive or unknown added demand (an unknown one
+    counts as an increase - the conservative direction)."""
     if isinstance(ctx.action, ReleaseAction | BatteryAction):
         return False
     if isinstance(ctx.action, LoadpointAction):
         return loadpoint_raises(ctx.action, ctx.lp.observed)
     if action_turns_on(ctx.action, ctx.device) is False:
         return False
+    if command_raises(ctx):
+        return True
     delta = power_delta_w(ctx)
     return delta is None or delta > POWER_TOLERANCE_W
 
@@ -805,9 +823,9 @@ def command_raises(ctx: InvariantContext) -> bool:  # noqa: PLR0911 - one per co
         return False
     if isinstance(action, LoadpointAction):
         return loadpoint_raises(action, ctx.lp.observed)
-    if action_turns_on(action, ctx.device) is False and not _held_at_minimum(action, ctx.device):
+    if action_turns_on(action, ctx.device) is False:
         return False
-    state = ctx.state if ctx.state is not None and ctx.state.known else None
+    state = _known_state(ctx)
     if isinstance(action, SetpointAction):
         return _setpoint_raises(action, ctx.runtime, state)
     if isinstance(ctx.device.control, SgReadyControl) and isinstance(action, StepAction):
@@ -819,7 +837,7 @@ def command_raises(ctx: InvariantContext) -> bool:  # noqa: PLR0911 - one per co
         if device_is_on(state) is not True:
             return True
         return isinstance(action, ModeAction) and (state is None or state.mode != action.mode)
-    commanded = expected_power_w(action, ctx.device, None, ctx.ev.observed, ctx.lp.observed)
+    commanded = expected_power_w(action, ctx.device, ctx.ev.observed, ctx.lp.observed)
     return commanded is None or commanded > level + POWER_TOLERANCE_W
 
 
@@ -828,7 +846,7 @@ def _held_at_minimum(action: Action, device: DeviceConfig) -> bool:
     minimum, so the command is a level like any other and not a switch-off."""
     if not isinstance(action, PowerSetpointAction):
         return False
-    written = expected_power_w(action, device, None)  # clamped to the control's range
+    written = expected_power_w(action, device)  # clamped to the control's range
     return written is None or written > 0
 
 
@@ -840,6 +858,8 @@ def _setpoint_raises(
     where heating and cooling cannot be told apart. An unreadable set-point counts as the
     base: only a move onto it is no raise. Before a take-over the base is the observed
     set-point, never an older record."""
+    if device_is_on(state) is False:
+        return True  # the write itself may switch the unit on
     observed = None if state is None else state.setpoint_c
     recorded = _recorded_base_c(runtime)
     base = recorded if recorded is not None else observed
@@ -872,9 +892,7 @@ def check_grid_situation(ctx: InvariantContext) -> Reason | None:
         kind=ctx.device.kind,
         flagged=ctx.device.para14a,
         increase=increase,
-        after_w=expected_power_w(
-            ctx.action, ctx.device, ctx.estimate, ctx.ev.observed, ctx.lp.observed
-        ),
+        after_w=expected_power_w(ctx.action, ctx.device, ctx.ev.observed, ctx.lp.observed),
         flows=ctx.flows,
         grid=ctx.grid,
     )

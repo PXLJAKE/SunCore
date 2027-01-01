@@ -58,6 +58,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import math
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta, tzinfo
@@ -139,6 +140,7 @@ from suncore.safety.battery import (
     BatteryGateConfig,
     BatteryLive,
     BatteryWatch,
+    added_import_w,
     evaluate_battery,
     grid_charge_w,
     is_discharge_lock,
@@ -241,7 +243,6 @@ REASON_LATE_CONFIRMED: Final = Reason(key="safety.late_confirmed")
 REASON_RELEASE_DEFERRED: Final = Reason(key="safety.release_deferred")
 REASON_RELEASE_PENDING: Final = Reason(key="safety.release_pending")
 REASON_MODE_CHANGED: Final = Reason(key="safety.mode_changed")
-REASON_RATE_LIMITED: Final = Reason(key="safety.rate_limited")
 REASON_RECONFIGURED: Final = Reason(key="safety.reconfigured")
 REASON_ORPHANED: Final = Reason(key="safety.orphaned")
 """The device SunCore controlled was removed or re-mapped and could not be released."""
@@ -313,6 +314,10 @@ BATTERY_SCOPE: Final = BATTERY_ASSET_ID
 """The watchdog scope of the battery (its own faults; site faults pause it too)."""
 _LATE_START: Final = timedelta(minutes=2)
 """A charge whose write was not read back may still start this long after it was sent."""
+_LATE_START_CHECK: Final = timedelta(seconds=30)
+"""How often a released battery is read while such a charge may still start."""
+REASON_BATTERY_LATE_START: Final = Reason(key="safety.battery_late_start")
+"""Released, but watched: the start of a charge was sent and never confirmed."""
 
 MAX_CONSECUTIVE_FAILURES: Final = 3
 """After this many failed writes in a row the device scope trips (watchdog)."""
@@ -435,7 +440,7 @@ class SafetyGate:
         self._sent_ts: dict[str, datetime] = {}
         # Load increases let through against one GateInputs snapshot (key: its ts).
         self._claims_ts: datetime | None = None
-        self._claims: dict[str, float] = {}
+        self._claims: dict[str, tuple[str | None, float]] = {}
         # Island and §14a history for the cool-down (G6); kept across a configuration change.
         self._grid_memory: GridMemory = (
             predecessor._grid_memory if predecessor is not None else GridMemory()
@@ -1176,7 +1181,11 @@ class SafetyGate:
                     if runtime.under_control
                     else await actuator.takeover_baseline()
                 )
-                reasons += evaluate_battery(self._battery_context(action, actuator, baseline, now))
+                reasons += evaluate_battery(
+                    self._battery_context(
+                        action, actuator, baseline, now, claimed_w=self._battery_claims_w()
+                    )
+                )
             return await self._decide(intent, DecisionKind.SHADOW, now, reasons, mode)
         pause = self._watchdog.pause_reason(BATTERY_SCOPE, now)
         if pause is not None:
@@ -1218,7 +1227,9 @@ class SafetyGate:
             # stopped is let go, never started again.
             return await self._battery_let_go(actuator, runtime, observed, now, charging=True)
         baseline = runtime.baseline if runtime.under_control else await actuator.takeover_baseline()
-        ctx = self._battery_context(action, actuator, baseline, now)
+        ctx = self._battery_context(
+            action, actuator, baseline, now, claimed_w=self._battery_claims_w()
+        )
         violations = evaluate_battery(ctx)
         if violations:
             return await self._decide(intent, DecisionKind.REJECTED, now, violations, mode)
@@ -1259,7 +1270,32 @@ class SafetyGate:
             )
             self._proposals[intent.id] = decision
             return decision
-        return await self._battery_write(intent, action, actuator, now, mode)
+        return await self._claimed_battery_write(intent, action, actuator, now, mode, ctx)
+
+    async def _claimed_battery_write(  # noqa: PLR0917
+        self,
+        intent: Intent,
+        action: BatteryAction,
+        actuator: BatteryActuator,
+        now: datetime,
+        mode: OperatingMode,
+        ctx: BatteryContext,
+    ) -> Decision:
+        """Claimed like a device's increase (:meth:`_claimed_write`): one judged against the same
+        snapshot must see the import this causes. The held state and its lease are judged on
+        measurements alone."""
+        claim_ts = self._claim(intent.id, added_import_w(ctx), owner=BATTERY_ASSET_ID)
+        try:
+            decision = await self._battery_write(intent, action, actuator, now, mode)
+        except BaseException:
+            self._unclaim(intent.id, claim_ts)
+            raise
+        if decision.kind is not DecisionKind.ACCEPTED:
+            self._unclaim(intent.id, claim_ts)
+        return decision
+
+    def _battery_claims_w(self) -> float:
+        return self._claimed_w(but=BATTERY_ASSET_ID)
 
     def _setpoint_unverified(self, action: Action) -> bool:
         """ADR-0024 decision 7: until the user saw a charge end without SunCore (inverter timeout
@@ -1314,6 +1350,8 @@ class SafetyGate:
         actuator: BatteryActuator,
         baseline: Action | None,
         now: datetime,
+        *,
+        claimed_w: float = 0.0,
     ) -> BatteryContext:
         config = self._battery
         assert config is not None
@@ -1352,6 +1390,7 @@ class SafetyGate:
             ev_lock=self._ev_lock(now),
             manual=self._manual_charge(config, now),
             phases=self._phase_guard(config),
+            claimed_w=claimed_w,
         )
 
     @staticmethod
@@ -1400,7 +1439,11 @@ class SafetyGate:
             previous_slot = self._limiter.last_write(BATTERY_ASSET_ID)
             if not self._limiter.try_acquire(BATTERY_ASSET_ID, now):
                 return await self._decide(
-                    intent, DecisionKind.REJECTED, now, (REASON_RATE_LIMITED,), mode
+                    intent,
+                    DecisionKind.REJECTED,
+                    now,
+                    (self._rate_limited(BATTERY_ASSET_ID, now),),
+                    mode,
                 )
             if not runtime.under_control and not actuator.prepared():
                 # Kostal §3.5: the fallback registers are written and read back before the
@@ -1453,7 +1496,13 @@ class SafetyGate:
                         entry for entry in self._sent_charges if now - entry[2] < _LATE_START
                     )
             if failed is None:
-                ctx = self._battery_context(requested, actuator, runtime.baseline, now)
+                ctx = self._battery_context(
+                    requested,
+                    actuator,
+                    runtime.baseline,
+                    now,
+                    claimed_w=self._battery_claims_w(),
+                )
                 violations = evaluate_battery(ctx)
                 if violations:
                     # Judged again right before the write: something changed meanwhile.
@@ -1470,6 +1519,10 @@ class SafetyGate:
                         )
                     await self._save(runtime)
                 self._note_sent_charge(intent, requested, now)
+                if (requested.grid_charge_w or 0.0) > 0:
+                    # Saved before the write, so a restart in the settle wait still knows it.
+                    runtime = runtime.model_copy(update={"unseen_charge_ts": now})
+                    await self._save(runtime)
                 written = intent.model_copy(update={"action": ctx.target})
                 try:
                     context_id = await actuator.apply(written)
@@ -1539,6 +1592,10 @@ class SafetyGate:
                         "pending_ts": None,
                     }
                 )
+                if (requested.grid_charge_w or 0.0) > 0:
+                    # Only seeing the charge itself proves that it started: another state that
+                    # reads back says nothing about a start still on its way.
+                    runtime = runtime.model_copy(update={"unseen_charge_ts": None})
                 # The write itself was the first beat: the next one is due ``heartbeat_s`` after the
                 # write, not after the read-back (the inverter's timer started at the write).
                 self._battery_beat = now
@@ -2001,7 +2058,11 @@ class SafetyGate:
             previous_slot = self._limiter.last_write(INVERTER_ASSET_ID)
             if not self._limiter.try_acquire(INVERTER_ASSET_ID, now):
                 return await self._decide(
-                    intent, DecisionKind.REJECTED, now, (REASON_RATE_LIMITED,), mode
+                    intent,
+                    DecisionKind.REJECTED,
+                    now,
+                    (self._rate_limited(INVERTER_ASSET_ID, now),),
+                    mode,
                 )
             if not runtime.under_control:
                 baseline = as_limit(await actuator.read_back())
@@ -2442,27 +2503,35 @@ class SafetyGate:
             await self.release_device(INVERTER_ASSET_ID, faults[0].reason, origin=Origin.SAFETY)
         return reason
 
+    def _rate_limited(self, asset_id: str, now: datetime) -> Reason:
+        allowed = self._limiter.next_allowed(asset_id)
+        wait = 0.0 if allowed is None else (allowed - now).total_seconds()
+        return Reason(key="safety.rate_limited", args={"remaining_s": max(1, math.ceil(wait))})
+
     # --- per-snapshot claims ---------------------------------------------------------------
 
     def _snapshot_ts(self) -> datetime | None:
         inputs = self._inputs()
         return None if inputs is None else inputs.ts
 
-    def _claimed_w(self) -> float:
-        """Increases already let through against the current snapshot."""
+    def _claimed_w(self, *, but: str | None = None) -> float:
+        """Increases already let through against the current snapshot (``but`` = without the
+        claim of this owner: an asset is not in its own way)."""
         ts = self._snapshot_ts()
         if ts is None or ts != self._claims_ts:
             return 0.0
-        return sum(self._claims.values())
+        return sum(w for owner, w in self._claims.values() if but is None or owner != but)
 
-    def _claim(self, intent_id: str, delta: float | None) -> datetime | None:
+    def _claim(
+        self, intent_id: str, delta: float | None, *, owner: str | None = None
+    ) -> datetime | None:
         ts = self._snapshot_ts()
         if ts != self._claims_ts:
             self._claims_ts = ts
             self._claims = {}
         if ts is None or delta is None or delta <= 0:
             return None
-        self._claims[intent_id] = delta
+        self._claims[intent_id] = (owner, delta)
         return ts
 
     def _unclaim(self, intent_id: str, ts: datetime | None) -> None:
@@ -2495,7 +2564,7 @@ class SafetyGate:
             previous_slot = self._limiter.last_write(device_id)
             if not self._limiter.try_acquire(device_id, now):
                 return await self._decide(
-                    intent, DecisionKind.REJECTED, now, (REASON_RATE_LIMITED,), mode
+                    intent, DecisionKind.REJECTED, now, (self._rate_limited(device_id, now),), mode
                 )
             if not runtime.under_control:
                 baseline = await actuator.read_back()
@@ -2873,7 +2942,7 @@ class SafetyGate:
                 intent, DecisionKind.ACCEPTED, now, (REASON_RELEASED, reason), mode
             )
 
-    async def _release_battery(  # noqa: PLR0917
+    async def _release_battery(  # noqa: PLR0911, PLR0917
         self,
         intent: Intent,
         runtime: DeviceRuntime,
@@ -2909,7 +2978,29 @@ class SafetyGate:
             for a in (runtime.last_written, runtime.pending_action, *runtime.attempted)
         )
         unsure = (fallback and bool(runtime.attempted)) or (charged and not checking)
+        late = None if fallback else self._late_start_until(runtime, now)
         if observed is not None and not unsure and same_state(baseline, observed, fields):
+            if late is not None:
+                # A start that was never read back may still arrive: stay responsible for the
+                # battery until it cannot, so the charge is switched off and not taken for the
+                # user's own.
+                due = min(late, now + _LATE_START_CHECK)
+                await self._save(
+                    runtime.model_copy(
+                        update={
+                            "release_due_ts": due,
+                            "release_due_reason": REASON_BATTERY_RELEASE_CHECK.key,
+                        }
+                    )
+                )
+                return await self._decide(
+                    intent,
+                    DecisionKind.ACCEPTED,
+                    now,
+                    (REASON_RELEASED, REASON_BATTERY_LATE_START),
+                    mode,
+                    observed=observed,
+                )
             return await self._battery_released(
                 intent,
                 runtime,
@@ -2984,6 +3075,14 @@ class SafetyGate:
             intent, DecisionKind.ACCEPTED, now, (REASON_RELEASED, reason), mode, observed=observed
         )
 
+    def _late_start_until(self, runtime: DeviceRuntime, now: datetime) -> datetime | None:
+        """Until when a charge that was sent but never read back may still start; ``None`` = no
+        such charge."""
+        if runtime.unseen_charge_ts is None:
+            return None
+        until = runtime.unseen_charge_ts + _LATE_START
+        return until if until > now else None
+
     @staticmethod
     def _release_backoff_s(attempt: int) -> float:
         if attempt <= 0:
@@ -3025,6 +3124,7 @@ class SafetyGate:
                 "release_due_ts": None,
                 "release_due_reason": None,
                 "attempted": (),
+                "unseen_charge_ts": None,
             }
         )
         await self._save(released)
@@ -3703,7 +3803,7 @@ class SafetyGate:
         ):
             in_flight.append(runtime.last_written)
         for action in in_flight:
-            expected = expected_power_w(action, config, estimate)
+            expected = expected_power_w(action, config)
             if expected is not None:
                 power = max(power, expected)
         return power

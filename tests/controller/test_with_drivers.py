@@ -42,13 +42,13 @@ def test_levels_are_what_the_drivers_write() -> None:
     quantiser = CallableQuantiser(
         setpoint_steps={"ac": ac.effective_step_c}, power_snaps={"rod": rod.snap_power_w}
     )
-    table = build_levels(rod_cfg, rod.device_state(), None, SETTINGS, quantiser)
+    table = build_levels(rod_cfg, rod.device_state(), SETTINGS, quantiser)
     assert table is not None
     for level in table.levels:
         assert isinstance(level.action, PowerSetpointAction)
         assert rod.snap_power_w(level.action.power_w) == level.action.power_w
     state = ac.device_state()
-    table = build_levels(ac_cfg, state, None, SETTINGS, quantiser)
+    table = build_levels(ac_cfg, state, SETTINGS, quantiser)
     assert table is not None
     assert [lv.setpoint_c for lv in table.levels] == [21.0, 22.0, 23.0]
     # Unknown devices and odd callables fall back safely.

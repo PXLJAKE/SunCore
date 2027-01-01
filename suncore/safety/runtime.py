@@ -65,6 +65,9 @@ class DeviceRuntime(BaseModel):
     """Battery: the resolved targets of every write SunCore sent or attempted while under
     control (deduplicated). A release never takes one of these values for the user's own
     (a late-landing or partly applied write); cleared when control ends."""
+    unseen_charge_ts: AwareDatetime | None = None
+    """Battery: when the newest grid charge was sent that no read-back has shown yet. Its start
+    may arrive late, so a release watches the battery until it cannot any more."""
     adapter_memory: dict[str, float] = Field(default_factory=dict)
     """Battery: user settings found at takeover that the baseline action cannot express (the
     integration's own charge power), so that a release after a restart restores them too."""

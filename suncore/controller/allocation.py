@@ -693,7 +693,6 @@ class Allocator:
         if state is None or not state.known:
             m.reset(now, rs.plain(rs.STATE_UNKNOWN))
             return
-        estimate = inputs.estimates.get(device.id)
         # The user's base set-point is kept while the unit is shifted *or a shift is in flight*:
         # a cloud integration (lg_thinq) pushes the new set-point before the gate confirms the
         # write, and rebasing onto it would turn every shift into a new base (a ratchet).
@@ -703,7 +702,6 @@ class Allocator:
         table = build_levels(
             device,
             state,
-            estimate,
             self._settings,
             self._quantiser,
             base_setpoint_c=base,
@@ -852,12 +850,15 @@ class Allocator:
         m: DeviceMachine, estimate: PowerEstimate | None, state: DeviceState | None
     ) -> float:
         """What ``safety.invariants.power_delta_w`` subtracts from a rise's expected power."""
-        if estimate is not None and _known(estimate):
-            return estimate.lower_w
+        drawn = estimate.lower_w if estimate is not None and _known(estimate) else None
         if isinstance(m.device.control, SetpointControl):
+            return drawn or 0.0
+        if state is None or not _is_on(state):
             return 0.0
-        nominal = m.device.power_model.nominal_w
-        return nominal if _is_on(state) and nominal is not None else 0.0
+        assert m.table is not None
+        seen = observed_level(m.table, m.device, state)
+        level_w = 0.0 if seen is None else m.table.level(seen).power_w
+        return level_w if drawn is None else min(level_w, drawn)
 
     @staticmethod
     def _cap(m: DeviceMachine, band: DeviceBand, local: datetime) -> tuple[int, Reason | None]:

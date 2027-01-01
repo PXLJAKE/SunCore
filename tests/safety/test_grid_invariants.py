@@ -121,7 +121,7 @@ def test_grid_situation_rejects_exactly_the_unsafe_increases(
     if not increase:
         assert verdict is None, "a reduction or a release never trips G3-G6 (G2)"
         return
-    after = inv.expected_power_w(c.action, c.device, c.estimate)
+    after = inv.expected_power_w(c.action, c.device)
     reading = c.flows.grid_w if c.flows is not None else None
     if grid.grid_state is GridState.ISLAND:
         assert verdict == g.REASON_ISLAND_NO_INCREASE  # G4

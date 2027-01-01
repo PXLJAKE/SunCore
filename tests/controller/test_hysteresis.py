@@ -26,7 +26,7 @@ SETTINGS = ControlSettings()
 def machine(**device: object) -> DeviceMachine:
     config = switch_device(**device)  # type: ignore[arg-type]
     m = DeviceMachine(config, SETTINGS)
-    table = build_levels(config, None, None, SETTINGS, ConfigQuantiser())
+    table = build_levels(config, None, SETTINGS, ConfigQuantiser())
     assert table is not None
     m.sync(T0, table, 0)
     return m
@@ -63,7 +63,7 @@ def test_sync_adopts_the_observed_level_once() -> None:
     config = switch_device()
     m = DeviceMachine(config, SETTINGS)
     assert m.phase is Phase.IDLE
-    table = build_levels(config, None, None, SETTINGS, ConfigQuantiser())
+    table = build_levels(config, None, SETTINGS, ConfigQuantiser())
     assert table is not None
     m.sync(T0, table, 1)
     assert (m.phase, m.level, m.active) == (Phase.STEADY, 1, True)
@@ -137,7 +137,7 @@ def test_set_points_are_not_switches() -> None:
     from suncore.core.control import DeviceState  # noqa: PLC0415
 
     state = DeviceState(on=True, mode="heat", setpoint_c=21.0)
-    table = build_levels(config, state, None, SETTINGS, ConfigQuantiser())
+    table = build_levels(config, state, SETTINGS, ConfigQuantiser())
     assert table is not None
     m.sync(T0, table, 0)
     assert m.blocked_by_protection(T0, 2) is None

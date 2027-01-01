@@ -21,12 +21,14 @@ from suncore.core.battery import (
     GridChargePolicy,
     ManualCharge,
     PhaseGuard,
+    resolve_battery_action,
 )
 from suncore.core.control import BatteryBand
 from suncore.core.decisions import DecisionKind, OperatingMode, Origin, Reason
 from suncore.core.grid import Para14aStatus
 from suncore.safety.battery import BatteryContext, BatteryLive, evaluate_battery, quantise
 from suncore.safety.grid import GridSafety
+from suncore.safety.runtime import MemoryRuntimeStore
 from tests.safety.test_battery_gate import FakeBattery, keys, plan, rig
 
 NOW = datetime(2026, 12, 24, 1, 0, tzinfo=UTC)
@@ -127,9 +129,12 @@ CHARGE = BatteryAction(grid_charge_w=3000)
 
 
 def with_manual(
-    mode: OperatingMode = OperatingMode.AUTOMATIC, battery: FakeBattery | None = None, **config: Any
+    mode: OperatingMode = OperatingMode.AUTOMATIC,
+    battery: FakeBattery | None = None,
+    store: MemoryRuntimeStore | None = None,
+    **config: Any,
 ) -> Any:
-    r = rig(battery or FakeBattery(), mode=mode)
+    r = rig(battery or FakeBattery(), mode=mode, store=store)
     r.plans["now"] = plan()
     manual = ManualCharge(
         power_w=3000,
@@ -390,24 +395,27 @@ async def test_a_manual_charge_during_the_settle_wait_ends_with_the_wish() -> No
     assert len(r.battery.released) == 1
 
 
-@pytest.mark.parametrize(("wait_s", "released"), [(30, 2), (600, 1)])
-async def test_a_failed_manual_charge_may_still_start_behind_a_later_confirmed_one(
-    wait_s: float, released: int
-) -> None:
+async def test_a_failed_manual_charge_is_over_before_the_next_one_is_sent() -> None:
     r, wish = with_manual(setpoint_verified=False, battery=FakeBattery(silent_fail=True))
     r.plans["now"] = plan(grid_charge_max_w=3000)
     assert (await r.submit(CHARGE, origin=Origin.USER)).kind is DecisionKind.FAILED
     wish["now"] = None
     await r.tick()
     assert len(r.battery.released) == 1
-    await r.tick(wait_s)
+    # As long as the first start may still arrive, nothing new is sent or proposed.
+    await r.tick(30)
+    r.plans["now"] = plan(grid_charge_max_w=3000, now=r.clock.now)
+    early = await r.submit(BatteryAction(grid_charge_w=2000))
+    assert early.kind is DecisionKind.REJECTED, keys(early)
+    for _ in range(10):
+        await r.tick(30)
     r.plans["now"] = plan(grid_charge_max_w=3000, now=r.clock.now)
     proposal = await r.submit(BatteryAction(grid_charge_w=2000))
     decision = await r.gate.confirm(proposal.intent.id)
     assert decision is not None
     assert decision.kind is DecisionKind.FAILED, keys(decision)
     await r.tick()
-    assert len(r.battery.released) == released
+    assert len(r.battery.released) == 1
 
 
 def test_the_band_does_not_widen_the_users_power() -> None:
@@ -427,6 +435,71 @@ async def test_a_start_that_is_not_visible_yet_is_still_switched_off() -> None:
     assert len(r.battery.released) == 1
     await r.tick(30)
     assert len(r.battery.released) == 1  # proven by the read-back, not repeated
+    assert (await r.gate._runtime("battery")).under_control  # but the start may still arrive
+    for _ in range(4):
+        await r.tick(30)
+    assert len(r.battery.released) == 1
+    assert not (await r.gate._runtime("battery")).under_control
+
+
+async def test_a_start_that_arrives_after_the_release_is_switched_off_again() -> None:
+    """Once the release was proven this charge used to pass for the user's own and went on."""
+    caps = frozenset(BatteryCapability) - {BatteryCapability.HARDWARE_FALLBACK}
+    r, _ = with_manual(battery=FakeBattery(caps=caps, silent_fail=True))
+    await r.submit(CHARGE, origin=Origin.USER)
+    await r.gate.release_device("battery", Reason(key="controller.battery.manual_cancelled"))
+    await r.tick(30)
+    base = r.battery.state
+    r.battery.state = resolve_battery_action(CHARGE, base)  # the inverter was only slow
+    for _ in range(6):
+        await r.tick(30)
+    assert len(r.battery.released) == 2
+    assert r.battery.released[-1] == base
+    assert r.battery.state == base
+    assert not (await r.gate._runtime("battery")).under_control
+
+
+async def test_a_confirmed_other_state_does_not_end_the_watch() -> None:
+    """A lock that reads back says nothing about the start that is still on its way."""
+    caps = frozenset(BatteryCapability) - {BatteryCapability.HARDWARE_FALLBACK}
+    r, _ = with_manual(battery=FakeBattery(caps=caps, silent_fail=True))
+    await r.submit(CHARGE, origin=Origin.USER)
+    r.battery.silent_fail = False
+    r.plans["now"] = plan(discharge_lock=True, now=r.clock.now)
+    await r.tick()
+    locked = await r.submit(BatteryAction(max_discharge_w=0))
+    assert locked.kind is DecisionKind.ACCEPTED, keys(locked)
+    await r.gate.release_device("battery", Reason(key="controller.battery.manual_cancelled"))
+    await r.tick(30)
+    assert (await r.gate._runtime("battery")).under_control
+
+
+async def test_the_watch_survives_a_restart_in_the_settle_wait() -> None:
+    caps = frozenset(BatteryCapability) - {BatteryCapability.HARDWARE_FALLBACK}
+    store = MemoryRuntimeStore()
+    battery = FakeBattery(caps=caps, silent_fail=True)
+    r, _ = with_manual(battery=battery, store=store)
+    seen = []
+
+    async def dies(_: float) -> None:
+        seen.append(await store.load_runtime("battery"))
+        raise RuntimeError
+
+    r.gate._sleep = dies
+    with pytest.raises(RuntimeError):
+        await r.submit(CHARGE, origin=Origin.USER)
+    (saved,) = seen
+    assert saved is not None
+    assert saved.unseen_charge_ts is not None
+    assert saved.pending_action is None  # nothing else tells of the charge
+
+
+async def test_a_confirmed_charge_is_released_without_a_watch() -> None:
+    caps = frozenset(BatteryCapability) - {BatteryCapability.HARDWARE_FALLBACK}
+    r, _ = with_manual(battery=FakeBattery(caps=caps))
+    assert (await r.submit(CHARGE, origin=Origin.USER)).kind is DecisionKind.ACCEPTED
+    await r.gate.release_device("battery", Reason(key="controller.battery.manual_cancelled"))
+    await r.tick(30)
     assert not (await r.gate._runtime("battery")).under_control
 
 

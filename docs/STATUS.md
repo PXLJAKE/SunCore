@@ -26,6 +26,31 @@ sessions; 1.0 follows after H7 unless question 10 decides otherwise ·
 - `UNVERIFIED` on hardware. The battery strategies now each have one honest sentence in step 5;
   `target_by_time` behaves like self-consumption (the goal of step 8 binds with every strategy).
 
+## Grid rules with an unknown power (follow-up of PR 8-A, one PR)
+
+Asked for before any device leaves shadow mode. No hardware was written.
+
+- **Unknown is unknown.** An on/off, set-point or SG-ready load needs a nominal power to be raised
+  (`safety.power_unknown`), whatever its meter shows: the draw in a pause or at part load says nothing
+  about the draw after a raise. Before, an idle device counted as 0 to 10 W. SunCore no longer takes
+  over what it could not switch on again: without the figure a device is only observed, and the
+  reason says where to enter it. The device form now offers it for measured and counter devices too.
+  **Changes for users:** a measured device set up without a nominal power is not controlled any more.
+- A set-point write to a unit that is off counts as a switch-on.
+- **The command gives the direction** (`command_raises`, so far only for W1): a raise counts as one
+  whatever a learned lower bound says; a lower level never needs surplus. The base set-point is the
+  recorded or the observed one, never the one the action names (grid rules and H4).
+- "0 W" on a number whose minimum is above zero is a level, not a switch-off.
+- `safety.rate_limited` from the gate carries `remaining_s`.
+- **Battery claims:** a grid charge or a discharge lock claims the import it adds, and sees the
+  increases already let through against the same snapshot. Not covered: the limit per phase, because
+  a claim does not say which phase it is on; that guard follows the measured currents.
+- **Late charge start:** a charge that was sent and never read back keeps the released battery under
+  watch for two minutes (`safety.battery_late_start`, a look every 30 s). If the start arrives, it is
+  switched off. New charges wait that long, also after a restart. Adapters with a hardware fallback
+  are not affected. Limits: nobody watches while SunCore stays shut down, and a charge the user starts
+  in those two minutes with exactly the same power is switched off once.
+
 ## Honest savings (2027-01-01, after the trial)
 
 - ADR-0026: `day_summary` (timeseries.db schema 4) keeps the change of the stored energy and the
@@ -310,8 +335,8 @@ Plan: [`plans/phase-8.md`](plans/phase-8.md) (outages, plan view, goals page, te
 - The battery lease also judges a charge whose write was never read back while another state is
   confirmed (it could start late over a discharge lock and go on). Open: a second failed read-back
   overwrites `pending_action`, so for a verified battery the first one is forgotten.
-- Open (since before this work, `control-safety`): a failed manual start that lands only after the
-  confirmed release is taken for the user's own setting and goes on charging.
+- Closed later ("Grid rules with an unknown power"): a failed manual start that lands only after the
+  confirmed release was taken for the user's own setting and went on charging.
 - `UNVERIFIED`: every one of them on hardware, and whether a floor above the SoC makes a system charge.
 - Not expressible yet: a mode select together with a power number (FoxESS, SolaX, sonnen, Sungrow),
   percent of the inverter's rating (GoodWe power), a discharge cap that ends at 10 W (Sungrow).

@@ -308,7 +308,7 @@ export function deviceFormFromConfig(
   };
 }
 
-/** The power model to store: roles follow the chosen kind, the nominal power only when needed. */
+/** The power model to store: roles follow the chosen kind, the nominal power is optional for the measuring kinds. */
 export function powerModelFromForm(
   form: DeviceForm,
   template: Pick<DeviceTemplate, 'roles'> | null,
@@ -326,7 +326,7 @@ export function powerModelFromForm(
     kind,
     power_role: kind === 'measured' || kind === 'learned' ? powerRole : null,
     energy_role: energy,
-    nominal_w: kind === 'learned' || kind === 'nominal' ? form.nominalW : null,
+    nominal_w: form.nominalW,
     counter_update_s: energy !== null ? form.powerRoles.counterUpdateS : null,
     power_update_s:
       (kind === 'measured' || kind === 'learned') && powerRole !== null

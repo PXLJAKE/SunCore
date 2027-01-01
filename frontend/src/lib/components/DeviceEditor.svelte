@@ -256,16 +256,14 @@
       </select>
       <FieldIssues issues={at('power_model')} id="{uid}-pm-err" />
     </div>
-    {#if current?.needsNominal}
-      <NumberField
-        label={t('device.nominal')}
-        bind:value={form.nominalW}
-        unit={UNIT.w}
-        min={0}
-        hint={t('device.nominal_hint')}
-        issues={at('power_model', 'nominal_w')}
-      />
-    {/if}
+    <NumberField
+      label={t('device.nominal')}
+      bind:value={form.nominalW}
+      unit={UNIT.w}
+      min={0}
+      hint={t(current?.needsNominal ? 'device.nominal_hint' : 'device.nominal_hint_measured')}
+      issues={at('power_model', 'nominal_w')}
+    />
     {#if (form.powerKind === 'measured' || form.powerKind === 'learned') && powerSensorMapped}
       <NumberField
         label={t('device.power_update')}

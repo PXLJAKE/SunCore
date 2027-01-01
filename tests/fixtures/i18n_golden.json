@@ -957,7 +957,7 @@
   "lang": "en",
   "key": "controller.power_unknown",
   "args": {},
-  "expected": "The device's power is unknown: it cannot be controlled."
+  "expected": "The device's power is unknown, so SunCore cannot control it. Enter the nominal power in the device settings."
  },
  {
   "lang": "en",
@@ -1600,6 +1600,12 @@
   "key": "device.nominal_hint",
   "args": {},
   "expected": "The power the device draws when it runs, in watts (see the rating plate)."
+ },
+ {
+  "lang": "en",
+  "key": "device.nominal_hint_measured",
+  "args": {},
+  "expected": "The power the device draws when it runs, in watts (see the rating plate). Without it SunCore only observes the device, because it cannot judge what switching it on adds."
  },
  {
   "lang": "en",
@@ -7873,6 +7879,12 @@
  },
  {
   "lang": "en",
+  "key": "safety.battery_late_start",
+  "args": {},
+  "expected": "Released. SunCore sent the start of a charge that was never confirmed, so it keeps watching the battery for up to two minutes."
+ },
+ {
+  "lang": "en",
   "key": "safety.battery_min_soc_below_baseline",
   "args": {
    "min_soc_pct": "abc",
@@ -10291,7 +10303,7 @@
   "lang": "de",
   "key": "controller.power_unknown",
   "args": {},
-  "expected": "Die Leistung des Geräts ist unbekannt: Es kann nicht gesteuert werden."
+  "expected": "Die Leistung des Geräts ist unbekannt, deshalb kann SunCore es nicht steuern. Trag in den Geräteeinstellungen die Nennleistung ein."
  },
  {
   "lang": "de",
@@ -10934,6 +10946,12 @@
   "key": "device.nominal_hint",
   "args": {},
   "expected": "Die Leistung, die das Gerät im Betrieb aufnimmt, in Watt (siehe Typenschild)."
+ },
+ {
+  "lang": "de",
+  "key": "device.nominal_hint_measured",
+  "args": {},
+  "expected": "Die Leistung, die das Gerät im Betrieb aufnimmt, in Watt (siehe Typenschild). Ohne sie beobachtet SunCore das Gerät nur, weil es nicht abschätzen kann, was ein Einschalten ausmacht."
  },
  {
   "lang": "de",
@@ -17204,6 +17222,12 @@
   "key": "safety.battery_inputs_stale",
   "args": {},
   "expected": "Die Messwerte sind zu alt, um die Akku-Grenzen zu halten: zurückgegeben."
+ },
+ {
+  "lang": "de",
+  "key": "safety.battery_late_start",
+  "args": {},
+  "expected": "Freigegeben. SunCore hat einen Ladestart gesendet, der nie bestätigt wurde, und beobachtet den Akku deshalb bis zu zwei Minuten weiter."
  },
  {
   "lang": "de",
