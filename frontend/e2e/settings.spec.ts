@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test } from '@playwright/test';
-import { resetDemo } from './helpers';
+import { expectNoAxeViolations, resetDemo } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -62,43 +62,83 @@ test.describe('Settings overview', () => {
     expect((await goals()).one_off).toBeNull();
   });
 
-  test('labs: a second SunCore with a made-up battery, next to the real one', async ({
+  test('labs: switched on under Advanced, set up in a tab of its own', async ({
     page,
     request,
-  }) => {
+  }, testInfo) => {
     const headers = { 'X-SunCore-Request': '1' };
     await request.post('/api/v1/lab/reset', { headers });
+    // The old address of the page leads to the switch.
     await page.goto('/#/settings/labs');
-    await expect(page.getByTestId('lab-status')).toContainText('Labs is off');
-    // A reset keeps the settings: loads of an earlier run on this server are still listed.
-    const loads = page.getByTestId('lab-load');
-    while ((await loads.count()) > 0) await loads.first().getByRole('button').last().click();
-    await page.getByTestId('lab-load-add').click();
-    await page.getByTestId('lab-start').click();
-    await expect(page.getByTestId('lab-error')).toContainText('Please fill in every field');
-    await page.getByTestId('lab-load').getByLabel('Name').fill('Pump');
-    await page.getByTestId('lab-load').getByLabel('Power').fill('800');
-    await page.getByTestId('lab-start').click();
-    await expect(page.getByTestId('lab-status')).toContainText('Running since');
-    await page.getByTestId('lab-open').click();
+    await expect(page).toHaveURL(/#\/settings\/advanced$/);
+    await expect(page.getByTestId('settings-link-labs')).toHaveCount(0);
+    await expect(page.getByTestId('nav-lab')).toHaveCount(0);
+    const toggle = page.getByTestId('lab-toggle');
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('nav-lab')).toHaveText('Labs');
+    await expectNoAxeViolations(page);
+
+    await page.getByTestId('nav-lab').click();
+    await expect(page).toHaveTitle('SunCore Labs');
     await expect(page.getByTestId('lab-banner')).toContainText('Nothing real is switched');
     await expect(page.getByTestId('mode-badge')).toHaveText('Automatic mode');
     // A stop in here would stop nothing real.
     await expect(page.locator('.estop')).toHaveCount(0);
     await expect(page.getByTestId('connection')).toHaveAttribute('data-status', 'live');
-    await page.goto('/lab/#/settings');
-    await expect(page.getByTestId('settings-link-advanced')).toBeVisible();
-    await expect(page.getByTestId('settings-link-labs')).toHaveCount(0);
-    await page.getByTestId('lab-banner').getByRole('link').click();
-    await page.getByTestId('lab-stop').click();
-    await expect(page.getByTestId('lab-status')).toContainText('Labs is off');
+
+    // Everything about the lab is in the lab.
+    await page.goto('/lab/#/settings/labs');
+    await expect(page.getByTestId('lab-status')).toContainText('Running since');
+    await expect(page.getByTestId('lab-toggle')).toHaveCount(0);
+    // The settings survive a reset: loads of an earlier run on this server are still listed.
+    const loads = page.getByTestId('lab-load');
+    while ((await loads.count()) > 0) await loads.first().getByRole('button').last().click();
+    await page.getByTestId('lab-load-add').click();
+    await page.getByTestId('lab-apply').click();
+    await expect(page.getByTestId('lab-error')).toContainText('Please fill in every field');
+    await loads.getByLabel('Name').fill('Pump');
+    await loads.getByLabel('Power').fill('800');
+    await page.getByTestId('lab-apply').click();
+    await expect(page.getByTestId('lab-apply')).toBeEnabled();
+    await expect(page.getByTestId('lab-error')).toHaveCount(0);
+    await expect(page.getByTestId('lab-tariff')).toBeVisible();
+    await expectNoAxeViolations(page);
+    // The bar stays in sight on every page, also after scrolling down.
+    for (const hash of ['#/', '#/plan', '#/history', '#/settings', '#/settings/labs']) {
+      await page.goto(`/lab/${hash}`);
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await expect(page.getByTestId('lab-banner')).toBeInViewport({ ratio: 1 });
+    }
+    await expect(loads).toHaveCount(1);
+    await page.screenshot({ path: testInfo.outputPath('labs.png'), fullPage: true });
+    await page.getByTestId('lab-goals').getByRole('link').click();
+    await expect(page.getByTestId('goals-battery')).toBeVisible();
+    await expect(page.getByTestId('settings-page')).toContainText('Pump');
+    await expect(page.getByTestId('connection')).toHaveAttribute('data-status', 'live');
+
+    await page.goto('/lab/#/settings/labs');
+    await page.getByTestId('lab-reset').click();
+    await page.getByTestId('lab-reset-yes').click();
+    await expect(page.getByTestId('lab-status')).toContainText('Running since');
+    await expect(page.getByTestId('lab-apply')).toBeEnabled();
+
+    await page.getByTestId('nav-lab').click();
+    await expect(page).toHaveTitle('SunCore');
+    await expect(page.getByTestId('lab-banner')).toHaveCount(0);
+    await page.goto('/#/settings/advanced');
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByTestId('nav-lab')).toHaveCount(0);
     await request.post('/api/v1/lab/reset', { headers });
   });
 
   test('the index leads to every group and back', async ({ page }) => {
     await page.goto('/#/settings');
     const index = page.getByTestId('settings-index');
-    await expect(index.getByRole('link')).toHaveCount(6);
+    await expect(index.getByRole('link')).toHaveCount(5);
     await index.getByRole('link', { name: /Home Assistant/ }).click();
     await expect(page).toHaveURL(/#\/settings\/ha$/);
     await expect(page.getByTestId('settings-page')).toHaveAttribute('data-page', 'ha');

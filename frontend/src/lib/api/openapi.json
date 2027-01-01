@@ -8095,6 +8095,10 @@
             "title": "Lab",
             "type": "boolean"
           },
+          "lab_running": {
+            "title": "Lab Running",
+            "type": "boolean"
+          },
           "mode": {
             "enum": [
               "shadow",
@@ -8113,6 +8117,7 @@
           "version",
           "demo",
           "lab",
+          "lab_running",
           "mode"
         ],
         "title": "InfoOut",

@@ -22,6 +22,7 @@ from suncore.core.config import (
     WizardState,
 )
 from suncore.core.decisions import OperatingMode
+from suncore.core.devices import DeviceConfig
 from suncore.core.measurements import SITE_BATTERY_W, SITE_GRID_W, SITE_HOUSE_W, SITE_PV_W
 from suncore.core.series import TimeRange, TimeSeries
 from suncore.core.signals import Quality
@@ -300,50 +301,77 @@ class LabService:
                 house=EntityRef(entity_id=HOUSE_ID),
             )
         )
+        size = {
+            "capacity_wh": settings.capacity_wh,
+            "max_charge_w": settings.max_charge_w,
+            "max_discharge_w": settings.max_discharge_w,
+            "reserve_pct": settings.min_soc_pct,
+        }
         before = await config.get("battery")
-        if not isinstance(before, BatterySettings):
-            before = self.main.battery_config or BatterySettings()
-        model = BatteryModel(
-            capacity_wh=settings.capacity_wh,
-            max_charge_w=settings.max_charge_w,
-            max_discharge_w=settings.max_discharge_w,
-            reserve_pct=settings.min_soc_pct,
-            bms_drift_margin_pct=0.0,
+        if isinstance(before, BatterySettings) and before.model is not None:
+            # A running lab: only the size changes, the rest was set by the user in the lab.
+            kept = before.model.model_dump()
+            if before.model.max_soc_pct <= settings.min_soc_pct:
+                kept["max_soc_pct"] = 100.0
+            body = before.model_dump() | {"model": kept | size}
+            await config.put("battery", BatterySettings.model_validate(body))
+        else:
+            await config.put("battery", self._new_battery(size))
+        before_devices = await config.get("devices")
+        devices = self._devices(
+            templates, before_devices.devices if isinstance(before_devices, DevicesConfig) else []
         )
-        await config.put(
-            "battery",
-            BatterySettings(
-                adapter_template_id="generic.battery",
-                entities={
-                    "min_soc_number": EntityRef(entity_id=MIN_SOC_ID),
-                    "max_charge_number": EntityRef(entity_id=MAX_CHARGE_ID),
-                    "max_discharge_number": EntityRef(entity_id=MAX_DISCHARGE_ID),
-                    "grid_charge_number": EntityRef(entity_id=GRID_CHARGE_ID),
-                },
-                model=model,
-                strategy=before.strategy,
-                grid_charge=before.grid_charge,
-                risk=before.risk,
-                setpoint_measured=True,
-            ),
+        modes = await config.get("operation")
+        # What the user set by hand in the lab stays; everything new starts in automatic mode.
+        old = modes.device_modes if isinstance(modes, OperationConfig) else {}
+        old_ids = (
+            {d.name: d.id for d in before_devices.devices}
+            if isinstance(before_devices, DevicesConfig)
+            else {}
         )
-        devices = self._devices(templates)
         await config.put("devices", devices)
         # Last: a new battery or device falls back to shadow when it is stored.
         await config.put(
             "operation",
             OperationConfig(
-                mode=OperatingMode.AUTOMATIC,
-                battery_mode=OperatingMode.AUTOMATIC,
-                device_modes={d.id: OperatingMode.AUTOMATIC for d in devices.devices},
+                mode=modes.mode if isinstance(modes, OperationConfig) else OperatingMode.AUTOMATIC,
+                battery_mode=(
+                    modes.battery_mode
+                    if isinstance(modes, OperationConfig)
+                    else OperatingMode.AUTOMATIC
+                ),
+                device_modes={
+                    d.id: old.get(old_ids.get(d.name, ""), OperatingMode.AUTOMATIC)
+                    for d in devices.devices
+                },
             ),
         )
 
-    def _devices(self, templates: TemplateCatalog) -> DevicesConfig:
+    def _new_battery(self, size: dict[str, float]) -> BatterySettings:
+        """The simulated battery with the strategy of the real one."""
+        before = self.main.battery_config or BatterySettings()
+        return BatterySettings(
+            adapter_template_id="generic.battery",
+            entities={
+                "min_soc_number": EntityRef(entity_id=MIN_SOC_ID),
+                "max_charge_number": EntityRef(entity_id=MAX_CHARGE_ID),
+                "max_discharge_number": EntityRef(entity_id=MAX_DISCHARGE_ID),
+                "grid_charge_number": EntityRef(entity_id=GRID_CHARGE_ID),
+            },
+            model=BatteryModel.model_validate(size | {"bms_drift_margin_pct": 0.0}),
+            strategy=before.strategy,
+            grid_charge=before.grid_charge,
+            risk=before.risk,
+            setpoint_measured=True,
+        )
+
+    def _devices(self, templates: TemplateCatalog, before: Iterable[DeviceConfig]) -> DevicesConfig:
+        """One device per load; a load that was there before keeps its priority."""
         from suncore.sim.demo_config import instantiate_device  # noqa: PLC0415
 
         template = templates.get("generic.switch")
         assert isinstance(template, DeviceTemplate)
+        rank = {d.name: d.priority for d in before}
         return DevicesConfig(
             devices=[
                 instantiate_device(
@@ -354,7 +382,7 @@ class LabService:
                         "switch": f"switch.sim_{load_id(i)}",
                         "power": f"sensor.sim_{load_id(i)}_power",
                     },
-                    priority=10 * (i + 1),
+                    priority=rank.get(load.name, 10 * (len(rank) + i + 1)),
                     power_kind="measured",
                     nominal_w=load.power_w,
                 )

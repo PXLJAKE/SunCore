@@ -56,6 +56,15 @@
   ];
 
   const destination = $derived(destinationOf(router.route));
+  const inLab = $derived(app.info?.lab ?? false);
+  /** The lab is the same app one path deeper: an entry leads in, the same place leads out. */
+  const passage = $derived<{ href: string; label: MessageKey; icon: IconName } | null>(
+    inLab
+      ? { href: '../', label: 'nav.lab_leave', icon: 'prev' }
+      : app.info?.lab_running
+        ? { href: 'lab/', label: 'nav.lab', icon: 'flask' }
+        : null,
+  );
 
   // Fall back to the decision reasons while /info has not arrived.
   const mode = $derived<OperatingMode | null>(
@@ -82,7 +91,7 @@
   });
 
   $effect(() => {
-    document.title = t('app.title');
+    document.title = t(inLab ? 'app.title_lab' : 'app.title');
     document.documentElement.lang = i18n.locale;
   });
 
@@ -113,10 +122,17 @@
 
 <button class="skip" type="button" onclick={() => main?.focus()}>{t('nav.skip')}</button>
 
-<header class="appbar">
+{#if inLab}
+  <p class="labbar" role="note" data-testid="lab-banner">
+    <Icon name="flask" size={20} />
+    <span><strong>{t('nav.lab')}</strong> {t('demo.lab')}</span>
+  </p>
+{/if}
+
+<header class="appbar" class:lab={inLab}>
   <h1 class="brand">
-    <span class="logo"><Icon name="sun" size={22} /></span>
-    <span class="brand-name">{t('app.title')}</span>
+    <span class="logo"><Icon name={inLab ? 'flask' : 'sun'} size={22} /></span>
+    <span class="brand-name">{t(inLab ? 'app.title_lab' : 'app.title')}</span>
   </h1>
   <nav class="destinations" aria-label={t('nav.label')} data-testid="main-nav">
     {#each DESTINATIONS as d (d.id)}
@@ -129,6 +145,12 @@
         <span class="nav-label">{t(d.label)}</span>
       </a>
     {/each}
+    {#if passage}
+      <a class="passage" href={passage.href} data-testid="nav-lab">
+        <Icon name={passage.icon} size={22} />
+        <span class="nav-label">{t(passage.label)}</span>
+      </a>
+    {/if}
   </nav>
   <div class="status">
     {#if mode}
@@ -148,7 +170,7 @@
     </span>
   </div>
   <!-- Not in the lab: a stop there would stop nothing real, and somebody could rely on it. -->
-  {#if !app.info?.lab}
+  {#if !inLab}
     <div class="estop">
       <EmergencyStop />
     </div>
@@ -158,11 +180,6 @@
 <!-- Banners stack in a fixed order of severity: emergency stop first, then the demo note. -->
 <div class="banners">
   <EmergencyBanner />
-  {#if app.info?.lab}
-    <Banner tone="info" role="note" testid="lab-banner"
-      >{t('demo.lab')} <a href="../#/settings/labs">{t('demo.lab_back')}</a></Banner
-    >
-  {/if}
   {#if app.info?.demo}
     <Banner tone="info" role="note" testid="demo-banner">{t('demo.banner')}</Banner>
   {/if}
@@ -225,7 +242,7 @@
    * the emergency stop is always one tap away.
    */
   :global(:root) {
-    --sc-sticky-top: 56px;
+    --sc-sticky-top: calc(56px + var(--sc-labbar-h, 0px));
     --sc-sticky-bottom: calc(var(--sc-bottombar-h) + env(safe-area-inset-bottom, 0px));
   }
   :global(html) {
@@ -289,7 +306,9 @@
     inset: auto 0 0 0;
     z-index: 30;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-flow: column;
+    /* A long label gets the room it needs, the others share the rest. */
+    grid-auto-columns: minmax(min-content, 1fr);
     padding: 0 var(--sc-space-1) env(safe-area-inset-bottom, 0px);
     background: var(--sc-surface);
     border-top: 1px solid var(--sc-outline);
@@ -328,6 +347,41 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* --- Labs: another colour on every page, so nobody takes it for the real plant --- */
+  :global(:root:has(.labbar)) {
+    --sc-labbar-h: 48px;
+  }
+  .labbar {
+    position: sticky;
+    top: 0;
+    z-index: 31;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sc-space-2);
+    box-sizing: border-box;
+    height: var(--sc-labbar-h);
+    margin: 0;
+    padding: 0 var(--sc-space-4);
+    overflow: hidden;
+    background: var(--sc-info);
+    color: var(--sc-surface);
+    font-size: var(--sc-font-sm);
+    line-height: 1.25;
+  }
+  .labbar strong {
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .appbar.lab {
+    top: var(--sc-labbar-h);
+    background: var(--sc-info-bg);
+  }
+  .lab .logo {
+    background: var(--sc-info);
+    color: var(--sc-surface);
   }
 
   /* --- status cluster --- */
@@ -438,7 +492,7 @@
   }
 
   @media (max-width: 599px) {
-    .brand-name {
+    .appbar:not(.lab) .brand-name {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -451,7 +505,7 @@
   /* --- tablet: destinations as a second row of the top bar --- */
   @media (min-width: 600px) {
     :global(:root) {
-      --sc-sticky-top: 113px;
+      --sc-sticky-top: calc(113px + var(--sc-labbar-h, 0px));
       --sc-sticky-bottom: 0px;
     }
     .appbar {
@@ -490,6 +544,9 @@
       padding: 0;
       background: none !important;
     }
+    .destinations .passage {
+      border: 1px solid var(--sc-outline-strong);
+    }
     .destinations a:hover {
       color: var(--sc-text);
       background: var(--sc-surface-sunken);
@@ -512,7 +569,7 @@
   /* --- desktop: one row --- */
   @media (min-width: 1024px) {
     :global(:root) {
-      --sc-sticky-top: var(--sc-appbar-h);
+      --sc-sticky-top: calc(var(--sc-appbar-h) + var(--sc-labbar-h, 0px));
     }
     .appbar {
       flex-wrap: nowrap;

@@ -87,20 +87,26 @@ Assistant Green ist **noch nicht gemessen** (`UNVERIFIED`); beginne mit einem ku
 
 ## 6. Labs: mit einem ausgedachten Akku testen
 
-Unter *Einstellungen > Labs* läuft SunCore ein zweites Mal. Solar, Hausverbrauch und Preise sind
-deine echten Werte. Der Akku und die Verbraucher sind ausgedacht. So siehst du, was eine andere
-Akkugröße oder ein anderer Tarif bringt, und kannst Einstellungen ausprobieren.
+In Labs läuft SunCore ein zweites Mal. Du schaltest es unter *Einstellungen > Erweitert* ein.
+Solar, Hausverbrauch und Preise sind deine echten Werte. Der Akku und die Verbraucher sind
+ausgedacht. So siehst du, was eine andere Akkugröße oder ein anderer Tarif bringt, und kannst
+Einstellungen ausprobieren.
 
 - **Nichts Echtes wird geschaltet.** Labs liest aus Home Assistant, kann dort aber nichts ändern.
   Dein echtes SunCore steuert daneben normal weiter. Der Strom deiner echten Geräte zählt in Labs
   zum Hausverbrauch.
-- Lege Größe, Leistung und Mindestladestand fest und tippe auf **Labs starten**. Mit **Labs
-  öffnen** siehst du das zweite SunCore. Oben steht auf jeder Seite, dass es Labs ist.
+- Solange Labs an ist, steht neben „Einstellungen“ der Punkt **Labs**. Er führt in das zweite
+  SunCore. Dort steht auf jeder Seite oben ein farbiger Balken, der beim Scrollen stehen bleibt. Mit
+  **Verlassen** kommst du zurück.
+- Alles für Labs stellst du in Labs unter *Einstellungen* ein: Akku, Verbraucher, Strompreis,
+  Netzladen, Ziele und die Reihenfolge der Verbraucher. In den normalen Einstellungen steht davon
+  nichts.
 - Beim ersten Start übernimmt Labs deine Einstellungen für Tarif, Prognose und Ziele. Danach sind
   sie getrennt: Ändere sie in Labs, und dein echtes SunCore bleibt, wie es ist.
 - Labs läuft auch nach einem Neustart weiter. Ab dem ersten ganzen Tag steht auf der Seite, was
   der Strom echt gekostet hat und was er mit dem ausgedachten Akku gekostet hätte.
-- **Von vorn anfangen** löscht alles, was Labs aufgezeichnet hat.
+- **Von vorn anfangen** löscht alles, was Labs aufgezeichnet hat, auch Ziele, Tarif und
+  Reihenfolge von Labs.
 
 Solange Labs läuft, rechnet SunCore zwei Pläne statt einem. Ohne eigenen Sensor für den
 Hausverbrauch rechnet SunCore ihn aus; dann stecken die Verluste deines echten Akkus mit darin.

@@ -83,20 +83,23 @@ passes 280 MB. The same job on a Raspberry Pi 4 or a Home Assistant Green is **n
 
 ## 6. Labs: try things with a made-up battery
 
-Under *Settings > Labs* SunCore runs a second time. Solar, house load and prices are your real
-values. The battery and the loads are made up. So you see what another battery size or tariff
-would bring, and you can try settings.
+In Labs SunCore runs a second time. You switch it on under *Settings > Advanced*. Solar, house
+load and prices are your real values. The battery and the loads are made up. So you see what
+another battery size or tariff would bring, and you can try settings.
 
 - **Nothing real is switched.** Labs reads from Home Assistant but cannot change anything there.
   Your real SunCore goes on as usual next to it. What your real devices use is part of the house
   load in Labs.
-- Set size, power and minimum charge level and press **Start Labs**. **Open Labs** shows the
-  second SunCore. Every page says at the top that it is Labs.
+- While Labs is on, the entry **Labs** stands next to "Settings". It leads to the second SunCore.
+  Every page there has a coloured bar at the top that stays when you scroll. **Leave** takes you
+  back.
+- Everything about Labs is set inside Labs under *Settings*: battery, loads, electricity price,
+  grid charging, goals and the order of the loads. The normal settings show none of it.
 - At the first start Labs copies your settings for tariff, forecast and goals. After that they are
   separate: change them in Labs and your real SunCore stays as it is.
 - Labs goes on after a restart. After the first whole day the page shows what the electricity
   really cost and what it would have cost with the made-up battery.
-- **Start over** deletes everything Labs recorded.
+- **Start over** deletes everything Labs recorded, also the goals, tariff and order set in Labs.
 
 While Labs runs, SunCore calculates two plans instead of one. Without a sensor for the house load SunCore
 calculates it; the losses of your real battery are then part of it.

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-<!-- Labs (ADR-0030): switch, made-up battery and loads, comparison with the real plant. -->
+<!-- Inside Labs (ADR-0030): made-up battery and loads, price, comparison with the real plant.
+     The real SunCore answers these calls; each change starts the lab again. -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { labApi } from '../../api/client';
@@ -9,9 +10,14 @@
   import { formatDateTime, numberFormat } from '../../i18n/format';
   import { i18n, t, tDynamic } from '../../i18n/index.svelte';
   import { labForm, labSettings, type LabForm } from '../../settings/lab';
+  import { settingsHash } from '../../router.svelte';
+  import { pageRows } from '../../settings/summary';
+  import { app } from '../../stores/app.svelte';
   import { wizard } from '../../stores/wizard.svelte';
+  import StepRows from './StepRows.svelte';
 
   const UNIT = { kwh: 'kWh', kw: 'kW', pct: '%', w: 'W' } as const;
+  const calls = labApi(true);
   const MAX_LOADS = 5;
   const REFRESH_MS = 15_000;
 
@@ -36,12 +42,12 @@
 
   onMount(() => {
     void (async () => {
-      await Promise.all([run(labApi.get), wizard.ensureLoaded()]);
+      await Promise.all([run(calls.get), wizard.ensureLoaded()]);
       if (lab) form = labForm(lab, wizard.saved.battery?.model ?? null);
     })();
     const timer = setInterval(() => {
       if (!busy && lab?.running)
-        void labApi.get().then(
+        void calls.get().then(
           (l) => (lab = l),
           () => undefined,
         );
@@ -49,16 +55,30 @@
     return () => clearInterval(timer);
   });
 
-  function start(event: SubmitEvent): void {
-    event.preventDefault();
+  /** The lab starts again with the new settings: read what it stores afresh. */
+  async function apply(before?: () => Promise<Lab>): Promise<void> {
     const settings = form && labSettings(form);
-    if (!settings) error = t('lab.invalid');
-    else void run(() => labApi.start(settings));
+    if (!settings) {
+      error = t('lab.invalid');
+      return;
+    }
+    await run(async () => {
+      await before?.();
+      return calls.start(settings);
+    });
+    if (error) return;
+    await app.load();
+    await wizard.discard();
+  }
+
+  function onsubmit(event: SubmitEvent): void {
+    event.preventDefault();
+    void apply();
   }
 
   async function reset(): Promise<void> {
     asking = false;
-    await run(labApi.reset);
+    await apply(calls.reset);
   }
 
   const money = (value: number, currency: string): string =>
@@ -68,57 +88,21 @@
       new Date(`${iso}T12:00:00`),
     );
   const c = $derived(lab?.comparison ?? null);
+  const tariff = $derived(pageRows('system', wizard.saved).filter((r) => r.step === 'tariff'));
 </script>
 
 {#if error}<p class="notice error" role="alert" data-testid="lab-error">{error}</p>{/if}
 
 {#if lab?.available && form}
-  <section class="card stack" data-testid="lab-status">
-    {#if lab.running}
-      <p role="status">
-        {t('lab.running', {
-          since: lab.since ? formatDateTime(new Date(lab.since), i18n.locale) : '',
-          soc: Math.round(lab.soc_pct ?? 0),
-        })}
-      </p>
-      {#if !lab.live}<p class="notice warn">{t('lab.no_values')}</p>{/if}
-      <div class="row">
-        <a class="btn" href="lab/" data-testid="lab-open">{t('lab.open')}</a>
-        <button
-          type="button"
-          class="btn secondary"
-          disabled={busy}
-          data-testid="lab-stop"
-          onclick={() => void run(labApi.stop)}>{t('lab.stop')}</button
-        >
-      </div>
-    {:else}
-      <p role="status">{t('lab.off')}</p>
-    {/if}
-  </section>
+  <p class="hint" role="status" data-testid="lab-status">
+    {#if busy}{t('lab.restarting')}{:else if lab.running}{t('lab.running', {
+        since: lab.since ? formatDateTime(new Date(lab.since), i18n.locale) : '',
+        soc: Math.round(lab.soc_pct ?? 0),
+      })}{/if}
+  </p>
+  {#if lab.running && !lab.live}<p class="notice warn">{t('lab.no_values')}</p>{/if}
 
-  {#if lab.since}
-    <section class="card stack" data-testid="lab-compare">
-      <h4>{t('lab.compare')}</h4>
-      {#if c && c.days > 0 && c.first && c.last && c.real_cost != null && c.lab_cost != null}
-        {@const currency = c.currency ?? 'EUR'}
-        <p>{t('lab.compare.days', { days: c.days, first: day(c.first), last: day(c.last) })}</p>
-        <dl>
-          <dt>{t('lab.compare.real')}</dt>
-          <dd>{money(c.real_cost, currency)}</dd>
-          <dt>{t('lab.compare.lab')}</dt>
-          <dd>{money(c.lab_cost, currency)}</dd>
-          <dt>{t('lab.compare.saved')}</dt>
-          <dd class="strong">{money(c.real_cost - c.lab_cost, currency)}</dd>
-        </dl>
-        <p class="hint">{t('lab.compare.hint')}</p>
-      {:else}
-        <p class="hint">{t('lab.compare.none')}</p>
-      {/if}
-    </section>
-  {/if}
-
-  <form class="card stack" onsubmit={start} novalidate>
+  <form class="card stack" {onsubmit} novalidate>
     <h4>{t('lab.battery')}</h4>
     <div class="cols">
       <NumberField
@@ -149,15 +133,6 @@
         min={5}
         max={90}
       />
-      {#if !lab.since}
-        <NumberField
-          label={t('lab.start_soc')}
-          bind:value={form.startSoc}
-          unit={UNIT.pct}
-          min={0}
-          max={100}
-        />
-      {/if}
     </div>
     <h4>{t('lab.loads')}</h4>
     <p class="hint">{t('lab.loads.hint')}</p>
@@ -190,36 +165,83 @@
       </div>
     {/if}
     <div class="row">
-      <button type="submit" class="btn" disabled={busy} data-testid="lab-start"
-        >{t(lab.running ? 'lab.apply' : 'lab.start')}</button
+      <button type="submit" class="btn" disabled={busy} data-testid="lab-apply"
+        >{t('lab.apply')}</button
       >
-      {#if lab.since && !asking}
+    </div>
+  </form>
+
+  <section class="card stack" data-testid="lab-goals">
+    <h4>{t('lab.goals')}</h4>
+    <p class="hint">{t('lab.goals.hint')}</p>
+    <p><a class="btn secondary small" href={settingsHash('goals')}>{t('action.edit')}</a></p>
+  </section>
+
+  {#if tariff.length > 0}
+    <section class="stack" data-testid="lab-tariff">
+      <h4>{t('lab.tariff')}</h4>
+      <p class="hint">{t('lab.tariff.hint')}</p>
+      <StepRows rows={tariff} />
+    </section>
+  {/if}
+
+  {#if lab.since}
+    <section class="card stack" data-testid="lab-compare">
+      <h4>{t('lab.compare')}</h4>
+      {#if c && c.days > 0 && c.first && c.last && c.real_cost != null && c.lab_cost != null}
+        {@const currency = c.currency ?? 'EUR'}
+        <p>{t('lab.compare.days', { days: c.days, first: day(c.first), last: day(c.last) })}</p>
+        <dl>
+          <dt>{t('lab.compare.real')}</dt>
+          <dd>{money(c.real_cost, currency)}</dd>
+          <dt>{t('lab.compare.lab')}</dt>
+          <dd>{money(c.lab_cost, currency)}</dd>
+          <dt>{t('lab.compare.saved')}</dt>
+          <dd class="strong">{money(c.real_cost - c.lab_cost, currency)}</dd>
+        </dl>
+        <p class="hint">{t('lab.compare.hint')}</p>
+      {:else}
+        <p class="hint">{t('lab.compare.none')}</p>
+      {/if}
+    </section>
+  {/if}
+
+  <section class="card stack">
+    <h4>{t('lab.reset')}</h4>
+    {#if asking}
+      <p>{t('lab.reset.ask')}</p>
+      <NumberField
+        label={t('lab.start_soc')}
+        bind:value={form.startSoc}
+        unit={UNIT.pct}
+        min={0}
+        max={100}
+      />
+      <div class="row">
         <button
           type="button"
-          class="btn secondary"
+          class="btn small"
+          disabled={busy}
+          data-testid="lab-reset-yes"
+          onclick={() => void reset()}>{t('lab.reset.yes')}</button
+        >
+        <button type="button" class="btn secondary small" onclick={() => (asking = false)}
+          >{t('lab.cancel')}</button
+        >
+      </div>
+    {:else}
+      <p class="hint">{t('lab.reset.hint')}</p>
+      <div class="row">
+        <button
+          type="button"
+          class="btn secondary small"
           disabled={busy}
           data-testid="lab-reset"
           onclick={() => (asking = true)}>{t('lab.reset')}</button
         >
-      {/if}
-    </div>
-    {#if asking}
-      <div class="notice warn">
-        <p>{t('lab.reset.ask')}</p>
-        <div class="row">
-          <button
-            type="button"
-            class="btn small"
-            data-testid="lab-reset-yes"
-            onclick={() => void reset()}>{t('lab.reset.yes')}</button
-          >
-          <button type="button" class="btn secondary small" onclick={() => (asking = false)}
-            >{t('lab.cancel')}</button
-          >
-        </div>
       </div>
     {/if}
-  </form>
+  </section>
 {:else if lab && !lab.available}
   <p class="notice">{t('lab.error.off')}</p>
 {/if}

@@ -9,11 +9,14 @@
   import { expert } from '../../stores/expert.svelte';
   import { wizard } from '../../stores/wizard.svelte';
   import Icon from '../../ui/Icon.svelte';
+  import Switch from '../../ui/Switch.svelte';
+  import LabsSwitch from './LabsSwitch.svelte';
 
   /** Where the project lives (`addon/suncore/config.yaml`, `url`). */
   const SOURCE_URL = 'https://github.com/pxljake/suncore';
 
   const uid = $props.id();
+  const hintId = `${uid}-hint`;
   type HistorySection = Exclude<
     ConfigSectionName,
     'wizard' | 'mqtt' | 'notifications' | 'inverter'
@@ -96,20 +99,15 @@
 <section class="card switch-row" aria-labelledby="{uid}-ex">
   <div class="text">
     <h4 id="{uid}-ex">{t('expert.toggle')}</h4>
-    <p class="hint" id="{uid}-ex-hint">{t('settings.expert.hint')}</p>
+    <p class="hint" id={hintId}>{t('settings.expert.hint')}</p>
   </div>
-  <button
-    type="button"
-    role="switch"
-    class="switch"
-    aria-checked={expert.enabled}
-    aria-describedby="{uid}-ex-hint"
-    data-testid="expert-toggle"
+  <Switch
+    checked={expert.enabled}
+    label={t('expert.toggle')}
+    describedby={hintId}
+    testid="expert-toggle"
     onclick={() => expert.set(!expert.enabled)}
-  >
-    <span class="sr-only">{t('expert.toggle')}</span>
-    <span class="track" aria-hidden="true"></span>
-  </button>
+  />
 </section>
 
 {#if expert.enabled}
@@ -119,6 +117,8 @@
 {:else}
   <p class="hint" data-testid="expert-off">{t('settings.expert.off')}</p>
 {/if}
+
+{#if info && !info.lab}<LabsSwitch />{/if}
 
 <!-- Diagnostics export (7-I): loaded on demand, it is only needed when someone files a report. -->
 {#await import('../../components/DiagnosticsPanel.svelte') then panel}
@@ -249,43 +249,6 @@
     flex: 1;
     gap: var(--sc-space-1);
     min-width: 0;
-  }
-  .switch {
-    display: inline-grid;
-    place-items: center;
-    flex: none;
-    min-width: var(--sc-target);
-    min-height: var(--sc-target);
-    padding: 0;
-    border: 0;
-    background: none;
-    cursor: pointer;
-  }
-  .track {
-    position: relative;
-    width: 44px;
-    height: 26px;
-    border-radius: var(--sc-radius-pill);
-    background: var(--sc-outline-strong);
-    transition: background-color var(--sc-motion-fast) ease;
-  }
-  .track::after {
-    content: '';
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: var(--sc-surface);
-    box-shadow: var(--sc-elev-1);
-    transition: transform var(--sc-motion-fast) ease;
-  }
-  .switch[aria-checked='true'] .track {
-    background: var(--sc-accent);
-  }
-  .switch[aria-checked='true'] .track::after {
-    transform: translateX(18px);
   }
   .row {
     display: flex;

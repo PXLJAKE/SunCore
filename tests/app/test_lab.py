@@ -16,6 +16,8 @@ from suncore.api import create_app
 from suncore.app.lab import LabService
 from suncore.app.main import build_runtime
 from suncore.app.runtime import Runtime
+from suncore.core.battery import BatterySettings, GridChargePolicy
+from suncore.core.config import DevicesConfig, OperationConfig
 from suncore.core.decisions import OperatingMode
 from suncore.ha.connection import ConnectionState, NotifyNotAllowedError
 from suncore.lab.connection import LabConnection, ReadOnlyHome
@@ -152,6 +154,67 @@ async def test_new_settings_change_the_running_lab(main: Runtime) -> None:
     assert lab.modes.global_mode() is OperatingMode.AUTOMATIC
 
 
+async def test_what_was_set_in_the_lab_survives_new_settings(main: Runtime) -> None:
+    service = lab_of(main)
+    pump, heater = LabLoad(name="Pumpe", power_w=800.0), LabLoad(name="Stab", power_w=2_000.0)
+    await service.start(LabSettings(loads=(pump, heater)))
+    lab = service.runtime
+    assert lab is not None
+    assert lab.devices is not None
+    first, second = lab.devices.devices
+    await lab.config.put(
+        "devices",
+        DevicesConfig(
+            devices=[
+                first.model_copy(update={"priority": 20}),
+                second.model_copy(update={"priority": 10}),
+            ]
+        ),
+    )
+    stored = await lab.config.get("battery")
+    assert isinstance(stored, BatterySettings)
+    assert stored.model is not None
+    await lab.config.put(
+        "battery",
+        stored.model_copy(
+            update={
+                "grid_charge": GridChargePolicy(enabled=True, max_price=0.2),
+                "model": stored.model.model_copy(update={"max_soc_pct": 60.0}),
+            }
+        ),
+    )
+    await lab.config.put(
+        "operation",
+        OperationConfig(
+            mode=OperatingMode.AUTOMATIC,
+            battery_mode=OperatingMode.AUTOMATIC,
+            device_modes={first.id: OperatingMode.SHADOW, second.id: OperatingMode.AUTOMATIC},
+        ),
+    )
+    # The pump goes up one place and a new load joins: ids follow the place, settings the name.
+    fan = LabLoad(name="Lüfter", power_w=100.0)
+    await service.start(
+        LabSettings(
+            capacity_wh=5_000.0, min_soc_pct=70.0, start_soc_pct=70.0, loads=(heater, fan, pump)
+        )
+    )
+    lab = service.runtime
+    assert lab is not None
+    assert lab.devices is not None
+    assert [d.name for d in lab.devices.by_priority()] == ["Stab", "Pumpe", "Lüfter"]
+    modes = {d.name: lab.modes.device_mode(d.id) for d in lab.devices.devices}
+    assert modes == {
+        "Stab": OperatingMode.AUTOMATIC,
+        "Lüfter": OperatingMode.AUTOMATIC,
+        "Pumpe": OperatingMode.SHADOW,
+    }
+    battery = lab.battery_config
+    assert battery is not None
+    assert battery.grid_charge.max_price == 0.2
+    assert battery.model is not None
+    assert (battery.model.capacity_wh, battery.model.max_soc_pct) == (5_000.0, 100.0)
+
+
 async def test_reset_deletes_what_it_recorded(main: Runtime) -> None:
     service = lab_of(main)
     await service.start(SETTINGS)
@@ -261,6 +324,19 @@ def summary(day: Any) -> Callable[[float], Any]:
         return DaySummaryRow(**given)
 
     return row
+
+
+async def test_the_info_says_that_a_lab_runs(main: Runtime) -> None:
+    async with client_for(create_app(main)) as client:
+
+        async def info(path: str = "") -> tuple[bool, bool]:
+            body = (await client.get(f"{path}/api/v1/info")).json()
+            return body["lab"], body["lab_running"]
+
+        assert await info() == (False, False)
+        await lab_of(main).start(SETTINGS)
+        assert await info() == (False, True)
+        assert await info("/lab") == (True, False)
 
 
 async def test_the_api_serves_the_lab_under_its_own_path(main: Runtime) -> None:
