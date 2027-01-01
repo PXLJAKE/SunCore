@@ -198,3 +198,19 @@ the `GateInputs` window field, the `InverterConfig` verification fields, three A
 
 **Recommendation.** Accept; question 21 of the Phase 7 plan asks the maintainer to confirm the
 X3 exception.
+
+## Addendum 2027-01-01: the battery below a low import limit
+
+Tested in the closed loop with a peak limit of 3000 W (`peak_shaving_battery`). Two gaps, both in
+the controller; the gate and its invariants are unchanged:
+
+- A planned grid charge was proposed at the plan's power. Above the live headroom the gate refused
+  it as a whole, so the battery was not charged at all. The controller now lowers it to the headroom
+  less `manual_margin_w`, as it already did for a manual charge: down with the next intent (at most
+  one a minute; until then the margin and the gate cover the gap), up or started again only after
+  `relock_s` without having had to make room. An adapter that can only switch the charge on and off
+  starts with the margin to spare and stays on without it. While the charge waits, a discharge
+  lock of the plan or for an EV applies.
+- After "battery support" had lifted a discharge lock, the lock came back with the next tick below
+  the limit, so a cycling load switched the battery along. The battery now keeps helping until the
+  house stayed below the limit for `relock_s`. The lock for an EV (E6) is not delayed.

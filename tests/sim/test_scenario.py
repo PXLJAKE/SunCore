@@ -48,6 +48,7 @@ BUNDLED = [
     "negative_price_curtail",
     "negative_prices",
     "para14a_dimming",
+    "peak_shaving_battery",
     "peak_shaving_month",
     "planner_in_shadow",
     "program_crash_recovery",

@@ -51,6 +51,16 @@ Asked for before any device leaves shadow mode. No hardware was written.
   are not affected. Limits: nobody watches while SunCore stays shut down, and a charge the user starts
   in those two minutes with exactly the same power is switched off once.
 
+## Peak shaving with a battery (ADR-0018 addendum 2027-01-01, one PR)
+
+- Checked end to end: limit, shedding, month reset, planner limit and peak price, battery support.
+  New closed-loop scenario `peak_shaving_battery` (cycling oven, held battery, grid charge).
+- Fixed: a planned grid charge above the live headroom was refused whole instead of lowered; the
+  discharge lock came back with every pause of a cycling load.
+- Open: the EV lock (E6) still switches with every cycle of a load at the import limit.
+- Known limits: no energy is kept back for unplanned peaks; while the controller reacts (one tick)
+  the import can exceed the limit, the 15-minute mean does not. Not tested against a real meter.
+
 ## "Energy now" card and plan chart (one PR)
 
 - "Energy now" shows the price of the current quarter hour under the grid value (feed-in price while

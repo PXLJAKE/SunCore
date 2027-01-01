@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: Apache-2.0
+name: peak_shaving_battery
+description: A winter evening with a capacity tariff and a battery, no PV. Peak shaving is on with a 3000 W floor below an 11 kW connection. From 17:00 to 19:00 the plan holds the battery (discharge lock) and a 3500 W oven cycles every two minutes from 18:00 to 18:30; SunCore must let the battery help at once instead of holding it, without switching along with the oven. From 20:00 to 23:00 the plan charges the battery from the grid and the oven runs again from 21:00 to 21:30; the charge has to make room. No quarter hour may set a new peak above the floor.
+start: "2026-12-07T17:00:00+01:00"
+duration_s: 21600
+step_s: 10
+house:
+  seed: 23
+  load:
+    noise_fraction: 0.04
+    hourly_w: [400, 400, 400, 400, 400, 400, 500, 600, 600, 600, 500, 500, 500, 500, 500, 500, 600, 600, 700, 700, 700, 600, 500, 400]
+  battery: {capacity_wh: 10000, max_charge_w: 5000, max_discharge_w: 5000, initial_soc_pct: 60}
+  inverter:
+    adapter: generic
+    min_soc_pct: 10
+control:
+  import_limit_w: 11000
+grid:
+  peak_shaving: {enabled: true, peak_floor_w: 3000}
+battery:
+  mode: automatic
+  reserve_pct: 10
+  setpoint_measured: true
+  grid_charge:
+    enabled: true
+    max_price: 1.0
+devices:
+  - id: oven
+    physics: {kind: switch, nominal_w: 3500, power_sensor: true}
+manual:
+  - {at_s: 3600, device: oven, action: turn_on}
+  - {at_s: 3720, device: oven, action: turn_off}
+  - {at_s: 3840, device: oven, action: turn_on}
+  - {at_s: 3960, device: oven, action: turn_off}
+  - {at_s: 4080, device: oven, action: turn_on}
+  - {at_s: 4200, device: oven, action: turn_off}
+  - {at_s: 4320, device: oven, action: turn_on}
+  - {at_s: 4440, device: oven, action: turn_off}
+  - {at_s: 4560, device: oven, action: turn_on}
+  - {at_s: 4680, device: oven, action: turn_off}
+  - {at_s: 4800, device: oven, action: turn_on}
+  - {at_s: 4920, device: oven, action: turn_off}
+  - {at_s: 5040, device: oven, action: turn_on}
+  - {at_s: 5160, device: oven, action: turn_off}
+  - {at_s: 5280, device: oven, action: turn_on}
+  - {at_s: 5400, device: oven, action: turn_off}
+  - {at_s: 14400, device: oven, action: turn_on}
+  - {at_s: 16200, device: oven, action: turn_off}

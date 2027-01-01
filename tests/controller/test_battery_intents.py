@@ -16,6 +16,7 @@ from suncore.controller.battery import (
     BatteryControlSettings,
     BatteryIntents,
 )
+from suncore.controller.grid import GridInputs
 from suncore.controller.surplus import SurplusTracker
 from suncore.core.battery import (
     BATTERY_ASSET_ID,
@@ -407,3 +408,186 @@ def test_the_wait_is_only_for_the_plans_own_flapping() -> None:
     _tick(p, T0, None, discharge_lock=True)
     _tick(p, T0 + timedelta(minutes=1), lock, grid_charge_max_w=3000)
     assert _tick(p, later, None, discharge_lock=True) == lock
+
+
+# --- room below the import limit ---------------------------------------------------------------
+
+
+def _at_limit(
+    p: BatteryIntents, at: datetime, deficit: float, held: BatteryAction | None, **band: Any
+) -> Intent | None:
+    return p.step(
+        at,
+        plan(at, **band),
+        inputs(held=held, under_control=held is not None),
+        30,
+        grid=GridInputs.from_limit(3000),
+        deficit_w=deficit,
+        reserve_w=100,
+    )
+
+
+def test_a_planned_charge_makes_room_at_once_and_rises_after_a_calm_time() -> None:
+    p = BatteryIntents(BatteryControlSettings(interval_s=0))
+    first = _at_limit(p, T0, 700, None, grid_charge_max_w=4000)
+    assert first is not None
+    assert first.action == BatteryAction(grid_charge_w=1700)  # 3000 - 700 - 100 - 500
+    assert keys(p) == ["controller.battery.grid_charge", "controller.battery.charge_limited"]
+    p.report(decide(first, DecisionKind.ACCEPTED))
+    held = BatteryAction(grid_charge_w=1700)
+    less = _at_limit(p, T0 + timedelta(seconds=10), 1400, held, grid_charge_max_w=4000)
+    assert less is not None
+    assert less.action == BatteryAction(grid_charge_w=1000)
+    p.report(decide(less, DecisionKind.ACCEPTED))
+    held = BatteryAction(grid_charge_w=1000)
+    early = T0 + timedelta(seconds=300)
+    assert _at_limit(p, early, 700, held, grid_charge_max_w=4000) is None
+    later = _at_limit(p, T0 + timedelta(seconds=620), 700, held, grid_charge_max_w=4000)
+    assert later is not None
+    assert later.action == BatteryAction(grid_charge_w=1700)
+
+
+def test_a_planned_charge_without_room_waits_until_the_house_was_calm() -> None:
+    p = BatteryIntents(BatteryControlSettings(interval_s=0))
+    for seconds in range(0, 1200, 60):  # an oven that cycles: no room every other minute
+        deficit = 4200 if seconds % 120 == 0 else 700
+        at = T0 + timedelta(seconds=seconds)
+        assert _at_limit(p, at, deficit, None, grid_charge_max_w=4000) is None
+        assert keys(p) == ["controller.battery.charge_no_room"]
+    start = _at_limit(p, T0 + timedelta(seconds=1740), 700, None, grid_charge_max_w=4000)
+    assert start is not None
+    assert start.action == BatteryAction(grid_charge_w=1700)
+
+
+def test_an_on_off_charge_does_not_switch_with_small_load_changes() -> None:
+    p = BatteryIntents()
+    held: BatteryAction | None = None
+    writes = 0
+    for minute in range(30):
+        at = T0 + timedelta(minutes=minute)
+        intent = p.step(
+            at,
+            plan(at, grid_charge_max_w=4000),
+            inputs(
+                ranges=BatteryRanges(grid_charge_w=FieldRange(3000, 3000)),
+                held=held,
+                under_control=held is not None,
+            ),
+            30,
+            grid=GridInputs.from_limit(6800),
+            deficit_w=(3150, 3250)[minute % 2],  # the margin is there every other minute
+            reserve_w=100,
+        )
+        if intent is not None:
+            writes += 1
+            p.report(decide(intent, DecisionKind.ACCEPTED))
+            held = intent.action if isinstance(intent.action, BatteryAction) else None
+    assert writes <= 1
+    full = p.step(
+        T0 + timedelta(minutes=31),
+        plan(T0 + timedelta(minutes=31), grid_charge_max_w=4000),
+        inputs(
+            ranges=BatteryRanges(grid_charge_w=FieldRange(3000, 3000)),
+            held=BatteryAction(grid_charge_w=3000),
+            under_control=True,
+        ),
+        30,
+        grid=GridInputs.from_limit(6800),
+        deficit_w=3800,
+        reserve_w=100,
+    )
+    assert full is not None
+    assert full.action == ReleaseAction()
+    assert keys(p) == ["controller.battery.release", "controller.battery.charge_no_room"]
+
+
+def test_a_waiting_charge_keeps_the_lock_for_the_ev_and_the_plan() -> None:
+    for band, ev_lock in (({}, True), ({"discharge_lock": True}, False)):
+        p = BatteryIntents(BatteryControlSettings(interval_s=0))
+        for seconds, deficit in ((0, 5600), (60, 700)):
+            at = T0 + timedelta(seconds=seconds)
+            intent = p.step(
+                at,
+                plan(at, grid_charge_max_w=4000, **band),
+                inputs(),
+                30,
+                grid=GridInputs.from_limit(6000),
+                deficit_w=deficit,
+                reserve_w=100,
+                ev_lock=ev_lock,
+            )
+            if seconds == 0:
+                assert intent is not None
+                p.report(decide(intent, DecisionKind.ACCEPTED))
+            # Without room and while it waits for a calm time, the lock is what is wanted.
+            assert p.view is not None
+            assert p.view.wanted == BatteryAction(max_discharge_w=0)
+
+
+def test_a_clock_set_back_ends_the_waits() -> None:
+    p = BatteryIntents(BatteryControlSettings(interval_s=0))
+    first = _at_limit(p, T0, 700, None, grid_charge_max_w=4000)
+    assert first is not None
+    p.report(decide(first, DecisionKind.ACCEPTED))
+    assert _at_limit(p, T0, 4200, None, grid_charge_max_w=4000) is None
+    back = _at_limit(p, T0 - timedelta(hours=2), 700, None, grid_charge_max_w=4000)
+    assert back is not None
+    assert back.action == BatteryAction(grid_charge_w=1700)
+
+
+def test_a_charge_the_plan_lowers_rises_again_with_the_plan() -> None:
+    p = BatteryIntents(BatteryControlSettings(interval_s=0))
+    held = BatteryAction(grid_charge_w=2000)
+    for seconds, power in ((0, 2000), (60, 4000)):
+        at = T0 + timedelta(seconds=seconds)
+        before = BatteryAction(grid_charge_w=4000) if seconds == 0 else held
+        intent = p.step(
+            at,
+            plan(at, grid_charge_max_w=power),
+            inputs(held=before, under_control=True),
+            30,
+            grid=GridInputs.from_limit(20_000),
+            deficit_w=700,
+            reserve_w=100,
+        )
+        assert intent is not None
+        assert intent.action == BatteryAction(grid_charge_w=power)
+        p.report(decide(intent, DecisionKind.ACCEPTED))
+
+
+def test_an_ev_lock_holds_where_the_adapter_cannot_charge_from_the_grid() -> None:
+    intent = BatteryIntents().step(
+        T0,
+        plan(grid_charge_max_w=3000),
+        inputs(capabilities=REST_CAPS, ranges=REST_RANGES),
+        42,
+        ev_lock=True,
+    )
+    assert intent is not None
+    assert intent.action == BatteryAction(min_soc_pct=45)
+
+
+def test_a_plan_below_the_step_is_not_reported_as_a_lack_of_room() -> None:
+    p = BatteryIntents()
+    assert _at_limit(p, T0, 700, None, grid_charge_max_w=50) is None
+    assert keys(p) == ["controller.battery.grid_charge_unsupported"]
+
+
+def test_the_battery_keeps_helping_while_a_load_cycles() -> None:
+    p = BatteryIntents(BatteryControlSettings(interval_s=0))
+    lock = _at_limit(p, T0, 700, None, discharge_lock=True)
+    assert lock is not None
+    p.report(decide(lock, DecisionKind.ACCEPTED))
+    held: BatteryAction | None = BatteryAction(max_discharge_w=0)
+    actions = []
+    for seconds in range(60, 1260, 60):
+        deficit = 4200 if seconds % 120 == 0 else 700
+        intent = _at_limit(p, T0 + timedelta(seconds=seconds), deficit, held, discharge_lock=True)
+        if intent is not None:
+            actions.append(intent.action)
+            p.report(decide(intent, DecisionKind.ACCEPTED))
+            held = None
+    assert actions == [ReleaseAction()]  # once, not with every cycle
+    again = _at_limit(p, T0 + timedelta(seconds=1810), 700, None, discharge_lock=True)
+    assert again is not None
+    assert again.action == BatteryAction(max_discharge_w=0)

@@ -1,6 +1,8 @@
 {
   "controller.base_outside_comfort": "Your set-point {setpoint_c} °C is outside the comfort band {min_c}–{max_c} °C: SunCore does not shift it.",
   "controller.battery.blocked": "Battery control is paused.",
+  "controller.battery.charge_limited": "Less than the planned {planned_w} W, because the house connection or the monthly peak leaves no more room.",
+  "controller.battery.charge_no_room": "The planned charge waits: the house itself needs the power the import limit allows. It starts again after ten quiet minutes.",
   "controller.battery.discharge_lock": "The plan holds the battery's energy for later (no discharge now).",
   "controller.battery.discharge_lock_unsupported": "The plan would hold the battery back, but the battery adapter cannot limit discharging: shown only.",
   "controller.battery.ev_lock": "The home battery is held back while the car charges from the grid (it does not discharge into the car).",

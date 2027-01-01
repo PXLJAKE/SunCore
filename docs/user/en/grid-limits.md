@@ -26,8 +26,15 @@ month:
 - The effective import limit is the smaller of the connection limit and the **peak limit**:
   the highest 15-minute mean import so far this month, but never below the **Peak floor**
   (default 2500 W). Peaks reset at local midnight on the first of the month.
-- **Capacity price** (per kW and month) is optional; it lets the planner weigh a new peak
-  against its cost. 0 = only keep the peak low.
+- **Capacity price** (per kW and month) is optional; with it the planner also keeps the import
+  below the peak floor where that pays. Leave it at 0 if your operator bills at least the floor
+  anyway (a minimum of 2.5 kW, for example). 0 = only keep the limit.
+- **The battery helps.** When the house comes close to the limit, SunCore stops holding the battery
+  back, so it can cover the peak. It keeps helping until the house was calm for ten minutes, so an
+  oven that cycles does not switch the battery along. This needs energy in the battery: SunCore
+  does not keep a part of it back for surprise peaks.
+- **Charging from the grid makes room.** A planned charge gets only what the limit leaves over,
+  500 W below it. It goes down at once and up again after ten calm minutes.
 - The month's peak is shown as a badge on the **Now** view and in **History** (grid events and
   month peak, 30 days).
 

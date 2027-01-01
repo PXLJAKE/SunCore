@@ -1,6 +1,8 @@
 {
   "controller.base_outside_comfort": "Dein Sollwert {setpoint_c} °C liegt außerhalb des Komfortbereichs {min_c}–{max_c} °C: SunCore verschiebt ihn nicht.",
   "controller.battery.blocked": "Die Akkusteuerung ist pausiert.",
+  "controller.battery.charge_limited": "Weniger als die geplanten {planned_w} W, weil der Hausanschluss oder die Monatsspitze gerade nicht mehr zulässt.",
+  "controller.battery.charge_no_room": "Das geplante Laden wartet: Das Haus braucht gerade selbst die Leistung, die die Bezugsgrenze zulässt. Nach zehn ruhigen Minuten geht es weiter.",
   "controller.battery.discharge_lock": "Der Plan hält die Energie des Akkus für später zurück (jetzt keine Entladung).",
   "controller.battery.discharge_lock_unsupported": "Der Plan würde den Akku zurückhalten, aber der Akku-Adapter kann das Entladen nicht begrenzen: nur angezeigt.",
   "controller.battery.ev_lock": "Die Hausbatterie wird gesperrt, während das Auto aus dem Netz lädt (sie entlädt nicht ins Auto).",

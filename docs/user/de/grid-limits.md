@@ -29,8 +29,15 @@ Netzbetreiber den höchsten 15-Minuten-Bezug des Monats abrechnet:
   höchste 15-Minuten-Mittelwert des Bezugs in diesem Monat, aber nie unter der
   **Spitzen-Untergrenze** (Standard 2500 W). Die Spitze wird am 1. des Monats um Mitternacht
   Ortszeit zurückgesetzt.
-- Der **Leistungspreis** (pro kW und Monat) ist optional; er lässt den Planer eine neue Spitze
-  gegen ihre Kosten abwägen. 0 = nur die Spitze niedrig halten.
+- Der **Leistungspreis** (pro kW und Monat) ist optional; mit ihm hält der Planer den Bezug auch
+  unter der Spitzen-Untergrenze, wo sich das lohnt. Lass ihn auf 0, wenn dein Netzbetreiber
+  ohnehin mindestens diese Leistung abrechnet (zum Beispiel 2,5 kW). 0 = nur die Grenze halten.
+- **Der Akku hilft mit.** Kommt das Haus der Grenze nahe, hält SunCore den Akku nicht länger
+  zurück, und er kann die Spitze abdecken. Er hilft, bis es im Haus zehn Minuten ruhig war, damit
+  ein Backofen, der ständig an- und ausgeht, den Akku nicht mitschaltet. Dafür muss Energie im
+  Akku sein: SunCore hält keinen Teil für überraschende Spitzen zurück.
+- **Laden aus dem Netz macht Platz.** Geplantes Laden bekommt nur, was die Grenze übrig lässt,
+  mit 500 W Abstand. Es geht sofort herunter und erst nach zehn ruhigen Minuten wieder hoch.
 - Die Monatsspitze steht als Badge in der Ansicht **Jetzt** und im **Verlauf** (Netzereignisse
   und Monatsspitze, 30 Tage).
 

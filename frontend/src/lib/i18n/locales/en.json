@@ -2716,6 +2716,8 @@
   "wizard.check.battery_pair_negative": "A charge or discharge sensor of the battery is negative ({power_w} W). Both must count upwards from zero; otherwise use one signed sensor.",
   "wizard.check.battery_pair_overlap": "The battery reports charging ({charge_w} W) and discharging ({discharge_w} W) at the same time. One of the two sensors is probably stuck.",
   "controller.battery.manual_charge": "You asked for it: the battery charges with {power_w} W from the grid up to {target_soc_pct} %.",
+  "controller.battery.charge_limited": "Less than the planned {planned_w} W, because the house connection or the monthly peak leaves no more room.",
+  "controller.battery.charge_no_room": "The planned charge waits: the house itself needs the power the import limit allows. It starts again after ten quiet minutes.",
   "controller.battery.manual_limited": "Less than the {wanted_w} W you asked for, because the house connection has no more to spare.",
   "controller.battery.manual_no_room": "Your battery charge waits: the house connection has no power to spare right now.",
   "controller.battery.manual_done": "The battery reached the target you set.",
