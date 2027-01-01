@@ -2716,6 +2716,8 @@
   "wizard.check.battery_pair_negative": "Ein Lade- oder Entladesensor der Batterie ist negativ ({power_w} W). Beide müssen ab null nach oben zählen, sonst nimm einen Sensor mit Vorzeichen.",
   "wizard.check.battery_pair_overlap": "Die Batterie meldet gleichzeitig Laden ({charge_w} W) und Entladen ({discharge_w} W). Vermutlich hängt einer der beiden Sensoren.",
   "controller.battery.manual_charge": "Von dir gestartet: Der Akku lädt mit {power_w} W aus dem Netz bis {target_soc_pct} %.",
+  "controller.battery.charge_limited": "Weniger als die geplanten {planned_w} W, weil der Hausanschluss oder die Monatsspitze gerade nicht mehr zulässt.",
+  "controller.battery.charge_no_room": "Das geplante Laden wartet: Das Haus braucht gerade selbst die Leistung, die die Bezugsgrenze zulässt. Nach zehn ruhigen Minuten geht es weiter.",
   "controller.battery.manual_limited": "Weniger als die gewünschten {wanted_w} W, weil der Hausanschluss gerade nicht mehr hergibt.",
   "controller.battery.manual_no_room": "Dein Laden wartet: Der Hausanschluss hat gerade keine Leistung frei.",
   "controller.battery.manual_done": "Der Akku hat das eingestellte Ladeziel erreicht.",

@@ -53,6 +53,8 @@ BATTERY_NO_PLAN: Final = "controller.battery.no_plan"
 BATTERY_BLOCKED: Final = "controller.battery.blocked"
 # ADR-0024: the user's manual charge.
 BATTERY_MANUAL_CHARGE: Final = "controller.battery.manual_charge"
+BATTERY_CHARGE_LIMITED: Final = "controller.battery.charge_limited"
+BATTERY_CHARGE_NO_ROOM: Final = "controller.battery.charge_no_room"
 BATTERY_MANUAL_LIMITED: Final = "controller.battery.manual_limited"
 BATTERY_MANUAL_NO_ROOM: Final = "controller.battery.manual_no_room"
 BATTERY_MANUAL_DONE: Final = "controller.battery.manual_done"
@@ -205,6 +207,8 @@ ALL_KEYS: Final[tuple[str, ...]] = (
     BATTERY_NO_PLAN,
     BATTERY_BLOCKED,
     BATTERY_MANUAL_CHARGE,
+    BATTERY_CHARGE_LIMITED,
+    BATTERY_CHARGE_NO_ROOM,
     BATTERY_MANUAL_LIMITED,
     BATTERY_MANUAL_NO_ROOM,
     BATTERY_MANUAL_DONE,

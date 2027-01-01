@@ -27,6 +27,28 @@
  },
  {
   "lang": "en",
+  "key": "controller.battery.charge_limited",
+  "args": {
+   "planned_w": "abc"
+  },
+  "expected": "Less than the planned abc W, because the house connection or the monthly peak leaves no more room."
+ },
+ {
+  "lang": "en",
+  "key": "controller.battery.charge_limited",
+  "args": {
+   "planned_w": 42
+  },
+  "expected": "Less than the planned 42 W, because the house connection or the monthly peak leaves no more room."
+ },
+ {
+  "lang": "en",
+  "key": "controller.battery.charge_no_room",
+  "args": {},
+  "expected": "The planned charge waits: the house itself needs the power the import limit allows. It starts again after ten quiet minutes."
+ },
+ {
+  "lang": "en",
   "key": "controller.battery.discharge_lock",
   "args": {},
   "expected": "The plan holds the battery's energy for later (no discharge now)."
@@ -9370,6 +9392,28 @@
   "key": "controller.battery.blocked",
   "args": {},
   "expected": "Die Akkusteuerung ist pausiert."
+ },
+ {
+  "lang": "de",
+  "key": "controller.battery.charge_limited",
+  "args": {
+   "planned_w": "abc"
+  },
+  "expected": "Weniger als die geplanten abc W, weil der Hausanschluss oder die Monatsspitze gerade nicht mehr zulässt."
+ },
+ {
+  "lang": "de",
+  "key": "controller.battery.charge_limited",
+  "args": {
+   "planned_w": 42
+  },
+  "expected": "Weniger als die geplanten 42 W, weil der Hausanschluss oder die Monatsspitze gerade nicht mehr zulässt."
+ },
+ {
+  "lang": "de",
+  "key": "controller.battery.charge_no_room",
+  "args": {},
+  "expected": "Das geplante Laden wartet: Das Haus braucht gerade selbst die Leistung, die die Bezugsgrenze zulässt. Nach zehn ruhigen Minuten geht es weiter."
  },
  {
   "lang": "de",

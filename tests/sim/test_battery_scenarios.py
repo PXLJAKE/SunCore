@@ -8,7 +8,7 @@ from __future__ import annotations
 import asyncio
 import itertools
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -473,3 +473,52 @@ def test_a_flapping_plan_does_not_make_the_lock_flap() -> None:
     for lock in locks[:-1]:
         lift = next(t for t in lifts if t > lock)
         assert lift - lock <= timedelta(minutes=2)
+
+
+# --- peak_shaving_battery --------------------------------------------------------------------
+
+
+def _evening(now: datetime) -> BatteryBand:
+    hour = (now.astimezone(UTC) + timedelta(hours=1)).hour  # CET
+    if hour < 19:
+        return BatteryBand(discharge_lock=True)
+    if 20 <= hour < 23:
+        return BatteryBand(grid_charge_max_w=4000, grid_charge_target_soc_pct=90)
+    return BatteryBand()
+
+
+@pytest.fixture(scope="module")
+def peak() -> tuple[RunResult, ScenarioRunner, SimInverter]:
+    return asyncio.run(play("peak_shaving_battery", rolling_plan(_evening)))
+
+
+def test_no_quarter_sets_a_peak_above_the_floor(
+    peak: tuple[RunResult, ScenarioRunner, SimInverter],
+) -> None:
+    result, runner, _ = peak
+    imports = [max(0.0, s.grid_w) for s in result.steps]
+    means = [sum(q) / len(q) for q in itertools.batched(imports, 90, strict=False)]
+    assert max(means) < 3000
+    assert runner.stack is not None
+    seen = runner.stack.grid_monitor.month_peak_w(result.steps[-1].t)
+    assert seen == pytest.approx(max(means), rel=0.01)
+    # Above the limit only until the next tick (the oven is not SunCore's to switch).
+    assert sum(1 for w in imports if w > 3000) <= 3
+
+
+def test_the_battery_helps_through_the_cycles_and_charges_in_the_room_left(
+    peak: tuple[RunResult, ScenarioRunner, SimInverter],
+) -> None:
+    _, runner, _ = peak
+    start = runner.scenario.start
+    accepted = battery_actions(runner, DecisionKind.ACCEPTED)
+    cycling = [d for d in accepted if 3600 <= (d.ts - start).total_seconds() < 5400]
+    assert {(d.ts - start).total_seconds() for d in cycling} == {3600.0}  # lifted once
+    charges = [
+        d.intent.action.grid_charge_w
+        for d in accepted
+        if isinstance(d.intent.action, BatteryAction) and d.intent.action.grid_charge_w
+    ]
+    assert len(charges) == 2  # before and after the second oven run
+    assert all(1500 <= w <= 2300 for w in charges)
+    assert battery_actions(runner, DecisionKind.REJECTED) == []

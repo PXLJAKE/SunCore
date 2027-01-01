@@ -39,6 +39,8 @@ from suncore.controller.export import lift_battery_charge_cap
 from suncore.controller.grid import GridHolds, GridInputs
 from suncore.controller.reasons import (
     BATTERY_BLOCKED,
+    BATTERY_CHARGE_LIMITED,
+    BATTERY_CHARGE_NO_ROOM,
     BATTERY_DISCHARGE_LOCK,
     BATTERY_DISCHARGE_LOCK_UNSUPPORTED,
     BATTERY_EV_LOCK,
@@ -95,10 +97,12 @@ class BatteryControlSettings:
     grid_step_w: float = 100.0
     """Grid-charge powers are multiples of this (rounded down)."""
     manual_margin_w: float = 500.0
-    """A manual charge stays this far below the import and phase headroom, so a small load
-    change does not end it (more than ``hysteresis_w``)."""
+    """A charge from the grid (manual or planned) stays this far below the import and phase
+    headroom, so a small load change does not end it (more than ``hysteresis_w``)."""
     relock_s: float = 600.0
-    """A discharge lock starts at the earliest this long after the plan ended the last one."""
+    """A discharge lock starts at the earliest this long after the plan, or the battery's help at
+    the import limit, ended the last one. A planned charge that had to make room waits as long
+    before it starts or rises again, so a load that cycles does not switch the battery along."""
     pending_timeout_s: float = 300.0
     """An intent without a reported decision is forgotten after this (a lost submission)."""
 
@@ -151,6 +155,8 @@ class BatteryIntents:
         """The planned charge target reached in the running block of grid charging."""
         self._locked = False
         self._unlocked_at: datetime | None = None
+        self._squeezed_at: datetime | None = None
+        """When a planned charge last had to make room below the import limit."""
         self.view: BatteryView | None = None
 
     @property
@@ -167,9 +173,12 @@ class BatteryIntents:
         soc_pct: float | None,
         *,
         ev_lock: bool = False,
+        room_w: float = math.inf,
     ) -> tuple[BatteryAction | None, tuple[Reason, ...]]:
         """The state the plan asks for now and why (pure apart from the held state
-        and the remembered charge target and lock).
+        and the remembered charge target, lock and squeeze).
+
+        ``room_w`` is what the house connection has free for a charge (:meth:`_room_w`).
 
         ``ev_lock`` (PR 6-I, E6): an EV may draw grid power now; the house battery must not
         discharge into it, so a discharge lock is wanted (unless the plan charges from the
@@ -191,7 +200,10 @@ class BatteryIntents:
             if grid_max <= 0 and not ev_lock:
                 self._unlocked_at = now
         if grid_max > 0 and self._charged_to is None:
-            return self._planned_charge(grid_max, stop, inputs)
+            action, reasons = self._planned_charge(now, grid_max, stop, inputs, room_w)
+            if action is not None or not (ev_lock or band.discharge_lock):
+                return action, reasons
+            # No charge now, but the lock it stood in for still holds.
         if ev_lock:
             self._locked = self._locked or band.discharge_lock
             return self._lock(inputs, soc_pct, ev=not band.discharge_lock)
@@ -211,7 +223,19 @@ class BatteryIntents:
         """Seconds until the plan may hold the battery again (0 = now)."""
         if self._locked or self._unlocked_at is None:
             return 0.0
-        return max(0.0, self._settings.relock_s - (now - self._unlocked_at).total_seconds())
+        if not self._within(now, self._unlocked_at):
+            return 0.0
+        return self._settings.relock_s - (now - self._unlocked_at).total_seconds()
+
+    def _within(self, now: datetime, since: datetime | None) -> bool:
+        """``now`` is less than ``relock_s`` after ``since`` (a clock set back ends the wait)."""
+        return since is not None and (0 <= (now - since).total_seconds() < self._settings.relock_s)
+
+    def _note_help(self, now: datetime, *, lifted: bool, near_limit: bool) -> None:
+        """The battery helps at the import limit until the house was calm for ``relock_s``, not
+        only until the oven pauses."""
+        if (lifted and self._locked) or (near_limit and self._relock_wait_s(now) > 0):
+            self._locked, self._unlocked_at = False, now
 
     def _note_target(
         self, now: datetime, grid_max: float, stop: float, soc_pct: float | None
@@ -228,39 +252,79 @@ class BatteryIntents:
         if grid_max > 0 and soc_pct is not None and soc_pct >= stop - _TARGET_TOLERANCE_PCT:
             self._charged_to = stop
 
-    def _planned_charge(
-        self, grid_max: float, stop: float, inputs: BatteryControlInputs
-    ) -> tuple[BatteryAction | None, tuple[Reason, ...]]:
-        grid = self._grid_power(grid_max, inputs)
-        if grid is None:
-            return None, (
-                Reason(key=BATTERY_GRID_CHARGE_UNSUPPORTED, args={"power_w": round(grid_max)}),
-            )
-        return self._charge(grid, stop, inputs), (
-            Reason(key=BATTERY_GRID_CHARGE, args={"power_w": round(grid)}),
-        )
-
-    def manual(
+    def _room_w(
         self,
         inputs: BatteryControlInputs,
         import_limit_w: float | None,
         deficit_w: float | None,
         reserve_w: float,
-    ) -> tuple[BatteryAction | None, tuple[Reason, ...]]:
-        """The user's manual charge as a state: its power, lowered to what the house connection
-        has free. Unknown limits or values lower nothing here: the gate refuses on them."""
-        manual = inputs.manual
-        assert manual is not None
+    ) -> float:
+        """What the house connection has free for a charge. Unknown limits or
+        values lower nothing here: the gate refuses on them."""
         room = math.inf
         if import_limit_w is not None and deficit_w is not None:
             room = import_limit_w - deficit_w - reserve_w
         if inputs.phases is not None:
             bound = inputs.phases.charge_bound_w(inputs.battery_w)
             room = min(room, math.inf if bound is None else bound)
-        room -= self._settings.manual_margin_w
-        if room < self._settings.grid_step_w:
+        return room
+
+    def _planned_charge(
+        self,
+        now: datetime,
+        grid_max: float,
+        stop: float,
+        inputs: BatteryControlInputs,
+        room_w: float,
+    ) -> tuple[BatteryAction | None, tuple[Reason, ...]]:
+        """The planned charge, lowered to ``room_w`` less the margin: down with the next
+        intent, up or started again only after ``relock_s`` without having to make room."""
+        held = (inputs.held.grid_charge_w if inputs.held is not None else None) or 0.0
+        margin = self._settings.manual_margin_w
+        allowed = inputs.ranges.grid_charge_w
+        if allowed is not None and math.isclose(allowed.low, allowed.high):
+            # All or nothing: it starts with the margin to spare and stays on without it.
+            fits = (room_w if held > 0 else room_w - margin) >= allowed.high
+            power = grid_max if fits else 0.0
+        else:
+            power = min(grid_max, room_w - margin)
+        step = self._settings.grid_step_w
+        no_room = power < step <= grid_max
+        if no_room or power < min(grid_max, held) - self._settings.hysteresis_w:
+            self._squeezed_at = now
+        waits = self._within(now, self._squeezed_at)
+        if no_room or (waits and held <= 0):
+            return None, (Reason(key=BATTERY_CHARGE_NO_ROOM),)
+        if waits:
+            power = min(power, held)
+        grid = self._grid_power(power, inputs)
+        if grid is None:
+            return None, (
+                Reason(key=BATTERY_GRID_CHARGE_UNSUPPORTED, args={"power_w": round(grid_max)}),
+            )
+        reasons = [Reason(key=BATTERY_GRID_CHARGE, args={"power_w": round(grid)})]
+        if grid < self._full_charge_w(grid_max, inputs) - self._settings.hysteresis_w:
+            reasons.append(Reason(key=BATTERY_CHARGE_LIMITED, args={"planned_w": round(grid_max)}))
+        return self._charge(grid, stop, inputs), tuple(reasons)
+
+    @staticmethod
+    def _full_charge_w(grid_max: float, inputs: BatteryControlInputs) -> float:
+        """The planned power as far as battery and adapter can follow it."""
+        allowed = inputs.ranges.grid_charge_w
+        top = math.inf if allowed is None else allowed.high
+        return min(grid_max, inputs.model.max_charge_w, top)
+
+    def manual(
+        self, inputs: BatteryControlInputs, room_w: float
+    ) -> tuple[BatteryAction | None, tuple[Reason, ...]]:
+        """The user's manual charge as a state: its power, lowered to what the house connection
+        has free."""
+        manual = inputs.manual
+        assert manual is not None
+        room_w -= self._settings.manual_margin_w
+        if room_w < self._settings.grid_step_w:
             return None, (Reason(key=BATTERY_MANUAL_NO_ROOM),)
-        power = self._grid_power(min(manual.power_w, room), inputs)
+        power = self._grid_power(min(manual.power_w, room_w), inputs)
         if power is None:
             return None, (
                 Reason(
@@ -411,13 +475,21 @@ class BatteryIntents:
         ):
             self._pending = None
         manual = inputs.manual
+        limit = None if grid is None else grid.import_limit_w
+        room = self._room_w(inputs, limit, deficit_w, reserve_w)
         if manual is not None:
-            limit = None if grid is None else grid.import_limit_w
-            wanted, reasons = self.manual(inputs, limit, deficit_w, reserve_w)
+            wanted, reasons = self.manual(inputs, room)
         else:
-            wanted, reasons = self.wanted(now, plan, inputs, soc_pct, ev_lock=ev_lock)
+            wanted, reasons = self.wanted(now, plan, inputs, soc_pct, ev_lock=ev_lock, room_w=room)
         wanted, reasons, urgent = self.grid_override(
             wanted, reasons, grid, holds or GridHolds(), deficit_w, reserve_w
+        )
+        self._note_help(
+            now,
+            lifted=urgent and reasons[0].key == GRID_BATTERY_SUPPORT,
+            near_limit=limit is not None
+            and deficit_w is not None
+            and deficit_w >= limit - reserve_w,
         )
         wanted, lifted = lift_battery_charge_cap(wanted, over_limit=export_over_limit)
         if lifted:
@@ -474,6 +546,8 @@ class BatteryIntents:
         if last is None:
             return True
         elapsed = now - last
+        if elapsed < timedelta(0):
+            return True  # the clock was set back
         if action != self._last_action:
             return elapsed >= timedelta(seconds=self._settings.interval_s)
         if self._last_kind in (DecisionKind.FAILED, None):
