@@ -3,8 +3,8 @@
 Read this first in every session, then `CLAUDE.md` (once it exists) and the
 ADRs relevant to your task. Keep it short; history lives in git.
 
-**Last update:** 2027-01-01 (battery control after the trial; before that Phase 8: 8-A, 8-B and 8-C are merged; `main` is the
-**1.0 release candidate**, beta channel `0.3.0-beta.236`, not tagged) ·
+**Last update:** 2027-01-01 (battery control after the trial; before that Phase 8: 8-A, 8-B and 8-C
+are merged; `main` is the **1.0 release candidate**, beta channel `0.3.0-beta.236`, not tagged) ·
 **Phase:** 8, robustness and an understandable plan ([`plans/phase-8.md`](plans/phase-8.md)),
 started on the maintainer's findings of 2026-11-29. Phases 1 to 7 are merged into `main`.
 The acceptance on the maintainer's system (plan phase 7, section 6, H0 to H7) is still open,

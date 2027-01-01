@@ -44,9 +44,9 @@ Option C:
 - **Few charge starts.** A block of at most 5 % of the capacity is left out if it gains less than
   the 5 ct of a start, unless a target or the reserve needs it.
 - **Allowed power.** `grid_charge_max_w` is the power policy, battery and import limit allow in
-  that slot next to the house, car, heat pump and programs the same plan puts on the grid (in
-  steps of 500 W where these loads leave less than the battery could take). The energy is bounded by `grid_charge_target_soc_pct`. With a price for the peak the
-  planned power stays the limit.
+  that slot next to the house, car, heat pump and programs the same plan puts on the grid (in steps
+  of 500 W where these loads leave less than the battery could take). The energy is bounded by
+  `grid_charge_target_soc_pct`. With a price for the peak the planned power stays the limit.
 - **Hand-over.** A block that ends in one of the first two slots may finish in the next one, up to
   its target SoC and only where charging is allowed.
 - **Fewer runs.** Refreshed prices and forecasts alone start at most one run per 5 minutes

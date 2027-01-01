@@ -17,7 +17,8 @@ The planner computes a schedule for the **next 48 hours in steps of 15 minutes**
 **every 15 minutes** and again **when something changes**: new prices, a new forecast, a changed
 setting, a manual change on a device, a large deviation from the plan (the battery is more than
 10 percentage points away from the planned charge, or the grid power is more than 1.5 kW off for
-30 minutes), or when you press **Replan now**. Runs closer than a minute are merged; new prices and forecasts alone start at most one run every 5 minutes.
+30 minutes), or when you press **Replan now**. Runs closer than a minute are merged; new prices and
+forecasts alone start at most one run every 5 minutes.
 
 For every 15-minute interval the plan holds the expected solar power, house load, battery power,
 grid import and export, the planned charge of the battery and the prices, **and the reasons**.
