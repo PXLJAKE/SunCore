@@ -45,8 +45,8 @@ from suncore.core.series import (
 )
 from suncore.core.tariff import PriceForecast, PriceFormula
 from suncore.tariff.errors import (
+    SourceEmptyError,
     SourceThrottledError,
-    SourceUnavailableError,
     TariffError,
 )
 from suncore.tariff.parse import ParseReport, clip_series
@@ -238,6 +238,7 @@ class TariffService:
         self._lock = asyncio.Lock()
         self._listeners: list[Callable[[], None]] = []
         self._export_base = export_base_price(plan.export_tariff, plan.total_kwp)
+        self._started = clock()
         self._last_written: tuple[object, ...] | None = None
         self._learner = EndPriceLearner(plan.tz)
 
@@ -289,6 +290,23 @@ class TariffService:
                 index = int((step - ts.start) // ts.step)
                 return ts.values[index] is not None
         return False
+
+    def missing_since(self, now: datetime) -> datetime | None:
+        """Since when there is no price for the present; ``None`` while there is one.
+
+        The end of the last price before now, or the start of the service when it never had one.
+        """
+        if self._current_slot_known(now):
+            return None
+        floor = floor_to_step(now)
+        last: datetime | None = None
+        for series in self._state.segments:
+            ts = series.import_price
+            for i, value in enumerate(ts.values):
+                end = ts.slot_start(i) + ts.step
+                if value is not None and end <= floor and (last is None or end > last):
+                    last = end
+        return last or self._started
 
     def _tomorrow_covered(self, now: datetime) -> bool:
         end = self._state.known_end
@@ -388,7 +406,7 @@ class TariffService:
             try:
                 data = await self._plan.source.fetch_segments(window, now)
                 if not any(v is not None for s in data.segments for v in s.import_price.values):
-                    raise SourceUnavailableError("the source returned no price")
+                    raise SourceEmptyError("the source returned no price")
                 self._accept(data, now)
                 await self._fetch_reference(window, now)
             except SourceThrottledError as exc:
@@ -624,6 +642,7 @@ class TariffService:
             age_s=age,
             known_until=state.known_end,
             next_refresh_at=self.next_refresh(now),
+            missing_since=self.missing_since(now),
             last_error=error,
         )
 

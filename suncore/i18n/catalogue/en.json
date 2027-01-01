@@ -451,6 +451,8 @@
   "notify.error.paused_by_input.title": "SunCore: {count, plural, one {{devices} paused} other {# devices paused}}",
   "notify.error.planner_failed": "SunCore could not make a plan for {hours, plural, one {# hour} other {# hours}}. Devices follow the last plan or the safe defaults. See the system check in the SunCore panel.",
   "notify.error.planner_failed.title": "SunCore: no plan",
+  "notify.error.prices_missing": "SunCore has received no electricity prices for {hours} hours. The plan works without prices. Check the price source in Home Assistant or choose another one in the tariff settings.",
+  "notify.error.prices_missing.title": "SunCore: no electricity prices",
   "notify.error.write_failed": "Switching {device} failed {count} times in a row. SunCore has stopped controlling it until it works again. Check the device in Home Assistant.",
   "notify.error.write_failed.title": "SunCore: {device} does not respond",
   "notify.ev_target.at_risk": "{device} will probably not reach its charging target by {time}: the plan covers {planned_kwh, number} of {need_kwh, number} kWh. Plug in earlier, lower the target or choose the mode Now.",

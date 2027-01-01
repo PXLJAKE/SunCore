@@ -116,6 +116,13 @@ def test_the_planner_error_needs_an_hour() -> None:
     assert "planner_failed" in engine.evaluate(obs(planner_failing_s=None)).resolved
 
 
+def test_missing_prices_are_reported_after_six_hours_and_taken_back() -> None:
+    engine = RuleEngine()
+    assert keys(engine, obs(prices_missing_s=6 * 3600.0 - 1)) == []
+    assert keys(engine, obs(prices_missing_s=6 * 3600.0)) == ["prices_missing"]
+    assert "prices_missing" in engine.evaluate(obs(prices_missing_s=None)).resolved
+
+
 def test_mqtt_lost_needs_fifteen_minutes_of_a_wanted_connection() -> None:
     engine = RuleEngine()
     assert keys(engine, obs(mqtt_enabled=True, mqtt_connected=False)) == []

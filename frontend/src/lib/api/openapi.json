@@ -12126,6 +12126,18 @@
               }
             ]
           },
+          "missing_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing Since"
+          },
           "next_refresh_at": {
             "anyOf": [
               {

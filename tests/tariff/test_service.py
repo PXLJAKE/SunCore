@@ -17,6 +17,7 @@ from suncore.tariff import (
     FixedPriceSource,
     MalformedPayloadError,
     ServiceSettings,
+    SourceEmptyError,
     SourceThrottledError,
     SourceUnavailableError,
     TariffPlan,
@@ -226,6 +227,32 @@ async def test_changes_in_quick_succession_do_not_hammer_the_source() -> None:
 
 
 # --- failures ---------------------------------------------------------------------------
+
+
+async def test_an_empty_answer_is_its_own_error_and_the_report_says_since_when() -> None:
+    """Tibber's integration answered ``{"prices": {}}`` for a whole day (2026-11-29)."""
+    source = FakeSource(segments=(day_prices(16),))
+    service, clock = make(source, local(16, 22, 0))
+    await service.refresh("initial")
+    assert service.missing_since(clock()) is None
+    assert service.report().freshness.missing_since is None
+    source.segments = ()
+    clock.advance(hours=5)
+    result = await service.refresh("forced")
+    assert result is not None
+    assert isinstance(result.error, SourceEmptyError)
+    freshness = service.report().freshness
+    assert freshness.missing_since == local(17, 0)
+    assert freshness.last_error is not None
+    assert freshness.last_error.key == "tariff.error.source_empty"
+
+
+async def test_prices_that_never_came_are_missing_since_the_start() -> None:
+    start = local(16, 10, 0)
+    service, clock = make(FakeSource(), start)
+    clock.advance(hours=1)
+    await service.refresh("initial")
+    assert service.missing_since(clock()) == start
 
 
 async def test_failures_back_off_exponentially_and_success_resets() -> None:

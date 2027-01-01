@@ -9,8 +9,18 @@ export const PRICE_MS = 60_000;
 /** The day is computed from the recorded quarter hours, so more often shows nothing new. */
 export const DAY_MS = 5 * 60_000;
 
+/** Right after a start the first prices are still on their way: no notice without an error. */
+const MISSING_GRACE_MS = 15 * 60_000;
+
+export interface MissingPrices {
+  since: string;
+  error: PriceReport['freshness']['last_error'];
+}
+
 export class TodayStore {
   price = $state.raw<PriceReport['slots'][number] | null>(null);
+  /** Since when the tariff has no price for the present, and why; `null` while it has one. */
+  missing = $state.raw<MissingPrices | null>(null);
   day = $state.raw<HistorySummary | null>(null);
   private dayAt = 0;
 
@@ -35,13 +45,17 @@ export class TodayStore {
     };
   }
 
-  private async loadPrice(): Promise<void> {
+  async loadPrice(): Promise<void> {
     try {
       const report = await planApi.prices(1);
       // A bare spot price is not what the user pays: show nothing instead.
       this.price = report.formula_missing ? null : (report.slots[0] ?? null);
+      const { missing_since: since, last_error: error } = report.freshness;
+      const late = since != null && Date.now() - Date.parse(since) > MISSING_GRACE_MS;
+      this.missing = since && (error || late) ? { since, error } : null;
     } catch {
       this.price = null;
+      this.missing = null; // no tariff, or no connection: neither is "no prices"
     }
   }
 

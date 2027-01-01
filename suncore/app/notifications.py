@@ -169,6 +169,7 @@ class RuntimeObservationSource:
             devices=devices,
             proposals=proposals,
             planner_failing_s=self._planner_failing(now),
+            prices_missing_s=self._prices_missing(now),
             mqtt_enabled=mqtt in (BrokerState.CONNECTING, BrokerState.CONNECTED, BrokerState.ERROR),
             mqtt_connected=mqtt is BrokerState.CONNECTED,
             prices=self._price_slots(now),
@@ -227,6 +228,11 @@ class RuntimeObservationSource:
             return None
         since = status.last_ok_at or self._since or now
         return max(0.0, (now - since).total_seconds())
+
+    def _prices_missing(self, now: datetime) -> float | None:
+        tariff = self._rt.tariff
+        since = None if tariff is None else tariff.missing_since(now)
+        return None if since is None else max(0.0, (now - since).total_seconds())
 
     def _price_slots(self, now: datetime) -> list[tuple[datetime, float | None]]:
         if (

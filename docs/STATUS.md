@@ -51,6 +51,12 @@ Asked for before any device leaves shadow mode. No hardware was written.
   are not affected. Limits: nobody watches while SunCore stays shut down, and a charge the user starts
   in those two minutes with exactly the same power is switched off once.
 
+## Missing prices are visible (PR 8-E)
+
+- `PriceFreshness.missing_since` says since when the present has no price; Now and Plan show it with
+  the cause (`PriceNotice.svelte`), a notification follows after 6 hours (`prices_missing`).
+- A source that answers without a single price is `tariff.error.source_empty`, not "unavailable".
+
 ## Honest evening target, day line, terms (PR 8-D)
 
 - A derived evening target the sun does not reach is the state `planner.battery.evening_limited`

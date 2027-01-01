@@ -7,6 +7,7 @@
   import DeviceCard from '../components/DeviceCard.svelte';
   import ProposalList from '../components/ProposalList.svelte';
   import PlannedActions from '../components/PlannedActions.svelte';
+  import PriceNotice from '../components/PriceNotice.svelte';
   import PlanNow from '../components/PlanNow.svelte';
   import EnergyNow from '../components/EnergyNow.svelte';
   import Card from '../ui/Card.svelte';
@@ -80,6 +81,7 @@
       <a class="btn" href="#/setup">{t('now.open_settings')}</a>
     </div>
   {:else}
+    <PriceNotice missing={today.missing} />
     <GridBadges />
     <EnergyNow
       flows={live.flows}
