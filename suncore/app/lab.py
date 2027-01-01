@@ -25,7 +25,14 @@ from suncore.core.decisions import OperatingMode
 from suncore.core.measurements import SITE_BATTERY_W, SITE_GRID_W, SITE_HOUSE_W, SITE_PV_W
 from suncore.core.series import TimeRange, TimeSeries
 from suncore.core.signals import Quality
-from suncore.core.site import BatteryConfig, EntityRef, GridConfig, PvArray, SiteConfig
+from suncore.core.site import (
+    MAX_KWP,
+    BatteryConfig,
+    EntityRef,
+    GridConfig,
+    PvArray,
+    SiteConfig,
+)
 from suncore.ha.connection import HAConnection
 from suncore.lab.connection import LabConnection
 from suncore.lab.house import LAB_STEP_S, LabHouseConnection, LiveReading, lab_scenario, load_id
@@ -187,6 +194,10 @@ class LabService:
         house = LabHouseConnection(
             scenario, self._reading, clock=main.clock, sleep=main.control_sleep
         )
+        if state.since is None:
+            # Never ran: whatever is here was left by a start that failed half way.
+            await asyncio.to_thread(shutil.rmtree, self.data_dir, ignore_errors=True)
+            self._write()
         self.data_dir.mkdir(parents=True, exist_ok=True)
         connection = LabConnection(self.connect_home(), house)
         fresh = False
@@ -272,7 +283,9 @@ class LabService:
         if real.pv:
             # One sensor for all arrays; the largest one's tilt and direction are close enough.
             largest = max(real.pv, key=lambda a: a.kwp or 0.0)
-            kwp = sum(a.kwp or 0.0 for a in real.pv) or None
+            kwp: float | None = sum(a.kwp or 0.0 for a in real.pv)
+            if not 0 < (kwp or 0.0) <= MAX_KWP:
+                kwp = None  # the sum can exceed what one array may have (Wp typed as kWp)
             pv = [largest.model_copy(update={"power": EntityRef(entity_id=PV_ID), "kwp": kwp})]
         await config.put_site(
             SiteConfig(

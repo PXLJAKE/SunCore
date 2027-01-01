@@ -89,6 +89,9 @@ Asked for before any device leaves shadow mode. No hardware was written.
   battery size, loads and comparison: *Settings > Labs*, API `/api/v1/lab`.
 - Replaces the short scenario runs of plan section 6 (6.1 to 6.3). Not built: a real device's twin
   (an air conditioner with room temperature), PV scaled to a bigger roof.
+- Found on a real plant: sizes typed in Wp gave a sum no single array may have, and the half-made
+  data blocked every later start. A lab that never ran now starts from empty data, and the PV step
+  asks when a size looks like watts.
 - `UNVERIFIED`: load on a Raspberry Pi with the lab running for days.
 
 ## Goals page and one-off goals (PR 8-H)
