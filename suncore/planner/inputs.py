@@ -91,7 +91,13 @@ from suncore.planner.flex import (
     build_grid,
     cap_para14a_floors,
 )
-from suncore.planner.outlook import PriceEstimate, price_estimate, storage_value, tail_hours
+from suncore.planner.outlook import (
+    ESTIMATE_DISCOUNT,
+    PriceEstimate,
+    price_estimate,
+    storage_value,
+    tail_hours,
+)
 from suncore.planner.slots import slot_hours
 
 PLANNER_HORIZON: Final = timedelta(hours=48)
@@ -256,6 +262,8 @@ class PlannerInputs:
     """Worth of the energy left at the end of the horizon, ``(Wh, currency/kWh)`` segments of
     falling value (:func:`suncore.planner.outlook.storage_value`); empty = the terminal value of
     :class:`PlannerWeights`."""
+    estimate_discount: float = 0.0
+    """See :data:`suncore.planner.outlook.ESTIMATE_DISCOUNT`; 0 on a tariff that never varies."""
     export_discouraged: tuple[bool, ...] = ()
     """Slots where the region's negative-price rule zeroed the export price (proxy: export
     price <= 0 while the known import price is negative): exporting there costs a small
@@ -345,6 +353,12 @@ class PlannerInputs:
     def price_estimated(self, t: int) -> bool:
         """The import price of slot ``t`` is a stand-in (median fill or flat mode)."""
         return self.import_known[t] is None
+
+    def guess_cost_at(self, t: int) -> float:
+        """What a kWh discharged in ``t`` is worth less because its price is only estimated."""
+        if not self.price_estimated(t):
+            return 0.0
+        return max(0.0, self.import_price[t]) * self.estimate_discount
 
     def grid_charge_at(self, t: int) -> float:
         return self.grid_charge_w[t] if self.grid_charge_w else 0.0
@@ -468,6 +482,11 @@ class _Prices:
     def varies(self) -> bool:
         """The published import prices are not all the same (a dynamic or time-of-use tariff)."""
         return len({round(v, 6) for v in self.known if v is not None}) > 1
+
+    @property
+    def estimate_discount(self) -> float:
+        """A fixed price is no guess, and without prices there is nothing to compare with."""
+        return ESTIMATE_DISCOUNT if self.estimate is not None and self.varies else 0.0
 
 
 def _prices(
@@ -946,7 +965,7 @@ def _storage_value(
         pv_w=pv,
         load_w=load,
         export_price=prices.export_price,
-        price_at=estimate.at,
+        price_at=lambda at: estimate.at(at) * (1.0 - prices.estimate_discount),
         grid_charge_at=allowance,
         pv_outlook=None if pv_outlook is None else outlook,
     )
@@ -1177,6 +1196,7 @@ def build_inputs(  # noqa: PLR0912, PLR0915 - one step per input family
         grid_charge_policy=policy,
         goals=tuple(soc_goals),
         morning_buffer_pct=buffer_pct,
+        estimate_discount=price_data.estimate_discount,
         export_discouraged=tuple(
             e <= 0 and (e < 0 or (k is not None and k < 0))
             for e, k in zip(price_data.export_price, price_data.known, strict=True)

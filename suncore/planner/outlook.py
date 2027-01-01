@@ -7,8 +7,9 @@ latest. A slot without a published price takes the configured price forecast whe
 over the last days (:data:`HISTORY_DAYS`, from the price history) and the published prices, once
 at least :data:`MIN_PROFILE_DAYS` days are known; before that the median of the published prices.
 A tariff whose published prices do not vary is assumed to stay as it is, whatever the history
-says (a new fixed contract). Estimates only decide what stored energy is worth later; grid
-charging is never planned *in* an estimated slot.
+says (a new fixed contract). Estimates only decide what stored energy is worth later, and
+count :data:`ESTIMATE_DISCOUNT` less for that; grid charging is never planned *in* an estimated
+slot.
 
 **Value of the stored energy** (:func:`storage_value`). A plan of 48 h must not empty the battery
 just because it ends, nor keep energy that the sun replaces the next morning. A backward dynamic
@@ -46,6 +47,10 @@ SEGMENTS: Final = 8
 LATER_DISCOUNT_PER_KWH: Final = 0.005
 """A saving after the horizon is only expected, one within it is planned: energy is kept beyond
 the plan's end only for a gain above this. It also keeps a fixed price free of holding."""
+ESTIMATE_DISCOUNT: Final = 0.1
+"""Share by which stored energy is worth less against an estimated price than against a published
+one: the battery waits for a guess only if the gain is clear. Chosen by replaying December 2026 on
+the maintainer's data (docs/STATUS.md): 10 % was best in both periods."""
 KW: Final = 1000.0
 SHARES: Final = (0.25, 0.5, 0.75, 1.0)
 QUARTER_S: Final = 900

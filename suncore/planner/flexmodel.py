@@ -266,6 +266,8 @@ class BaseColumns:
     battery: bool
     max_discharge_kw: float
     degradation: float
+    guess_cost: Callable[[int], float]
+    """Extra cost per kWh discharged in a slot whose price is only estimated."""
     autarky: float
 
 
@@ -303,7 +305,7 @@ def set_flow_bounds(  # noqa: PLR0917 - the LP arrays
             cost[fl.s(i, t)] = -dt * fe.value[i][t]
             early = EV_GRID_EARLY_PER_KWH * t / fl.n if isinstance(load, PlannerEv) else 0.0
             cost[fl.g(i, t)] = dt * (inputs.import_price[t] + base.autarky + early)
-            cost[fl.b(i, t)] = dt * base.degradation / 2
+            cost[fl.b(i, t)] = dt * (base.degradation / 2 + base.guess_cost(t))
 
 
 def add_rows(  # noqa: PLR0917 - one block per load kind and grid rule

@@ -84,3 +84,11 @@ Option C, with these rules:
 ## Recommendation to the maintainer
 
 Accept as is. The automatic mode stays off until you switch it on in step 8.
+
+## Addendum (January 2027): estimated prices count less
+
+In the trial of December 2026 the battery was held on 25 and 26 December for prices that were only
+estimated and turned out lower. Stored energy is now worth 10 % less in hours with an estimated price
+(`outlook.ESTIMATE_DISCOUNT`), inside the horizon and after it. Import, loads and the grid charging
+rules keep the full estimate, so nothing is shifted *into* an uncertain hour. A tariff whose published
+prices do not vary is not affected. Figures of the replay: `docs/STATUS.md`.

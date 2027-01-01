@@ -188,7 +188,9 @@ adapter is verified (see [Grid limits](grid-limits.md#inverter-limit-and-the-ver
 Tomorrow's day-ahead prices are expected from 13:00 local time; until they arrive, later hours
 without a price are estimated from the same time of day over the last week (with less than three days
 of history: the median of the known prices) and marked as estimated, and
-**grid charging never relies on an estimated or unknown price**.
+**grid charging never relies on an estimated or unknown price**. Stored energy counts 10 % less than
+the estimated price in such hours: the battery waits for an estimated dear hour only if that clearly
+pays.
 
 ### Price forecast for the days after (optional)
 
