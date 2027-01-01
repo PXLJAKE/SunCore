@@ -497,7 +497,7 @@ def test_no_quarter_sets_a_peak_above_the_floor(
 ) -> None:
     result, runner, _ = peak
     imports = [max(0.0, s.grid_w) for s in result.steps]
-    means = [sum(q) / len(q) for q in itertools.batched(imports, 90, strict=False)]
+    means = [sum(q) / len(q) for q in itertools.batched(imports, 90)]
     assert max(means) < 3000
     assert runner.stack is not None
     seen = runner.stack.grid_monitor.month_peak_w(result.steps[-1].t)
