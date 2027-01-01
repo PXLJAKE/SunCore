@@ -1662,7 +1662,7 @@
   "expert.reset": "Zurücksetzen",
   "expert.reset_aria": "{name} auf den Standardwert zurücksetzen",
   "expert.reset_group": "Gruppe zurücksetzen",
-  "expert.reset_group_aria": "Alle Parameter der Gruppe {group} auf den Standardwert zurücksetzen",
+  "expert.reset_group_aria": "Gruppe zurücksetzen: {group}, alle Parameter auf den Standardwert",
   "expert.save": "Änderungen speichern",
   "expert.discard": "Eingaben verwerfen",
   "expert.pending": "{count, plural, =0 {Keine ungespeicherten Änderungen} one {# ungespeicherte Änderung} other {# ungespeicherte Änderungen}}",
