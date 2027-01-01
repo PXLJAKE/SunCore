@@ -97,9 +97,11 @@ async def test_announces_online_configs_and_states(harness: Harness) -> None:
     assert len(iid) == 8
     status = harness.broker.messages(f"suncore/{iid}/status")
     assert [(m.payload, m.retain) for m in status] == [(b"online", True)]
-    topics = set(harness.configs())
-    assert f"homeassistant/device/suncore_{iid}/config" in topics
-    assert f"homeassistant/device/suncore_{iid}_heater/config" in topics
+    # The configs go out one after the other, so the device's may still be on its way.
+    await harness.broker.wait_for(
+        lambda: f"homeassistant/device/suncore_{iid}_heater/config" in harness.configs()
+    )
+    assert f"homeassistant/device/suncore_{iid}/config" in harness.configs()
     for message in harness.configs().values():
         assert message.retain is False  # configs are not retained (ADR-0016)
         assert message.qos == 1
