@@ -45,6 +45,7 @@ from suncore.forecast.views import (
     PvForecastView,
     RiskView,
 )
+from suncore.lab.models import LabSettings, LabStatus
 from suncore.notify import NotifyStatus, TestResult
 from suncore.planner.views import PlanStatusView, PlanSummary, PlanView, ReplanAck
 from suncore.sim.backtest_models import BacktestJobView, BacktestRequest
@@ -156,6 +157,25 @@ class PeerPolicy:
     health_local_peers: tuple[str, ...] = ("127.0.0.1", "::1")
 
 
+class LabControl(Protocol):
+    """Labs (ADR-0030): start, stop and compare the live simulation."""
+
+    @property
+    def services(self) -> Services | None:
+        """The services of the running lab; ``None`` while it is off."""
+        ...
+
+    async def status(self) -> LabStatus: ...
+
+    async def start(self, settings: LabSettings) -> None:
+        """Start or change the lab; :class:`~suncore.lab.models.LabError` if it cannot run."""
+        ...
+
+    async def stop(self) -> None: ...
+
+    async def reset(self) -> None: ...
+
+
 class Services(Protocol):
     """Everything the HTTP/WS layer needs."""
 
@@ -164,6 +184,16 @@ class Services(Protocol):
 
     @property
     def demo(self) -> bool: ...
+
+    @property
+    def is_lab(self) -> bool:
+        """These services are the lab's (ADR-0030): a simulation, the UI says so."""
+        ...
+
+    @property
+    def lab(self) -> LabControl | None:
+        """The lab next to these services; ``None`` in the lab itself."""
+        ...
 
     @property
     def mode(self) -> str:

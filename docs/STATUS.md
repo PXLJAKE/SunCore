@@ -51,6 +51,15 @@ Asked for before any device leaves shadow mode. No hardware was written.
   are not affected. Limits: nobody watches while SunCore stays shut down, and a charge the user starts
   in those two minutes with exactly the same power is switched off once.
 
+## Labs (PR 8-K to 8-M)
+
+- ADR-0030: `suncore/lab` (measured house, read-only connection) and `suncore/app/lab.py` (life
+  cycle). A second runtime under `<data>/lab`, served under `lab/`, off by default. Switch,
+  battery size, loads and comparison: *Settings > Labs*, API `/api/v1/lab`.
+- Replaces the short scenario runs of plan section 6 (6.1 to 6.3). Not built: a real device's twin
+  (an air conditioner with room temperature), PV scaled to a bigger roof.
+- `UNVERIFIED`: load on a Raspberry Pi with the lab running for days.
+
 ## Goals page and one-off goals (PR 8-H)
 
 - *Settings > Goals and mode* is a page now: what applies and whether the plan reaches it, a one-off

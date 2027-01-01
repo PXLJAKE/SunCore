@@ -46,6 +46,9 @@ AST-based scan over ``suncore/``; no module is imported. The rules:
 9. ``energy_solar_forecast`` (the read-only ``energy/solar_forecast`` command) is used only in
    ``suncore.ha`` and ``suncore.sim`` (``suncore.app.adapters`` goes through
    ``suncore.ha.fetch_solar_forecast``). It is a read: no write path changes (Phase 4 WP5).
+10. ``suncore.lab.connection`` (this one module, not ``suncore.lab``) is an ``HAConnection`` and
+   so defines the names of rules 3b and 7 to 9. Its ``service_caller`` is the simulator's, it
+   never names ``call_service``, and it keeps the real connection only as ``ReadOnlyHome``.
 
 The scan is robust to packages that are still empty (``suncore/ha`` until
 WP3) because it only looks at the files that exist.
@@ -85,9 +88,12 @@ API = "suncore.api"
 API_FORBIDDEN = (SAFETY, HA, "suncore.devices")
 WRITE_CAPABILITY_NAMES = frozenset({"ServiceCaller", "ServiceCallerProvider"})
 SAFETY_FORBIDDEN_IMPORTS = ("suncore.core.config", "suncore.storage")
-STATISTICS_OWNERS = ("suncore.ha", "suncore.sim")
-SOLAR_FORECAST_OWNERS = ("suncore.ha", "suncore.sim")
-ACTION_RESPONSE_OWNERS = ("suncore.ha", "suncore.sim", "suncore.app.adapters")
+LAB_CONNECTION = "suncore.lab.connection"
+"""ADR-0030: the lab's connection is an ``HAConnection`` itself. It may name the reads it passes on
+and ``service_caller``, which must be the simulator's (rule 10)."""
+STATISTICS_OWNERS = ("suncore.ha", "suncore.sim", LAB_CONNECTION)
+SOLAR_FORECAST_OWNERS = ("suncore.ha", "suncore.sim", LAB_CONNECTION)
+ACTION_RESPONSE_OWNERS = ("suncore.ha", "suncore.sim", "suncore.app.adapters", LAB_CONNECTION)
 
 
 def module_name(path: Path) -> str:
@@ -286,6 +292,8 @@ def test_service_caller_is_confined_to_ha_and_safety(path: Path) -> None:
     module = module_name(path)
     if in_package(module, HA) or in_package(module, SAFETY) or in_package(module, SIM):
         return
+    if module == LAB_CONNECTION:
+        return  # rule 10 judges it
     tree = parse(path)
     lines = list(attribute_refs(tree, "service_caller"))
     for name in WRITE_CAPABILITY_NAMES:
@@ -634,11 +642,105 @@ def test_the_write_capability_is_taken_from_the_connection_inside_safety() -> No
     assert sorted(users) == [
         "suncore.ha.connection",
         "suncore.ha.websocket",
+        LAB_CONNECTION,
         "suncore.safety.wiring",
         "suncore.sim.fake_ha",
     ]
     app = PACKAGE / "app" / "control.py"
     assert "suncore.safety.wiring" in {m for _, m in imported_modules(app, parse(app))}
+
+
+def _dotted(node: ast.AST) -> str:
+    parts: list[str] = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    return ".".join([node.id if isinstance(node, ast.Name) else "?", *reversed(parts)])
+
+
+LAB_READS: Final = frozenset(
+    {
+        "state",
+        "connect",
+        "close",
+        "add_state_listener",
+        "add_entity_listener",
+        "subscribe_entities",
+        "subscribe_registry_updates",
+        "get_states",
+        "get_config",
+        "entity_registry_list_for_display",
+        "device_registry_list",
+        "area_registry_list",
+        "energy_get_prefs",
+        "energy_solar_forecast",
+        "statistics_during_period",
+        "call_action_response",
+    }
+)
+"""All the lab may take from the real connection."""
+
+
+def _lab_offenders(tree: ast.Module) -> list[str]:
+    """What breaks rule 10: another source of the write capability than the simulated house, or
+    the real connection kept or used outside ``ReadOnlyHome``."""
+    found = [
+        name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Attribute)
+        and (name := _dotted(node)).endswith((".service_caller", ".call_service", ".notify"))
+        and name != "self.house.service_caller"
+    ]
+    for cls in (n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "LabConnection"):
+        init = next(n for n in cls.body if getattr(n, "name", "") == "__init__")
+        real = init.args.args[1].arg  # type: ignore[attr-defined]
+        wrapped = {
+            id(arg)
+            for node in ast.walk(cls)
+            if isinstance(node, ast.Call) and _dotted(node.func) == "ReadOnlyHome"
+            for arg in node.args
+        }
+        found += [
+            real
+            for node in ast.walk(cls)
+            if isinstance(node, ast.Name) and node.id == real and id(node) not in wrapped
+        ]
+    for cls in (n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "ReadOnlyHome"):
+        init = next(n for n in cls.body if getattr(n, "name", "") == "__init__")
+        real = init.args.args[1].arg  # type: ignore[attr-defined]
+        reads = {
+            id(node.value): node.attr
+            for node in ast.walk(cls)
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+        }
+        found += [
+            reads.get(id(node), real)
+            for node in ast.walk(cls)
+            if isinstance(node, ast.Name)
+            and node.id == real
+            and reads.get(id(node)) not in LAB_READS
+        ]
+    return found
+
+
+def test_the_lab_connection_writes_only_into_the_simulator() -> None:
+    """Rule 10 (ADR-0030 decision 2)."""
+    source = (PACKAGE / "lab" / "connection.py").read_text(encoding="utf-8")
+    assert _lab_offenders(ast.parse(source)) == []
+    assert source.count("self.house.service_caller()") == 1
+    for bad in ("self._home.service_caller()", "home.service_caller()"):
+        broken = source.replace("self.house.service_caller()", bad)
+        assert _lab_offenders(ast.parse(broken))
+    kept = source.replace("self.house = house", "self.house = house\n        self.raw = home")
+    assert _lab_offenders(ast.parse(kept)) == ["home"]
+    renamed = kept.replace("home: HAConnection, house", "outer: HAConnection, house")
+    renamed = renamed.replace("ReadOnlyHome(home)", "ReadOnlyHome(outer)").replace(
+        "raw = home", "raw = outer"
+    )
+    assert _lab_offenders(ast.parse(renamed)) == ["outer"]
+    for more in ("self.close = home.notify", "self.close = home"):
+        leaky = source.replace("self.close = home.close", more)
+        assert _lab_offenders(ast.parse(leaky))
 
 
 def test_analysis_rule_rejects_siblings() -> None:

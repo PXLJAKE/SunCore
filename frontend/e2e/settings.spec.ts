@@ -62,10 +62,40 @@ test.describe('Settings overview', () => {
     expect((await goals()).one_off).toBeNull();
   });
 
+  test('labs: a second SunCore with a made-up battery, next to the real one', async ({
+    page,
+    request,
+  }) => {
+    const headers = { 'X-SunCore-Request': '1' };
+    await request.post('/api/v1/lab/reset', { headers });
+    await page.goto('/#/settings/labs');
+    await expect(page.getByTestId('lab-status')).toContainText('Labs is off');
+    await page.getByTestId('lab-load-add').click();
+    await page.getByTestId('lab-start').click();
+    await expect(page.getByTestId('lab-error')).toContainText('Please fill in every field');
+    await page.getByTestId('lab-load').getByLabel('Name').fill('Pump');
+    await page.getByTestId('lab-load').getByLabel('Power').fill('800');
+    await page.getByTestId('lab-start').click();
+    await expect(page.getByTestId('lab-status')).toContainText('Running since');
+    await page.getByTestId('lab-open').click();
+    await expect(page.getByTestId('lab-banner')).toContainText('Nothing real is switched');
+    await expect(page.getByTestId('mode-badge')).toHaveText('Automatic mode');
+    // A stop in here would stop nothing real.
+    await expect(page.locator('.estop')).toHaveCount(0);
+    await expect(page.getByTestId('connection')).toHaveAttribute('data-status', 'live');
+    await page.goto('/lab/#/settings');
+    await expect(page.getByTestId('settings-link-advanced')).toBeVisible();
+    await expect(page.getByTestId('settings-link-labs')).toHaveCount(0);
+    await page.getByTestId('lab-banner').getByRole('link').click();
+    await page.getByTestId('lab-stop').click();
+    await expect(page.getByTestId('lab-status')).toContainText('Labs is off');
+    await request.post('/api/v1/lab/reset', { headers });
+  });
+
   test('the index leads to every group and back', async ({ page }) => {
     await page.goto('/#/settings');
     const index = page.getByTestId('settings-index');
-    await expect(index.getByRole('link')).toHaveCount(5);
+    await expect(index.getByRole('link')).toHaveCount(6);
     await index.getByRole('link', { name: /Home Assistant/ }).click();
     await expect(page).toHaveURL(/#\/settings\/ha$/);
     await expect(page.getByTestId('settings-page')).toHaveAttribute('data-page', 'ha');

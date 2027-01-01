@@ -1,0 +1,283 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Labs: the second runtime, its isolation and its life cycle (ADR-0030)."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import AsyncIterator, Callable
+from dataclasses import fields
+from datetime import UTC, datetime, time, timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from suncore.api import create_app
+from suncore.app.lab import LabService
+from suncore.app.main import build_runtime
+from suncore.app.runtime import Runtime
+from suncore.core.decisions import OperatingMode
+from suncore.ha.connection import ConnectionState, NotifyNotAllowedError
+from suncore.lab.connection import LabConnection, ReadOnlyHome
+from suncore.lab.models import LabError, LabLoad, LabSettings
+from suncore.sim.demo_devices import PRICE_ID
+from suncore.sim.fake_ha import SOC_ID, FakeHAConnection
+from suncore.storage.summaries import DaySummaryRow
+from tests.api.conftest import client_for
+from tests.app.conftest import demo_settings
+
+SETTINGS = LabSettings(capacity_wh=20_000.0, loads=(LabLoad(name="Pumpe", power_w=800.0),))
+
+
+async def until(check: Callable[[], bool], seconds: float = 10.0) -> None:
+    async with asyncio.timeout(seconds):
+        while not check():  # noqa: ASYNC110 - the lab has no event to wait for
+            await asyncio.sleep(0.02)
+
+
+@pytest.fixture
+async def main(tmp_path: Path) -> AsyncIterator[Runtime]:
+    """The demo with its own fake Home Assistant, like a user starts it."""
+    runtime = await build_runtime(demo_settings(tmp_path, demo_speed=600.0), env={})
+    await runtime.start()
+    try:
+        await until(lambda: runtime.flows() is not None and runtime.site is not None)
+        yield runtime
+    finally:
+        await runtime.stop()
+
+
+def lab_of(runtime: Runtime) -> LabService:
+    assert runtime.lab is not None
+    return runtime.lab
+
+
+async def test_it_runs_on_the_real_values_with_its_own_battery(main: Runtime) -> None:
+    service = lab_of(main)
+    assert not (await service.status()).running
+    await service.start(SETTINGS)
+    lab = service.runtime
+    assert lab is not None
+    assert lab is not main
+    await until(lambda: lab.connection.state is ConnectionState.CONNECTED)
+    await until(lambda: service._house is not None and service._house.live)
+    status = await service.status()
+    assert status.running
+    assert status.live
+    assert status.since is not None
+    assert lab.site is not None
+    assert lab.battery_config is not None
+    assert lab.battery_config.model is not None
+    assert lab.battery_config.model.capacity_wh == 20_000.0
+    assert lab.modes.global_mode() is OperatingMode.AUTOMATIC
+    assert lab.stack is not None
+    assert lab.stack.battery_wiring is not None
+    await until(lambda: (f := lab.flows()) is not None and f.house_w.value is not None)
+    assert lab.cache.get(PRICE_ID) is not None  # the real price sensor
+    # The real one is as it was: shadow mode, its own battery.
+    assert main.modes.global_mode() is OperatingMode.SHADOW
+    assert main.battery_config is not None
+    assert main.battery_config.adapter_template_id is None
+
+
+async def test_no_call_of_the_lab_reaches_home_assistant(main: Runtime) -> None:
+    service = lab_of(main)
+    homes: list[FakeHAConnection] = []
+    make = service.connect_home
+
+    def record() -> Any:
+        home = make()
+        assert isinstance(home, FakeHAConnection)
+        homes.append(home)
+        return home
+
+    service.connect_home = record
+    await service.start(SETTINGS)
+    lab = service.runtime
+    assert lab is not None
+    await until(lambda: lab.connection.state is ConnectionState.CONNECTED)
+    assert isinstance(lab.connection, LabConnection)
+    caller = lab.connection.service_caller()
+    for real in ("switch.sim_pool_pump", "climate.sim_living_room_ac"):
+        await caller.call_service("switch", "turn_on", target={"entity_id": real})
+    with pytest.raises(NotifyNotAllowedError):
+        await lab.connection.notify("notify", "persistent_notification", {"message": "x"})
+    assert lab.ha_entities is None
+    assert lab.notifications is None
+    assert lab.evcc_link is None
+    assert lab.lab is None
+    [home] = homes
+    assert home.call_log == []
+    assert home.notify_log == []
+
+
+def test_the_reading_side_has_no_way_to_write() -> None:
+    names = set(ReadOnlyHome.__slots__)
+    assert not names & {"service_caller", "notify", "call_service", "set_notify_services"}
+    assert not any("caller" in n or "notify" in n for n in names)
+
+
+async def test_level_and_switch_survive_a_restart(main: Runtime) -> None:
+    service = lab_of(main)
+    await service.start(SETTINGS)
+    await until(lambda: service._house is not None and service._house.live)
+    await service.shutdown()
+    level = service._state.soc_pct
+    assert level is not None
+    again = LabService(main, service.data_dir, service.connect_home, service.build, service.step_s)
+    await again.resume()
+    try:
+        status = await again.status()
+        assert status.running
+        assert status.settings == SETTINGS
+        assert status.soc_pct == pytest.approx(level, abs=3.0)
+    finally:
+        await again.stop()
+    assert not LabService(
+        main, service.data_dir, service.connect_home, service.build
+    )._state.enabled
+
+
+async def test_new_settings_change_the_running_lab(main: Runtime) -> None:
+    service = lab_of(main)
+    await service.start(SETTINGS)
+    await service.start(LabSettings(capacity_wh=5_000.0))
+    lab = service.runtime
+    assert lab is not None
+    assert lab.battery_config is not None
+    assert lab.battery_config.model is not None
+    assert lab.battery_config.model.capacity_wh == 5_000.0
+    assert lab.devices is not None
+    assert lab.devices.devices == []
+    assert lab.modes.global_mode() is OperatingMode.AUTOMATIC
+
+
+async def test_reset_deletes_what_it_recorded(main: Runtime) -> None:
+    service = lab_of(main)
+    await service.start(SETTINGS)
+    assert (service.data_dir / "timeseries.db").exists()
+    await service.reset()
+    assert sorted(p.name for p in service.data_dir.iterdir()) == ["lab.json"]
+    assert service.settings == SETTINGS
+
+
+async def test_without_a_plant_there_is_nothing_to_simulate(main: Runtime) -> None:
+    service = lab_of(main)
+    main.site = None
+    with pytest.raises(LabError, match=r"lab\.error\.no_site"):
+        await service.start(SETTINGS)
+
+
+async def test_a_failed_start_leaves_the_real_one_alone(main: Runtime) -> None:
+    service = lab_of(main)
+
+    async def broken(*_: object) -> Runtime:
+        raise OSError("disk full")
+
+    service.build = broken  # type: ignore[assignment]
+    with pytest.raises(LabError, match=r"lab\.error\.start_failed"):
+        await service.start(SETTINGS)
+    assert not (await service.status()).running
+    assert main.connection.state is ConnectionState.CONNECTED
+
+
+async def test_days_are_compared_once_both_are_complete(main: Runtime) -> None:
+    service = lab_of(main)
+    await service.start(SETTINGS)
+    lab = service.runtime
+    assert lab is not None
+    assert lab.timeseries is not None
+    assert main.timeseries is not None
+    assert (await service.status()).comparison.days == 0
+    since = service._state.since
+    assert since is not None
+    day = since.astimezone(main.timezone()).date() + timedelta(days=1)
+    row = summary(day)
+    await main.timeseries.day_summaries.put(row(2.0))
+    await lab.timeseries.day_summaries.put(row(0.5))
+    offset = timedelta(days=3)
+    clock = main.clock
+    main.clock = lambda: clock() + offset
+    found = (await service.status()).comparison
+    assert found.days == 1
+    assert found.real_cost == pytest.approx(2.0)
+    assert found.lab_cost == pytest.approx(0.5)
+
+
+def summary(day: Any) -> Callable[[float], Any]:
+
+    start = datetime.combine(day, time(), UTC)
+
+    def row(cost: float) -> DaySummaryRow:
+        given: dict[str, Any] = {
+            f.name: 0.0 for f in fields(DaySummaryRow) if f.name not in ("stored_wh",)
+        }
+        given.update(
+            day=day,
+            start=start,
+            end=start + timedelta(days=1),
+            tz="UTC",
+            slots=96,
+            derived_slots=0,
+            priced_slots=96,
+            coverage=1.0,
+            complete=True,
+            cost_net=cost,
+            currency="EUR",
+            tariff_fingerprint="x",
+            computed_at=start,
+        )
+        return DaySummaryRow(**given)
+
+    return row
+
+
+async def test_the_api_serves_the_lab_under_its_own_path(main: Runtime) -> None:
+    async with client_for(create_app(main)) as client:
+        assert (await client.get("/api/v1/info")).json()["lab"] is False
+        assert (await client.get("/lab/api/v1/info")).status_code == 503
+        page = await client.get("/lab/", follow_redirects=False)
+        assert page.status_code == 307
+        started = await client.put("/api/v1/lab", json=SETTINGS.model_dump(mode="json"))
+        assert started.status_code == 200, started.text
+        assert started.json()["running"] is True
+        assert (await client.get("/lab/api/v1/info")).json()["lab"] is True
+        assert (await client.get("/lab/api/v1/info")).json()["mode"] == "automatic"
+        assert (await client.get("/lab/api/v1/lab")).json()["available"] is False
+        site = (await client.get("/lab/api/v1/config/site")).json()
+        assert site["battery"]["soc"]["entity_id"] == SOC_ID
+        assert (await client.put("/api/v1/lab", json={"capacity_wh": 1})).status_code == 422
+        assert (await client.post("/api/v1/lab/stop")).json()["running"] is False
+        assert (await client.post("/api/v1/lab/reset")).status_code == 200
+
+
+async def test_a_stuck_lab_never_delays_the_release_of_real_devices(tmp_path: Path) -> None:
+    main = await build_runtime(demo_settings(tmp_path), env={})
+    order: list[str] = []
+
+    class Stuck:
+        async def resume(self) -> None:
+            try:
+                await asyncio.Event().wait()
+            finally:
+                await asyncio.sleep(0.05)
+                order.append("lab start ended")
+
+        async def shutdown(self) -> None:
+            order.append("lab stopped")
+            raise OSError("disk full")
+
+    main.lab = Stuck()  # type: ignore[assignment]
+    await main.start()
+    await asyncio.sleep(0.05)
+    assert main.stack is not None
+    release = main.stack.shutdown
+
+    async def shutdown() -> None:
+        await release()
+        order.append("released")
+
+    main.stack.shutdown = shutdown  # type: ignore[method-assign]
+    await main.stop()
+    assert order == ["released", "lab start ended", "lab stopped"]
+    assert main.connection.state is ConnectionState.CLOSED  # the rest was closed all the same

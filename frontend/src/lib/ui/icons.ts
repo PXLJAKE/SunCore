@@ -42,6 +42,8 @@ export const ICONS = {
   /** Settings groups (7-G): devices, goals, Home Assistant (notifications). */
   plug: 'M5.5 3h13v18h-13Z M5.5 7.5h13 M15.5 14a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0Z M8.5 5.25h.01',
   target: `${CIRCLE} M17 12a5 5 0 1 1-10 0a5 5 0 1 1 10 0Z M12 12h.01`,
+  /** A flask: Labs. */
+  flask: 'M9.5 3h5 M10.5 3v6L5 18.5A1.7 1.7 0 0 0 6.5 21h11a1.7 1.7 0 0 0 1.5-2.5L13.5 9V3 M8 15h8',
   bell: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15Z M10 20.5h4',
   empty: 'M3 13.5h5l1.5 3h5l1.5-3h5 M5.5 5h13l2.5 8.5V19H3v-5.5Z',
 } as const;

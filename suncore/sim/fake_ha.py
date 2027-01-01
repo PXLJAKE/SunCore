@@ -355,6 +355,13 @@ class FakeHAConnection:
     def add_entity_listener(self, listener: EntityListener) -> Unsubscribe:
         return self._add(self._entity_listeners, listener)
 
+    def _new_house(self) -> House:
+        """The house of one run (the lab puts a house with measured values here)."""
+        return self._scenario.build_house()
+
+    def _new_devices(self) -> DemoDevices:
+        return DemoDevices(self._scenario, flex=self._demo_flex)
+
     async def connect(self) -> None:
         if self._state is ConnectionState.CONNECTED:
             return
@@ -362,11 +369,11 @@ class FakeHAConnection:
             msg = "connection is closed"
             raise NotConnectedError(msg)
         self._set_state(ConnectionState.CONNECTING)
-        self._house = self._scenario.build_house()
+        self._house = self._new_house()
         self._step_index = 0
         self._published = {}
         self._events = []
-        self._demo = DemoDevices(self._scenario, flex=self._demo_flex)
+        self._demo = self._new_devices()
         self._heartbeats = self._demo.devices.heartbeats()
         for event in self._scenario.manual:
             self._at(
@@ -1103,7 +1110,7 @@ class FakeHAConnection:
         if self._step_index >= self._scenario.steps:
             if not self._loop:
                 return False
-            self._house = self._scenario.build_house()
+            self._house = self._new_house()
             self._step_index = 0
         self._apply_step(emit=True)
         return True

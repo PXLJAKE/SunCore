@@ -28,6 +28,8 @@ import type {
   HistoryRestore,
   ImportResult,
   Info,
+  Lab,
+  LabSettings,
   ManualChargeRequest,
   NotificationTest,
   NotificationsConfig,
@@ -265,6 +267,14 @@ export const verificationApi = {
   start: () => verificationCommand(`${API_PREFIX}inverter/verification`),
   confirm: () => verificationCommand(`${API_PREFIX}inverter/verification/confirm`),
   abort: () => verificationCommand(`${API_PREFIX}inverter/verification/abort`),
+};
+
+/** Labs (ADR-0030): a second SunCore with a made-up battery on the real values. */
+export const labApi = {
+  get: () => request<Lab>(`${API_PREFIX}lab`),
+  start: (settings: LabSettings) => send<Lab>('PUT', `${API_PREFIX}lab`, settings),
+  stop: () => send<Lab>('POST', `${API_PREFIX}lab/stop`),
+  reset: () => send<Lab>('POST', `${API_PREFIX}lab/reset`),
 };
 
 export const controlApi = {

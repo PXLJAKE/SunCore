@@ -1096,6 +1096,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lab": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lab Status */
+        get: operations["lab_status_api_v1_lab_get"];
+        /**
+         * Lab Start
+         * @description Start the lab, or apply new settings to the running one.
+         */
+        put: operations["lab_start_api_v1_lab_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lab Reset
+         * @description Stop the lab and delete everything it recorded.
+         */
+        post: operations["lab_reset_api_v1_lab_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lab Stop */
+        post: operations["lab_stop_api_v1_lab_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications/settings": {
         parameters: {
             query?: never;
@@ -4406,6 +4464,8 @@ export interface components {
         InfoOut: {
             /** Demo */
             demo: boolean;
+            /** Lab */
+            lab: boolean;
             /**
              * Mode
              * @enum {string}
@@ -4792,6 +4852,102 @@ export interface components {
             equivalent_full_cycles: number | null;
             /** Self Consumption */
             self_consumption: number | null;
+        };
+        /** LabComparisonOut */
+        LabComparisonOut: {
+            /** Currency */
+            currency: string | null;
+            /** Days */
+            days: number;
+            /** First */
+            first: string | null;
+            /** Lab Charge Wh */
+            lab_charge_wh: number;
+            /** Lab Cost */
+            lab_cost: number | null;
+            /** Lab Discharge Wh */
+            lab_discharge_wh: number;
+            /** Last */
+            last: string | null;
+            /** Real Cost */
+            real_cost: number | null;
+        };
+        /**
+         * LabLoad
+         * @description A made-up load that SunCore may switch in the lab.
+         */
+        LabLoad: {
+            /** Name */
+            name: string;
+            /** Power W */
+            power_w: number;
+        };
+        /** LabOut */
+        LabOut: {
+            /** Available */
+            available: boolean;
+            comparison?: components["schemas"]["LabComparisonOut"] | null;
+            /**
+             * Live
+             * @default false
+             */
+            live: boolean;
+            /**
+             * Running
+             * @default false
+             */
+            running: boolean;
+            /**
+             * @default {
+             *       "capacity_wh": 10000,
+             *       "loads": [],
+             *       "max_charge_w": 5000,
+             *       "max_discharge_w": 5000,
+             *       "min_soc_pct": 10,
+             *       "start_soc_pct": 50
+             *     }
+             */
+            settings: components["schemas"]["LabSettings"];
+            /** Since */
+            since?: string | null;
+            /** Soc Pct */
+            soc_pct?: number | null;
+        };
+        /**
+         * LabSettings
+         * @description The made-up battery and loads.
+         */
+        LabSettings: {
+            /**
+             * Capacity Wh
+             * @default 10000
+             */
+            capacity_wh: number;
+            /**
+             * Loads
+             * @default []
+             */
+            loads: components["schemas"]["LabLoad"][];
+            /**
+             * Max Charge W
+             * @default 5000
+             */
+            max_charge_w: number;
+            /**
+             * Max Discharge W
+             * @default 5000
+             */
+            max_discharge_w: number;
+            /**
+             * Min Soc Pct
+             * @default 10
+             */
+            min_soc_pct: number;
+            /**
+             * Start Soc Pct
+             * @default 50
+             */
+            start_soc_pct: number;
         };
         /**
          * LearnedBatteryOut
@@ -10070,6 +10226,135 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VerificationRefusedOut"];
+                };
+            };
+        };
+    };
+    lab_status_api_v1_lab_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabOut"];
+                };
+            };
+        };
+    };
+    lab_start_api_v1_lab_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabOut"];
+                };
+            };
+            /** @description No lab here */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The lab cannot run */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorOut"];
+                };
+            };
+        };
+    };
+    lab_reset_api_v1_lab_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabOut"];
+                };
+            };
+            /** @description No lab here */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    lab_stop_api_v1_lab_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabOut"];
+                };
+            };
+            /** @description No lab here */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };

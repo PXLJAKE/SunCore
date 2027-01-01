@@ -235,6 +235,8 @@ class FakeServices:
 
     version = "9.9.9"
     demo = False
+    is_lab = False
+    lab = None
     mode = "shadow"
     max_import_bytes = 200
 

@@ -81,6 +81,26 @@ about 23 s, with a peak of about 80 MB. A run is stopped after 15 minutes, or wh
 passes 280 MB. The same job on a Raspberry Pi 4 or a Home Assistant Green is **not measured yet**
 (`UNVERIFIED`); start with a short period.
 
+## 6. Labs: try things with a made-up battery
+
+Under *Settings > Labs* SunCore runs a second time. Solar, house load and prices are your real
+values. The battery and the loads are made up. So you see what another battery size or tariff
+would bring, and you can try settings.
+
+- **Nothing real is switched.** Labs reads from Home Assistant but cannot change anything there.
+  Your real SunCore goes on as usual next to it. What your real devices use is part of the house
+  load in Labs.
+- Set size, power and minimum charge level and press **Start Labs**. **Open Labs** shows the
+  second SunCore. Every page says at the top that it is Labs.
+- At the first start Labs copies your settings for tariff, forecast and goals. After that they are
+  separate: change them in Labs and your real SunCore stays as it is.
+- Labs goes on after a restart. After the first whole day the page shows what the electricity
+  really cost and what it would have cost with the made-up battery.
+- **Start over** deletes everything Labs recorded.
+
+While Labs runs, SunCore calculates two plans instead of one. Without a sensor for the house load SunCore
+calculates it; the losses of your real battery are then part of it.
+
 ## See also
 
 [History and analysis](history-and-analysis.md) · [Expert mode](expert-mode.md)

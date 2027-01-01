@@ -23,6 +23,7 @@ import uvicorn
 from suncore import __version__
 from suncore.api import create_app
 from suncore.app.demo import DemoClock, demo_tick_s
+from suncore.app.lab import LAB_DIR, LabService, LabStores
 from suncore.app.logconfig import configure_logging
 from suncore.app.recorder import MeasurementRecorder
 from suncore.app.runtime import DB_FILENAME, Runtime, utc_now
@@ -36,6 +37,7 @@ from suncore.ha import (
     transport_from_env,
 )
 from suncore.ha.redact import register_secret
+from suncore.lab.house import LAB_STEP_S
 from suncore.safety.gate import Clock
 from suncore.storage import (
     ConfigStore,
@@ -55,6 +57,8 @@ from suncore.templates import load_templates
 log = structlog.get_logger(__name__)
 
 DEMO_SCENARIO = "summer_day"
+LAB_DEMO_STEP_S = 60
+"""The accelerated demo clock would otherwise ask for a dozen lab steps a second."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +70,8 @@ class DemoWiring:
     control_sleep: Callable[[float], Awaitable[None]]
     control_settings: ControlSettings
     cadences: Mapping[str, float]
+    second_connection: Callable[[], HAConnection]
+    """Another client of the same fake Home Assistant, for the lab."""
 
 
 def _demo_wiring(settings: Settings) -> DemoWiring:
@@ -92,13 +98,17 @@ def _demo_wiring(settings: Settings) -> DemoWiring:
     )
     offset_s = (begin - start).total_seconds() % scenario.duration_s
     clock = DemoClock(start + timedelta(seconds=offset_s), settings.demo_speed)
-    connection = FakeHAConnection(
-        scenario,
-        clock=clock,
-        speed=settings.demo_speed,
-        start_offset_s=offset_s,
-        demo_flex=settings.demo_flex,
-    )
+
+    def connect(at_s: float) -> FakeHAConnection:
+        return FakeHAConnection(
+            scenario,
+            clock=clock,
+            speed=settings.demo_speed,
+            start_offset_s=at_s,
+            demo_flex=settings.demo_flex,
+        )
+
+    connection = connect(offset_s)
     tick_s = demo_tick_s(settings.controller_interval_s, settings.demo_speed)
     return DemoWiring(
         connection=connection,
@@ -106,6 +116,9 @@ def _demo_wiring(settings: Settings) -> DemoWiring:
         control_sleep=clock.sleep,
         control_settings=ControlSettings(tick_s=tick_s),
         cadences=DemoDevices(scenario, flex=settings.demo_flex).devices.heartbeats(),
+        second_connection=lambda: connect(
+            (clock() - scenario.start).total_seconds() % scenario.duration_s
+        ),
     )
 
 
@@ -178,14 +191,46 @@ async def demo_flex_user_tick(runtime: Runtime, washer: object) -> bool:
     return True
 
 
-async def build_runtime(  # noqa: PLR0915 - the composition root
+def _lab_service(
+    main: Runtime, data_dir: Path, env: Mapping[str, str], wiring: DemoWiring | None
+) -> LabService:
+    """The lab of ``main``: a second runtime on a connection of its own (ADR-0030)."""
+
+    def connect_home() -> HAConnection:
+        if wiring is not None:
+            return wiring.second_connection()
+        return WebSocketConnection(transport_from_env(env))
+
+    async def build(
+        lab_dir: Path, connection: HAConnection, seed: Callable[[LabStores], Awaitable[None]]
+    ) -> Runtime:
+        settings = main.settings.model_copy(update={"data_dir": lab_dir, "demo_mode": False})
+        return await build_runtime(
+            settings,
+            env=env,
+            connection=connection,
+            clock=main.clock,
+            lab_of=main,
+            lab_seed=seed,
+        )
+
+    step_s = LAB_STEP_S if wiring is None else LAB_DEMO_STEP_S
+    return LabService(main, data_dir / LAB_DIR, connect_home, build, step_s)
+
+
+async def build_runtime(  # noqa: PLR0912, PLR0915 - the composition root
     settings: Settings,
     *,
     env: Mapping[str, str] | None = None,
     connection: HAConnection | None = None,
     clock: Clock = utc_now,
+    lab_of: Runtime | None = None,
+    lab_seed: Callable[[LabStores], Awaitable[None]] | None = None,
 ) -> Runtime:
     """Open the database and create the services. Nothing is connected yet.
+
+    ``lab_of``: build the lab of that runtime (ADR-0030): its time base and templates, no lab of
+    its own; ``lab_seed`` fills the stores before the services read them.
 
     ``connection`` lets tests inject a connection (any ``HAConnection``); without it demo
     mode builds a ``FakeHAConnection`` on an accelerated clock (``suncore.app.demo``: the
@@ -219,8 +264,10 @@ async def build_runtime(  # noqa: PLR0915 - the composition root
         cache = EntityCache(clock=clock)
         catalogue = EntityCatalogue(connection, wall_clock=clock)
         user_templates = None if demo else data_dir / "templates"
-        template_catalog = load_templates(
-            settings.templates_dir, user_templates, app_version=__version__
+        template_catalog = (
+            lab_of.template_catalog
+            if lab_of is not None
+            else load_templates(settings.templates_dir, user_templates, app_version=__version__)
         )
         for error in template_catalog.errors:
             log.warning("templates.user_template_invalid", file=str(error))
@@ -247,6 +294,8 @@ async def build_runtime(  # noqa: PLR0915 - the composition root
                 await seed_demo_history(timeseries, now=seeded_at, days=settings.demo_history_days)
                 await seed_demo_decisions(decision_log, now=seeded_at)
                 await seed_demo_plans(PlanSnapshotStore(db, clock=clock), now=seeded_at)
+        elif lab_seed is not None:
+            await lab_seed(LabStores(config, timeseries, template_catalog))
         else:
             await config.migrate_legacy_forecast()
         # Demo: `db` lives in a throw-away temp dir, so nothing below touches /data either.
@@ -276,6 +325,13 @@ async def build_runtime(  # noqa: PLR0915 - the composition root
             runtime.control_sleep = wiring.control_sleep
             runtime.control_settings = wiring.control_settings
             runtime.extra_cadences = wiring.cadences
+        if lab_of is not None:
+            runtime.is_lab = True
+            runtime.real_clock = lab_of.real_clock
+            runtime.control_sleep = lab_of.control_sleep
+            runtime.control_settings = lab_of.control_settings
+        else:
+            runtime.lab = _lab_service(runtime, data_dir, env, wiring)
         runtime._tempdir = tempdir
         await runtime.prepare()
         await seed_demo_flex_state(runtime)

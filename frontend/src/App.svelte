@@ -147,14 +147,22 @@
       <span class="conn-text">{t(STATUS[live.status])}</span>
     </span>
   </div>
-  <div class="estop">
-    <EmergencyStop />
-  </div>
+  <!-- Not in the lab: a stop there would stop nothing real, and somebody could rely on it. -->
+  {#if !app.info?.lab}
+    <div class="estop">
+      <EmergencyStop />
+    </div>
+  {/if}
 </header>
 
 <!-- Banners stack in a fixed order of severity: emergency stop first, then the demo note. -->
 <div class="banners">
   <EmergencyBanner />
+  {#if app.info?.lab}
+    <Banner tone="info" role="note" testid="lab-banner"
+      >{t('demo.lab')} <a href="../#/settings/labs">{t('demo.lab_back')}</a></Banner
+    >
+  {/if}
   {#if app.info?.demo}
     <Banner tone="info" role="note" testid="demo-banner">{t('demo.banner')}</Banner>
   {/if}

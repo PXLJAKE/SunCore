@@ -85,6 +85,26 @@ Vorhersage) und 30 Tage etwa 23 s, bei höchstens rund 80 MB. Ein Lauf endet nac
 wenn der Prozess 280 MB überschreitet. Derselbe Lauf auf einem Raspberry Pi 4 oder einem Home
 Assistant Green ist **noch nicht gemessen** (`UNVERIFIED`); beginne mit einem kurzen Zeitraum.
 
+## 6. Labs: mit einem ausgedachten Akku testen
+
+Unter *Einstellungen > Labs* läuft SunCore ein zweites Mal. Solar, Hausverbrauch und Preise sind
+deine echten Werte. Der Akku und die Verbraucher sind ausgedacht. So siehst du, was eine andere
+Akkugröße oder ein anderer Tarif bringt, und kannst Einstellungen ausprobieren.
+
+- **Nichts Echtes wird geschaltet.** Labs liest aus Home Assistant, kann dort aber nichts ändern.
+  Dein echtes SunCore steuert daneben normal weiter. Der Strom deiner echten Geräte zählt in Labs
+  zum Hausverbrauch.
+- Lege Größe, Leistung und Mindestladestand fest und tippe auf **Labs starten**. Mit **Labs
+  öffnen** siehst du das zweite SunCore. Oben steht auf jeder Seite, dass es Labs ist.
+- Beim ersten Start übernimmt Labs deine Einstellungen für Tarif, Prognose und Ziele. Danach sind
+  sie getrennt: Ändere sie in Labs, und dein echtes SunCore bleibt, wie es ist.
+- Labs läuft auch nach einem Neustart weiter. Ab dem ersten ganzen Tag steht auf der Seite, was
+  der Strom echt gekostet hat und was er mit dem ausgedachten Akku gekostet hätte.
+- **Von vorn anfangen** löscht alles, was Labs aufgezeichnet hat.
+
+Solange Labs läuft, rechnet SunCore zwei Pläne statt einem. Ohne eigenen Sensor für den
+Hausverbrauch rechnet SunCore ihn aus; dann stecken die Verluste deines echten Akkus mit darin.
+
 ## Siehe auch
 
 [Verlauf und Analyse](history-and-analysis.md) · [Expertenmodus](expert-mode.md)
