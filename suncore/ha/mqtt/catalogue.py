@@ -391,6 +391,14 @@ BATTERY_ENTITIES: Final[tuple[EntitySpec, ...]] = (
         enum_group="battery_lease",
         enum_values=("none", "held", "released"),
     ),
+    EntitySpec(
+        key="battery_savings_today",
+        platform=Platform.SENSOR,
+        scope=Scope.BATTERY,
+        suffix="battery_savings_today",
+        device_class="monetary",
+        precision=2,
+    ),
 )
 
 ALL_ENTITIES: Final[tuple[EntitySpec, ...]] = SITE_ENTITIES + DEVICE_ENTITIES + BATTERY_ENTITIES

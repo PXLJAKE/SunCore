@@ -21,6 +21,7 @@ import structlog
 from suncore import __version__
 from suncore.app.ha_site_values import (
     autarky_today_pct,
+    battery_savings_today,
     next_action,
     plan_cost_today,
     pv_forecast_error_w,
@@ -104,6 +105,7 @@ SUPPORTED: Final = frozenset(
         "next_action",
         "plan_cost_today",
         "savings_today",
+        "battery_savings_today",
         "autarky_today",
         "pv_forecast_error",
         # command entities (PR 6-D); announced only with a command port
@@ -324,16 +326,12 @@ class RuntimeEntitySource:
         values: dict[str, object] = {}
         try:
             row = await self._rt.today_summary()
-            savings = savings_today(row)
-            if savings is not None:
-                values["savings_today"] = savings
-            autarky = autarky_today_pct(row)
-            if autarky is not None:
-                values["autarky_today"] = autarky
+            # ``None`` = unknown in HA; leaving a key out would keep yesterday's figure.
+            values["savings_today"] = savings_today(row)
+            values["battery_savings_today"] = battery_savings_today(row)
+            values["autarky_today"] = autarky_today_pct(row)
             rows, blended = await self._rt.recent_pv_accuracy()
-            error = pv_forecast_error_w(rows, blended)
-            if error is not None:
-                values["pv_forecast_error"] = error
+            values["pv_forecast_error"] = pv_forecast_error_w(rows, blended)
         except Exception:
             log.exception("ha_entities.day_values_failed")
             return

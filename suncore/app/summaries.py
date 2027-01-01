@@ -29,13 +29,20 @@ from typing import Final
 
 import structlog
 
+from suncore.analysis.battery import battery_ledger
 from suncore.analysis.cost import slot_prices
 from suncore.analysis.energy import SiteEnergy, build_site_energy
 from suncore.analysis.period import Bucket, Granularity, bucket_for
 from suncore.analysis.summary import summarize
 from suncore.core.battery import BatteryModel
 from suncore.core.config import TariffConfig
-from suncore.core.measurements import SITE_BATTERY_W, SITE_GRID_W, SITE_HOUSE_W, SITE_PV_W
+from suncore.core.measurements import (
+    SITE_BATTERY_W,
+    SITE_GRID_W,
+    SITE_HOUSE_W,
+    SITE_PV_W,
+    SITE_SOC_PCT,
+)
 from suncore.core.series import (
     PLANNING_STEP,
     Grid,
@@ -71,7 +78,7 @@ class SummaryContext:
     tz_name: str
     has_battery: bool = False
     battery: BatteryModel | None = None
-    """For the equivalent full cycles; ``None`` leaves them out."""
+    """For the equivalent full cycles, the stored energy and the wear; ``None`` leaves them out."""
     price_source_id: str | None = None
     """The configured price source; its stored prices are preferred."""
     export_fallback: float | None = None
@@ -141,6 +148,8 @@ class _ChunkData:
     grid: TimeSeries
     battery: TimeSeries
     house: TimeSeries | None
+    soc: TimeSeries | None
+    """From one slot before the first day on."""
     prices: Sequence[Sequence[PriceSeries]]
     """Per source (preferred first) the stored segments of the chunk's window."""
     derived: Mapping[date, int]
@@ -195,6 +204,19 @@ def _compute_chunk(
         flows, savings = summary.flows, summary.savings
         priced = len(energy.slots) - savings.skipped_slots
         has_cost = priced > 0
+        ledger = (
+            None
+            if context.battery is None
+            else battery_ledger(
+                data.soc,
+                bucket.start,
+                bucket.end,
+                context.battery,
+                slots=energy.slots,
+                prices=prices,
+                flows=flows,
+            )
+        )
         rows.append(
             DaySummaryRow(
                 day=bucket.first_day,
@@ -231,6 +253,9 @@ def _compute_chunk(
                 currency=context.currency if has_cost else None,
                 tariff_fingerprint=context.tariff_fingerprint if has_cost else None,
                 computed_at=computed_at,
+                stored_wh=None if ledger is None else ledger.stored_wh,
+                stored_price=None if ledger is None else ledger.stored_price,
+                wear_cost=None if ledger is None else ledger.wear_cost,
             )
         )
     return rows
@@ -294,6 +319,8 @@ class DaySummaryJob:
                     no_data += 1
                 elif current in counts and row.slots <= counts[current]:
                     unchanged += 1
+                    if row.stored_wh is not None:
+                        await self._store.day_summaries.fill_battery(row)
                 else:
                     await self._store.day_summaries.put(row)
                     written += 1
@@ -331,6 +358,10 @@ class DaySummaryJob:
         )
         house_series = await read(SITE_HOUSE_W, window, "15m", SeriesUnit.W)
         house = house_series if any(v is not None for v in house_series.values) else None
+        soc = None
+        if context.has_battery:
+            early = TimeRange(start=window.start - PLANNING_STEP, end=window.end)
+            soc = await read(SITE_SOC_PCT, early, "15m", SeriesUnit.PERCENT)
         sources = await self._store.price_source_ids(window)
         if context.price_source_id in sources:
             sources.remove(context.price_source_id)
@@ -348,6 +379,7 @@ class DaySummaryJob:
             grid=grid,
             battery=battery,
             house=house,
+            soc=soc,
             prices=prices,
             derived=derived,
         )

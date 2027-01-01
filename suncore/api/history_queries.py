@@ -197,6 +197,11 @@ def _cost(rows: Sequence[DaySummaryRow]) -> CostOut:
             savings_vs_no_pv=None,
             savings_vs_pv_only=None,
             pv_contribution=None,
+            stored_wh=None,
+            stored_value=None,
+            savings_total=None,
+            savings_battery=None,
+            wear_cost=None,
         )
 
     def total(pick: Callable[[DaySummaryRow], float | None]) -> float:
@@ -205,6 +210,9 @@ def _cost(rows: Sequence[DaySummaryRow]) -> CostOut:
     net = total(lambda r: r.cost_net)
     no_pv = total(lambda r: r.baseline_no_pv_cost)
     pv_only = total(lambda r: r.baseline_pv_only_cost)
+    stored_wh, stored_value = _stored(priced)
+    wear = [r.wear_cost for r in priced if r.wear_cost is not None]
+    left = stored_value or 0.0
     return CostOut(
         currency=next(iter(currencies)),
         priced_days=len(priced),
@@ -216,7 +224,23 @@ def _cost(rows: Sequence[DaySummaryRow]) -> CostOut:
         savings_vs_no_pv=no_pv - net,
         savings_vs_pv_only=pv_only - net,
         pv_contribution=no_pv - pv_only,
+        stored_wh=stored_wh,
+        stored_value=stored_value,
+        savings_total=no_pv - net + left,
+        savings_battery=pv_only - net + left,
+        wear_cost=sum(wear) if wear else None,
     )
+
+
+def _stored(priced: Sequence[DaySummaryRow]) -> tuple[float | None, float | None]:
+    """What the days left in the battery and its worth. One mean price for all days: with a price
+    per day, energy that only waits over midnight would gain or lose value."""
+    rows = [(r.stored_wh, r.stored_price) for r in priced]
+    known = [(wh, price) for wh, price in rows if wh is not None and price is not None]
+    if not known:
+        return None, None
+    total = sum(wh for wh, _ in known)
+    return total, total / 1000 * sum(price for _, price in known) / len(known)
 
 
 @dataclass(frozen=True, slots=True)

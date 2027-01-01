@@ -92,9 +92,14 @@ def next_action(plan: Plan | None, now: datetime, tz: tzinfo, language: str) -> 
 
 
 def savings_today(row: DaySummaryRow | None) -> float | None:
-    """What the plant saved today against a house without PV (the first savings tile of the
-    history view); ``None`` without priced slots."""
-    return None if row is None else row.savings_vs_no_pv
+    """What PV and battery saved today against a house without both (the first savings tile of
+    the history view); ``None`` without priced slots."""
+    return None if row is None else row.savings_total
+
+
+def battery_savings_today(row: DaySummaryRow | None) -> float | None:
+    """The part of battery and SunCore in it; ``None`` without priced slots or battery model."""
+    return None if row is None or row.wear_cost is None else row.savings_battery
 
 
 def autarky_today_pct(row: DaySummaryRow | None) -> float | None:
@@ -123,6 +128,7 @@ def pv_forecast_error_w(rows: Sequence[AccuracyDayRow], preferred_source: str) -
 
 __all__ = [
     "autarky_today_pct",
+    "battery_savings_today",
     "next_action",
     "plan_cost_today",
     "pv_forecast_error_w",

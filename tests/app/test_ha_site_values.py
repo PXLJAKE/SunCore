@@ -15,6 +15,7 @@ import pytest
 from suncore.app.ha_entities import SUPPORTED, RuntimeEntitySource, SiteEventBuffer
 from suncore.app.ha_site_values import (
     autarky_today_pct,
+    battery_savings_today,
     next_action,
     plan_cost_today,
     pv_forecast_error_w,
@@ -191,19 +192,21 @@ def test_no_plan_or_a_plan_that_has_run_out_gives_no_next_action(plan: Plan | No
 
 
 def row(**kw: Any) -> Any:
-    base = {"savings_vs_no_pv": 3.456, "autarky": 0.734}
+    base = {"savings_total": 3.456, "savings_battery": 1.25, "wear_cost": 0.2, "autarky": 0.734}
     return SimpleNamespace(**{**base, **kw})
 
 
 def test_savings_and_autarky_come_from_today_summary() -> None:
     assert savings_today(row()) == 3.456
+    assert battery_savings_today(row()) == 1.25
+    assert battery_savings_today(row(wear_cost=None)) is None  # no battery
     assert autarky_today_pct(row()) == pytest.approx(73.4)
     assert autarky_today_pct(row(autarky=0.0)) == 0.0
 
 
 def test_a_missing_row_or_value_is_no_value() -> None:
     assert savings_today(None) is None
-    assert savings_today(row(savings_vs_no_pv=None)) is None
+    assert savings_today(row(savings_total=None)) is None
     assert autarky_today_pct(None) is None
     assert autarky_today_pct(row(autarky=None)) is None
 
@@ -316,7 +319,12 @@ async def test_a_failing_day_read_keeps_the_last_values(
     monkeypatch.setattr(Runtime, "today_summary", good)
     monkeypatch.setattr(Runtime, "recent_pv_accuracy", none)
     await source.refresh_day_values()
-    assert source._day == {"savings_today": 3.456, "autarky_today": pytest.approx(73.4)}
+    assert source._day == {
+        "savings_today": 3.456,
+        "battery_savings_today": 1.25,
+        "autarky_today": pytest.approx(73.4),
+        "pv_forecast_error": None,
+    }
 
     async def broken(_self: Runtime) -> Any:
         raise OSError("db locked")
@@ -342,9 +350,12 @@ async def test_no_plan_and_no_day_data_are_no_values(
     source = RuntimeEntitySource(demo_runtime)
     await source.refresh_day_values()
     values = source.values()
-    for key in ("plan_cost_today", "next_action", "savings_today", "autarky_today"):
+    for key in ("plan_cost_today", "next_action"):
         assert key not in values
-    assert "pv_forecast_error" not in values
+    # An explicit None: HA shows "unknown" instead of the last figure (stale for ten days once).
+    for key in ("savings_today", "battery_savings_today", "autarky_today", "pv_forecast_error"):
+        assert key in values
+        assert values[key] is None
 
 
 # --- events ----------------------------------------------------------------------------------

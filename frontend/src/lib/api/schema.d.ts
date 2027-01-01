@@ -2686,10 +2686,20 @@ export interface components {
             priced_days: number;
             /** Pv Contribution */
             pv_contribution: number | null;
+            /** Savings Battery */
+            savings_battery: number | null;
+            /** Savings Total */
+            savings_total: number | null;
             /** Savings Vs No Pv */
             savings_vs_no_pv: number | null;
             /** Savings Vs Pv Only */
             savings_vs_pv_only: number | null;
+            /** Stored Value */
+            stored_value: number | null;
+            /** Stored Wh */
+            stored_wh: number | null;
+            /** Wear Cost */
+            wear_cost: number | null;
         };
         /** CycleDayOut */
         CycleDayOut: {

@@ -2588,6 +2588,12 @@
  },
  {
   "lang": "en",
+  "key": "mqtt.entity.battery_savings_today.name",
+  "args": {},
+  "expected": "Savings today from the battery"
+ },
+ {
+  "lang": "en",
   "key": "mqtt.entity.battery_strategy.name",
   "args": {},
   "expected": "Battery strategy"
@@ -2830,7 +2836,7 @@
   "lang": "en",
   "key": "mqtt.entity.savings_today.name",
   "args": {},
-  "expected": "Savings today"
+  "expected": "Savings today (PV and battery)"
  },
  {
   "lang": "en",
@@ -11916,6 +11922,12 @@
  },
  {
   "lang": "de",
+  "key": "mqtt.entity.battery_savings_today.name",
+  "args": {},
+  "expected": "Ersparnis heute durch den Akku"
+ },
+ {
+  "lang": "de",
   "key": "mqtt.entity.battery_strategy.name",
   "args": {},
   "expected": "Batteriestrategie"
@@ -12158,7 +12170,7 @@
   "lang": "de",
   "key": "mqtt.entity.savings_today.name",
   "args": {},
-  "expected": "Ersparnis heute"
+  "expected": "Ersparnis heute (PV und Akku)"
  },
  {
   "lang": "de",

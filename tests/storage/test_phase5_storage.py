@@ -33,7 +33,7 @@ async def test_timeseries_db_of_schema_1_upgrades_and_keeps_its_rows(tmp_path: P
             "VALUES ('site.pv_w', 900, 5.0, 5.0, 5.0, 1, 0)"
         )
     async with await open_timeseries(path) as db:
-        assert await db.user_version() == len(timeseries_migrations()) == 3
+        assert await db.user_version() == len(timeseries_migrations()) == 4
         tables = {r[0] for r in await db.fetchall("SELECT name FROM sqlite_master")}
         assert {"day_summary", "accuracy_day"} <= tables
         assert await db.fetchone("SELECT mean FROM measurement_15m") == (5.0,)
@@ -117,6 +117,9 @@ def day_row(day: date = date(2026, 11, 22), **kw: object) -> DaySummaryRow:
         "currency": "EUR",
         "tariff_fingerprint": "abc123abc123",
         "computed_at": NOW,
+        "stored_wh": 1_000.0,
+        "stored_price": 0.28,
+        "wear_cost": 0.08,
     }
     base.update(kw)
     return DaySummaryRow(**base)  # type: ignore[arg-type]
@@ -130,6 +133,8 @@ async def test_day_summary_round_trip_and_savings(tmp_path: Path) -> None:
         assert await store.get(row.day) == row
         assert row.savings_vs_no_pv == pytest.approx(3.6 - 1.26)
         assert row.savings_vs_pv_only == pytest.approx(2.0 - 1.26)
+        assert row.savings_total == pytest.approx(3.6 - 1.26 + 0.28)
+        assert row.savings_battery == pytest.approx(2.0 - 1.26 + 0.28)
         unpriced = day_row(
             date(2026, 11, 21),
             cost_net=None,

@@ -63,7 +63,7 @@ async def test_suncore_db_schema_5_reader_refuses_schema_6(tmp_path: Path) -> No
     assert (info.value.db_version, info.value.code_version) == (6, 5)
 
 
-async def test_timeseries_db_of_schema_2_upgrades_to_3(tmp_path: Path) -> None:
+async def test_timeseries_db_of_schema_2_upgrades(tmp_path: Path) -> None:
     path = tmp_path / "ts.db"
     async with aiosqlite.connect(path, isolation_level=None) as conn:
         assert await run_migrations(conn, timeseries_migrations()[:2]) == 2
@@ -72,13 +72,13 @@ async def test_timeseries_db_of_schema_2_upgrades_to_3(tmp_path: Path) -> None:
             "VALUES ('site.grid_w', 900, 5.0, 5.0, 5.0, 1, 0)"
         )
     async with await open_timeseries(path) as db:
-        assert await db.user_version() == 3
+        assert await db.user_version() == 4
         tables = {r[0] for r in await db.fetchall("SELECT name FROM sqlite_master")}
         assert {"grid_event", "grid_peak"} <= tables
         assert await db.fetchone("SELECT mean FROM measurement_15m") == (5.0,)
 
 
-async def test_timeseries_schema_2_reader_refuses_schema_3(tmp_path: Path) -> None:
+async def test_timeseries_schema_2_reader_refuses_a_newer_schema(tmp_path: Path) -> None:
     path = tmp_path / "ts.db"
     async with await open_timeseries(path):
         pass
@@ -86,7 +86,7 @@ async def test_timeseries_schema_2_reader_refuses_schema_3(tmp_path: Path) -> No
         with pytest.raises(SchemaTooNewError):
             await run_migrations(conn, timeseries_migrations()[:2])
     con = sqlite3.connect(path)
-    assert con.execute("PRAGMA user_version").fetchone() == (3,)  # left untouched
+    assert con.execute("PRAGMA user_version").fetchone() == (4,)  # left untouched
     con.close()
 
 

@@ -51,7 +51,8 @@ language when it is set to automatic). Automations that test an enumerated state
 | Healthy, Shadow mode, Emergency stop | binary sensors | For automations and dashboards |
 | Next action | sensor | The next thing the plan actively does, as one line, for example "14:30: Hold the battery at 0.287/kWh", with the day for tomorrow or later. Only actions count (grid charging, holding the battery back, running or throttling a device, limiting the export, a target you set), never a description of the current state. "Nothing planned" when the plan holds no action; unknown without a valid plan |
 | Planned cost today | sensor | What the plan expects the grid to cost for the rest of today (import minus export revenue), in your currency; unknown without prices |
-| Savings today | sensor | What the plant saved today compared with a house without PV (the first savings tile of the history view), in your currency |
+| Savings today (PV and battery) | sensor | What PV and battery saved today compared with a house without both, including the energy in the battery (the first savings tile of the history view), in your currency |
+| Savings today from the battery | sensor | The part of it that battery and SunCore add. On the battery device, only with battery control; unknown without prices |
 | Autarky today | sensor | Share of today's consumption not drawn from the grid, in % |
 | PV forecast error | sensor | Mean absolute error of the PV forecast on the newest day with a measurement, in W (not a percentage; yesterday, computed overnight) |
 | Peak import this month | sensor | The month's highest 15-minute import, in W (when the grid chain measures it) |

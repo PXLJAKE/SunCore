@@ -76,6 +76,16 @@ class CostOut(_Out):
     savings_vs_no_pv: float | None
     savings_vs_pv_only: float | None
     pv_contribution: float | None
+    stored_wh: float | None
+    """Energy in the battery at the end of these days minus at their start; ``None`` unknown."""
+    stored_value: float | None
+    """Its worth at the mean import price of these days (ADR-0026)."""
+    savings_total: float | None
+    """``savings_vs_no_pv`` plus ``stored_value``."""
+    savings_battery: float | None
+    """``savings_vs_pv_only`` plus ``stored_value``: what battery and SunCore add."""
+    wear_cost: float | None
+    """Calculated battery wear; not subtracted from any saving."""
 
 
 class BucketOut(_Out):

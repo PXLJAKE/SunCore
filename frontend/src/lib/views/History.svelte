@@ -193,12 +193,12 @@
       {
         key: 'savings_no_pv',
         label: 'history.tile.savings_no_pv',
-        value: money(c.savings_vs_no_pv, c.currency),
+        value: money(c.savings_total, c.currency),
       },
       {
         key: 'savings_pv_only',
         label: 'history.tile.savings_pv_only',
-        value: money(c.savings_vs_pv_only, c.currency),
+        value: money(c.savings_battery, c.currency),
       },
       {
         key: 'cycles',
@@ -383,11 +383,20 @@
             {#if hasCost}
               <p>
                 {t('history.attr.body', {
-                  total: money(summary.cost.savings_vs_no_pv, currency),
+                  total: money(summary.cost.savings_total, currency),
                   plant: money(summary.cost.pv_contribution, currency),
-                  suncore: money(summary.cost.savings_vs_pv_only, currency),
+                  suncore: money(summary.cost.savings_battery, currency),
                 })}
               </p>
+              {#if summary.cost.stored_value !== null}
+                <p data-testid="history-battery-rest">
+                  {t('history.attr.battery', {
+                    bill: money(summary.cost.savings_vs_pv_only, currency),
+                    stored: money(summary.cost.stored_value, currency),
+                    wear: money(summary.cost.wear_cost, currency),
+                  })}
+                </p>
+              {/if}
               <p class="hint">
                 {t('history.attr.priced', { priced: summary.cost.priced_days, days: summary.days })}
                 {t('history.attr.limits')}
@@ -506,7 +515,7 @@
                   <td>{money(b.cost.cost_net, b.cost.currency)}</td>
                   <td>{money(b.cost.baseline_pv_only_cost, b.cost.currency)}</td>
                   <td>{money(b.cost.baseline_no_pv_cost, b.cost.currency)}</td>
-                  <td>{money(b.cost.savings_vs_pv_only, b.cost.currency)}</td>
+                  <td>{money(b.cost.savings_battery, b.cost.currency)}</td>
                 </tr>
               {/each}
             </tbody>
