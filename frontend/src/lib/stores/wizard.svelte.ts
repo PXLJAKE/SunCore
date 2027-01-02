@@ -17,7 +17,7 @@ import type {
   TariffConfig,
   WizardState,
 } from '../api/types';
-import { applyLanguage, applyTimeZone, type MessageKey } from '../i18n/index.svelte';
+import { applyCurrency, applyLanguage, applyTimeZone, type MessageKey } from '../i18n/index.svelte';
 import {
   batteryFormFromConfig,
   batteryFromForm,
@@ -212,6 +212,7 @@ export class WizardStore {
     app.region = saved;
     applyLanguage(saved.language);
     applyTimeZone(saved.timezone);
+    applyCurrency(saved.currency);
   }
 
   async saveSite(): Promise<void> {

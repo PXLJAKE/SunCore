@@ -31,14 +31,16 @@ def _plain(value: str | int | float | bool | None) -> str | int | float | bool |
     return value.replace("{", "(").replace("}", ")") if isinstance(value, str) else value
 
 
-def render_reason(reason: Reason, language: str, *, panel_hint: bool = False) -> Rendered:
+def render_reason(
+    reason: Reason, language: str, *, currency: str | None = None, panel_hint: bool = False
+) -> Rendered:
     """Title and message of ``reason``; ``panel_hint`` appends the pointer to the panel."""
     catalogue = load_catalogue(language)
     args = {k: _plain(v) for k, v in reason.args.items()}
-    message = catalogue.render(reason.key, args)
+    message = catalogue.render(reason.key, args, currency=currency)
     if panel_hint:
         message = f"{message}\n{catalogue.render(PANEL_HINT_KEY)}"
-    return Rendered(catalogue.render(f"{reason.key}.title", args), message)
+    return Rendered(catalogue.render(f"{reason.key}.title", args, currency=currency), message)
 
 
 def render_action_titles(language: str) -> tuple[str, str]:

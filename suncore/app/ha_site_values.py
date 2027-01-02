@@ -52,7 +52,9 @@ def plan_cost_today(plan: Plan | None, now: datetime, tz: tzinfo) -> float | Non
     return total if priced else None
 
 
-def next_action(plan: Plan | None, now: datetime, tz: tzinfo, language: str) -> str | None:
+def next_action(
+    plan: Plan | None, now: datetime, tz: tzinfo, language: str, currency: str | None = None
+) -> str | None:
     """The plan's next planned action as one line in ``language``.
 
     An action is something SunCore does (``suncore.planner.reasons.ACTION_KEYS``); a reason that
@@ -72,7 +74,7 @@ def next_action(plan: Plan | None, now: datetime, tz: tzinfo, language: str) -> 
         headline = next((r for r in interval.reasons if reason_kind(r.key) == ACTION), None)
         if headline is None:
             continue
-        text = catalogue.render(headline.key, dict(headline.args))
+        text = catalogue.render(headline.key, dict(headline.args), currency=currency)
         start = interval.start.astimezone(tz)
         days = (start.date() - now.astimezone(tz).date()).days
         day = "today" if days <= 0 else "tomorrow" if days == 1 else "other"

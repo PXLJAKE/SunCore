@@ -1,0 +1,86 @@
+[
+  {
+    "lang": "de",
+    "currency": "EUR",
+    "key": "planner.grid.import",
+    "args": { "power_w": 800, "price": 0.3441 },
+    "expected": "Das Haus bezieht 800 W aus dem Netz zu 34,41 ct/kWh."
+  },
+  {
+    "lang": "en",
+    "currency": "EUR",
+    "key": "planner.grid.import",
+    "args": { "power_w": 800, "price": 0.07 },
+    "expected": "The house draws 800 W from the grid at 7.0 ct/kWh."
+  },
+  {
+    "lang": "de",
+    "currency": "EUR",
+    "key": "planner.battery.hold_for_price",
+    "args": { "price": 0.287, "later_price": 0.3125, "later_time": "18:00" },
+    "expected": "Akku halten bei 28,7 ct/kWh: Seine Energie ist um 18:00 mehr wert (31,25 ct/kWh)."
+  },
+  {
+    "lang": "de",
+    "currency": "EUR",
+    "key": "planner.export.negative_price_avoided",
+    "args": { "price": -0.0123 },
+    "expected": "Einspeisen bringt gerade nichts (-1,23 ct/kWh): Der Überschuss geht stattdessen in den Akku und die Verbraucher."
+  },
+  {
+    "lang": "de",
+    "currency": "CHF",
+    "key": "planner.battery.hold_for_next_days",
+    "args": { "price": 0.287 },
+    "expected": "Akku halten bei 28,7 Rp./kWh: Seine Energie spart in den folgenden Tagen voraussichtlich mehr."
+  },
+  {
+    "lang": "de",
+    "currency": "HUF",
+    "key": "planner.battery.hold_for_next_days",
+    "args": { "price": 36.5 },
+    "expected": "Akku halten bei 36,500 HUF/kWh: Seine Energie spart in den folgenden Tagen voraussichtlich mehr."
+  },
+  {
+    "lang": "en",
+    "currency": null,
+    "key": "planner.battery.hold_for_next_days",
+    "args": { "price": 0.287 },
+    "expected": "Hold the battery at 0.287/kWh: its energy will probably save more in the following days."
+  },
+  {
+    "lang": "de",
+    "currency": "EUR",
+    "key": "planner.input.prices_forecast",
+    "args": { "slots": 96, "factor": "1.19", "surcharge": 0.183 },
+    "expected": "96 Viertelstunden ohne veröffentlichten Preis werden mit der Preisprognose geplant (gelernt: Börsenpreis × 1.19 + 18,3 ct/kWh)."
+  },
+  {
+    "lang": "de",
+    "currency": "EUR",
+    "key": "safety.battery_grid_charge_policy",
+    "args": { "price": "0.3441" },
+    "expected": "Netzladen ist jetzt nach deiner Preisgrenze oder deinem Zeitplan nicht erlaubt (aktueller Preis 34,41 ct/kWh)."
+  },
+  {
+    "lang": "en",
+    "currency": "EUR",
+    "key": "safety.battery_grid_charge_policy",
+    "args": { "price": "unknown" },
+    "expected": "Grid charging is not allowed now by your price level or schedule (live price unknown)."
+  },
+  {
+    "lang": "de",
+    "currency": "EUR",
+    "key": "planner.grid.peak",
+    "args": { "peak_w": 5000, "price": 8.5 },
+    "expected": "Spitzenlast: Der Plan erwartet eine Monatsspitze von 5.000 W (Leistungspreis 8,50 je kW und Monat)."
+  },
+  {
+    "lang": "de",
+    "currency": "EUR",
+    "key": "notify.cheap_window.start",
+    "args": { "start": "14:00", "end": "15:15", "price": 0.1 },
+    "expected": "Günstiger Strom von 14:00 bis 15:15 Uhr (etwa 10,0 ct/kWh)."
+  }
+]

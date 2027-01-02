@@ -315,7 +315,9 @@ class RuntimeEntitySource:
         cost = plan_cost_today(plan, now, tz)
         if cost is not None:
             out["plan_cost_today"] = cost
-        action = next_action(plan, now, tz, self.language())
+        action = next_action(
+            plan, now, tz, self.language(), rt.region.currency if rt.region else None
+        )
         if action is not None:
             out["next_action"] = action
         self._schedule_day_refresh(now)

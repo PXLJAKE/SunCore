@@ -3,7 +3,7 @@
 // (language) and the wizard state (first start redirect).
 import { api, ApiError } from '../api/client';
 import type { DevicesConfig, Info, RegionConfig, SiteConfig, WizardState } from '../api/types';
-import { applyLanguage, applyTimeZone } from '../i18n/index.svelte';
+import { applyCurrency, applyLanguage, applyTimeZone } from '../i18n/index.svelte';
 
 export class AppStore {
   info = $state.raw<Info | null>(null);
@@ -33,6 +33,7 @@ export class AppStore {
       if (region) {
         applyLanguage(region.language);
         applyTimeZone(region.timezone);
+        applyCurrency(region.currency);
       }
       this.error = null;
     } catch (e) {

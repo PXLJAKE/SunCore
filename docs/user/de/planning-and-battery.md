@@ -38,7 +38,7 @@ Modell, und ein kleiner Bonus für Autarkie hält den Plan bei flachen Preisen v
   zum Morgenpuffer, danach Verbraucher mit Überschuss, solange das Abendziel erreichbar bleibt,
   Netzladen nur, um ein Ziel zu erreichen.
 - **„Warum?“** Jedes Intervall trägt Gründe in verständlicher Sprache, zum Beispiel „Abendziel
-  60,6 % (Risikostufe vorsichtig): Die Nacht braucht 4,6 kWh“ oder „Akku halten bei 0,287/kWh:
+  60,6 % (Risikostufe vorsichtig): Die Nacht braucht 4,6 kWh“ oder „Akku halten bei 28,7 ct/kWh:
   Seine Energie ist um 19:00 mehr wert“. Du findest sie in der Planansicht (Tooltip, **Laut Plan
   jetzt**, **Als Nächstes geplant**) und in der Ansicht **Jetzt**.
 - **Zustand oder Aktion.** Ein Grund beschreibt entweder, wie es gerade ist („Der Akku ist an

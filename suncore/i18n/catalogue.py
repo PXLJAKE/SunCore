@@ -9,6 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Final
 
+from suncore.i18n.money import price_args
 from suncore.i18n.renderer import MessageArgs, MessageError, render_message
 
 LANGUAGES: Final = ("en", "de")
@@ -38,15 +39,20 @@ class Catalogue:
     def has(self, key: str) -> bool:
         return key in self._messages or key in self._fallback
 
-    def render(self, key: str, args: MessageArgs | None = None) -> str:
-        """Render ``key``; on a missing key or argument try English, then return the key."""
+    def render(
+        self, key: str, args: MessageArgs | None = None, *, currency: str | None = None
+    ) -> str:
+        """Render ``key``; on a missing key or argument try English, then return the key.
+
+        ``currency`` is the one of the region: prices per kWh are written in its cents.
+        """
         attempts = ((self.language, self._messages), (FALLBACK_LANGUAGE, self._fallback))
         for language, messages in attempts:
             source = messages.get(key)
             if source is None:
                 continue
             try:
-                return render_message(source, language, args)
+                return render_message(source, language, price_args(key, args, currency, language))
             except MessageError:
                 continue
         return key

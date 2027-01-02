@@ -117,6 +117,8 @@ class ObservationSource(Protocol):
 
     def language(self) -> str: ...
 
+    def currency(self) -> str | None: ...
+
     def timezone(self) -> tzinfo: ...
 
 
@@ -324,7 +326,7 @@ class NotificationService:
         language = self._source.language()
         delivered = False
         if persist and config.persistent:
-            text = render_reason(event.reason, language)
+            text = render_reason(event.reason, language, currency=self._source.currency())
             if await self._sink.persistent_create(event.key, text.title, text.message):
                 self._persistent.add(event.key)
                 delivered = True
@@ -361,8 +363,11 @@ class NotificationService:
             ]
             issued = True
         plain = event.proposal is not None
-        text = render_reason(event.reason, language, panel_hint=plain and not buttons)
-        hinted = render_reason(event.reason, language, panel_hint=plain)
+        currency = self._source.currency()
+        text = render_reason(
+            event.reason, language, currency=currency, panel_hint=plain and not buttons
+        )
+        hinted = render_reason(event.reason, language, currency=currency, panel_hint=plain)
         report = await self._sink.push(
             config.targets,
             text.title,
