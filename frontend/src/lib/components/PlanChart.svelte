@@ -27,6 +27,7 @@
     tTime,
     type MessageKey,
   } from '../i18n/index.svelte';
+  import { priceUnit, toShown } from '../money';
   import type { ActualData } from '../plan/actual';
   import {
     buildOption,
@@ -143,8 +144,9 @@
       timeZone: i18n.timeZone,
     }).format(new Date(ms));
 
+  const unit = $derived(priceUnit(currency));
   const price = (v: number): string =>
-    tNumber(v, { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+    tNumber(toShown(v, unit), { maximumFractionDigits: unit.factor === 1 ? 3 : 1 });
   const laneName = (id: string): string =>
     id === BATTERY_LANE ? t('plan.lane.battery') : deviceName(id);
 
@@ -175,7 +177,7 @@
         laneName,
         power: tPower,
         percent: tPercent,
-        price: (v) => t('plan.tt.per_kwh', { price: price(v), currency }),
+        price: (v) => t('plan.tt.per_kwh', { price: price(v), currency: `${unit.sign}/kWh` }),
         range: (lo, hi) => t('plan.tt.range', { lo: tPower(lo), hi: tPower(hi) }),
       },
     });
@@ -199,7 +201,7 @@
       panelPower: t('plan.panel.power'),
       panelFlows: t('plan.panel.flows'),
       panelSoc: t('plan.panel.soc'),
-      panelPrice: t('plan.panel.price', { currency }),
+      panelPrice: t('plan.panel.price', { currency: unit.sign }),
       pvBand: t('plan.s.pv_band'),
       pv: t('plan.s.pv_p50'),
       house: t('plan.s.house'),

@@ -6,10 +6,10 @@
   import { NIGHT_SCHEDULE } from '../wizard/goalsForm';
   import { emptyWindow, scheduleFromApi } from '../wizard/scheduleForm';
   import NumberField from './NumberField.svelte';
+  import PriceField from './PriceField.svelte';
   import WindowFields from './WindowFields.svelte';
 
   const UNIT = { w: 'W' } as const;
-  const currency = $derived(wizard.region.currency || '');
 </script>
 
 <NumberField
@@ -20,12 +20,11 @@
   step={100}
   hint={t('gc.max_power_hint')}
 />
-<NumberField
-  label={t('gc.max_price', { currency })}
+<PriceField
+  label={t('gc.max_price')}
   bind:value={wizard.battery.gridChargeMaxPrice}
   min={-10}
   max={100}
-  step={0.001}
   hint={t('gc.max_price_hint')}
 />
 <div class="stack" data-testid="gc-schedule">

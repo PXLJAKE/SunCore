@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// The short tariff form of Labs: a fixed price, or exchange prices plus what comes on top. Any
-// other tariff stays as the full tariff step stored it.
+// The short tariff form of Labs: a fixed price, a sensor with end prices, or exchange
+// prices plus what comes on top. Any other tariff stays as the full tariff step stored it.
 import type { TariffConfig } from '../api/types';
 import { emptyRef, toRef, type RefField } from '../wizard/forms';
 import { emptyFormula, tariffFormFromConfig, type TariffForm } from '../wizard/tariffForm';
 
 export const EXCHANGE_TEMPLATE = 'epex_predictor.price';
-export type LabTariffKind = 'fixed' | 'exchange' | 'other';
+export type LabTariffKind = 'fixed' | 'end_price' | 'exchange' | 'other';
 
 export interface LabTariffForm {
   kind: LabTariffKind;
@@ -17,18 +17,20 @@ export interface LabTariffForm {
   vatPct: number | null;
 }
 
-const round = (v: number): number => Math.round(v * 1e5) / 1e5;
+const round = (v: number): number => Math.round(v * 1e6) / 1e6;
 
 export function labTariffForm(cfg: TariffConfig | null, usualVatPct: number): LabTariffForm {
   const t = tariffFormFromConfig(cfg);
-  const exchange = t.importKind === 'dynamic' && t.importTemplateId === EXCHANGE_TEMPLATE;
+  const known = t.importKind === 'dynamic' && t.importTemplateId === EXCHANGE_TEMPLATE;
+  const exchange = known && t.priceIncludes !== 'all_in';
   const f = t.formula;
   const vat = exchange && t.formulaEnabled ? (f.vatPct ?? 0) : usualVatPct;
   const net = (f.gridFee ?? 0) + (f.levies ?? 0) + (f.margin ?? 0);
   return {
-    kind: t.importKind === 'fixed' ? 'fixed' : exchange ? 'exchange' : 'other',
+    kind:
+      t.importKind === 'fixed' ? 'fixed' : exchange ? 'exchange' : known ? 'end_price' : 'other',
     fixed: t.importFixed,
-    sensor: exchange ? t.priceEntity : emptyRef(),
+    sensor: known ? t.priceEntity : emptyRef(),
     surcharge: exchange && t.formulaEnabled ? round(net * (1 + vat / 100)) : null,
     vatPct: vat,
   };
@@ -42,8 +44,8 @@ export function withLabTariff(cfg: TariffConfig | null, f: LabTariffForm): Tarif
     return { ...form, importKind: 'fixed', importFixed: f.fixed };
   }
   const sensor = toRef(f.sensor, false);
-  if (f.kind !== 'exchange' || !sensor || f.surcharge == null || f.vatPct == null) return null;
-  return {
+  if (f.kind === 'other' || !sensor) return null;
+  const dynamic: TariffForm = {
     ...form,
     importKind: 'dynamic',
     dynamicSource: 'template',
@@ -52,14 +54,23 @@ export function withLabTariff(cfg: TariffConfig | null, f: LabTariffForm): Tarif
     roleEntities: {},
     actionParams: {},
     seriesKey: null,
+    priceIncludes: 'all_in',
+    formulaEnabled: false,
+    formula: emptyFormula(),
+    // The same sensor goes on with a forecast where the published prices end.
+    forecastEntity: sensor,
+  };
+  if (f.kind === 'end_price') return dynamic;
+  if (f.surcharge == null || f.vatPct == null) return null;
+  return {
+    ...dynamic,
     priceIncludes: null,
     formulaEnabled: true,
     formula: {
       ...emptyFormula(),
-      margin: round(f.surcharge / (1 + f.vatPct / 100)),
+      // Stored without rounding: a round value typed here has to come back as typed.
+      margin: f.surcharge / (1 + f.vatPct / 100),
       vatPct: f.vatPct,
     },
-    // The same sensor goes on with a forecast where the published prices end.
-    forecastEntity: sensor,
   };
 }

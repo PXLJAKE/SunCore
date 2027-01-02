@@ -19,6 +19,7 @@
     tTime,
     type MessageKey,
   } from '../i18n/index.svelte';
+  import { priceUnit, toShown } from '../money';
   import { addDays } from '../history/model';
   import { SITE_KEYS, actualIndex, deviceKey, hasValues } from '../plan/actual';
   import { chartIntervals, referenceTime } from '../plan/assemble';
@@ -183,8 +184,11 @@
 
   // --- text alternatives ------------------------------------------------------------------
 
+  const unit = $derived(priceUnit(currency));
   const price = (v: number | undefined): string =>
-    v == null ? '–' : tNumber(v, { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+    v == null
+      ? '–'
+      : `${tNumber(toShown(v, unit), { maximumFractionDigits: unit.factor === 1 ? 3 : 1 })} ${unit.sign}`;
   const signed = (w: number): string => (w > 0 ? '+' : '') + tPower(w);
   const dash = (v: number | null | undefined, f: (n: number) => string): string =>
     v == null ? '–' : f(v);

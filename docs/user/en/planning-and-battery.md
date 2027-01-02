@@ -157,7 +157,8 @@ distribution from the profile forecast.
 
 ## 3. Tariffs
 
-Step 6 (**Tariff**) tells the planner what energy costs. Import prices can be:
+Step 6 (**Tariff**) tells the planner what energy costs. You enter every price per kWh in **cents**
+(ct/kWh), as it stands on your bill, also small amounts such as 0.018. Import prices can be:
 
 - **Dynamic** from Tibber, Nord Pool, ENTSO-E, EPEX Spot or Octopus Energy, through the
   integration you already run (choose the tariff template; Nord Pool needs the id of its

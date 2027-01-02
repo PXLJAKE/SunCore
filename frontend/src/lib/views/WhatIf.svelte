@@ -7,6 +7,7 @@
   import WhatIfResult from '../components/WhatIfResult.svelte';
   import WhatIfRuns from '../components/WhatIfRuns.svelte';
   import { loadParamCatalogue, t, tDynamic } from '../i18n/index.svelte';
+  import { priceUnit } from '../money';
   import { app } from '../stores/app.svelte';
   import { expert } from '../stores/expert.svelte';
   import Loading from '../ui/Loading.svelte';
@@ -73,7 +74,12 @@
 
   async function submit(): Promise<void> {
     if (!form || !store.today) return;
-    const built = buildRequest(form, store.today, registry || []);
+    const built = buildRequest(
+      form,
+      store.today,
+      registry || [],
+      priceUnit(app.region?.currency).factor,
+    );
     issues = built.issues;
     if (!built.request) return;
     announce = '';

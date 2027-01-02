@@ -106,11 +106,11 @@ test.describe('Settings overview', () => {
     // A price of its own, and the real tariff stays as it is.
     const realTariff = await (await request.get('/api/v1/config/tariff')).json();
     const tariff = page.getByTestId('lab-tariff');
-    await tariff.getByLabel('Dynamic price from the power exchange').check();
+    await tariff.getByLabel('Dynamic: exchange price plus surcharges').check();
     await page.getByTestId('lab-tariff-save').click();
     await expect(tariff.getByRole('alert')).toBeVisible();
     await tariff.getByLabel('Fixed price').check();
-    await tariff.getByLabel(/Price per kWh/).fill('0.28');
+    await tariff.getByLabel(/Price per kWh/).fill('28');
     await page.getByTestId('lab-tariff-save').click();
     await expect(page.getByTestId('lab-tariff-saved')).toBeVisible();
     const labTariff = await (await request.get('/lab/api/v1/config/tariff')).json();

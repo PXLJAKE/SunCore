@@ -13,6 +13,7 @@
   import BatteryLearned from '../../components/BatteryLearned.svelte';
   import InverterVerify from '../../components/InverterVerify.svelte';
   import NumberField from '../../components/NumberField.svelte';
+  import PriceField from '../../components/PriceField.svelte';
   import PowerSensors from '../../components/PowerSensors.svelte';
   import RolePicker from '../../components/RolePicker.svelte';
   import WizardShell from '../../components/WizardShell.svelte';
@@ -487,18 +488,16 @@
             max={100}
             issues={bat('model', 'discharge_efficiency')}
           />
-          <NumberField
+          <PriceField
             label={t('bat.degradation')}
             bind:value={wizard.battery.degradationCostPerKwh}
             min={0}
-            step={0.001}
             issues={bat('model', 'degradation_cost_per_kwh')}
           />
-          <NumberField
+          <PriceField
             label={t('bat.grid_margin')}
             bind:value={wizard.battery.gridChargeMarginPerKwh}
             min={0}
-            step={0.001}
             issues={bat('model', 'grid_charge_margin_per_kwh')}
           />
         </div>

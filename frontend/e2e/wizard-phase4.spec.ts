@@ -112,10 +112,10 @@ test('step 6: HT/NT tariff editor round trip', async ({ page, request }) => {
   const imp = page.getByRole('group', { name: 'Import price' });
   await imp.getByRole('radio', { name: 'Fixed time-of-use (HT/NT)' }).check();
   const editor = page.getByTestId('tou-editor');
-  await editor.getByLabel(/^Base price/).fill('0.34');
+  await editor.getByLabel(/^Base price/).fill('34');
   await editor.getByTestId('tou-add').click();
   const period = editor.getByTestId('tou-period').first();
-  await period.getByLabel(/^Price in this period/).fill('0.22');
+  await period.getByLabel(/^Price in this period/).fill('22');
   await period.getByLabel('Sat').uncheck();
   await period.getByLabel('Sun').uncheck();
   await expectNoAxeViolations(page);
@@ -129,7 +129,7 @@ test('step 6: HT/NT tariff editor round trip', async ({ page, request }) => {
     window: { days: [0, 1, 2, 3, 4], start: '22:00', end: '06:00' },
   });
   await page.goto('/#/setup/tariff');
-  await expect(page.getByTestId('tou-editor').getByLabel(/^Base price/)).toHaveValue('0.34');
+  await expect(page.getByTestId('tou-editor').getByLabel(/^Base price/)).toHaveValue('34');
 });
 
 test('step 6: a spot-only price gets its formula', async ({ page, request }) => {
@@ -144,11 +144,11 @@ test('step 6: a spot-only price gets its formula', async ({ page, request }) => 
   const formula = page.getByTestId('formula-editor');
   await expect(formula).toBeVisible();
   await formula.getByRole('checkbox', { name: /Turn the spot price/ }).check();
-  await formula.getByLabel(/^Grid fee per kWh/).fill('0.08');
+  await formula.getByLabel(/^Grid fee(?! in)/).fill('8');
   await formula.getByLabel('VAT').fill('19');
   await formula.getByText('Time-variable grid fees').click();
   await formula.getByRole('button', { name: 'Add a grid fee window' }).click();
-  await formula.getByLabel(/^Grid fee in this window/).fill('0.12');
+  await formula.getByLabel(/^Grid fee in this window/).fill('12');
   await expectNoAxeViolations(page);
   await next(page).click();
   await expect(page).toHaveURL(/#\/setup\/devices$/);
@@ -169,13 +169,13 @@ test('step 8: grid-charge policy with price level and schedule, autarky weight',
   const gc = page.getByTestId('grid-charge');
   await expect(gc.getByTestId('gc-enable')).not.toBeChecked();
   await gc.getByTestId('gc-enable').check();
-  await gc.getByLabel(/^Charge only at or below/).fill('0.12');
+  await gc.getByLabel(/^Charge only if grid power/).fill('12');
   await gc.getByRole('button', { name: 'Fill with the night window 22:00–06:00' }).click();
   await expect(
     gc.getByTestId('gc-schedule').getByRole('group', { name: 'Window 1' }),
   ).toBeVisible();
   await gc.getByText('Self-sufficiency weight per kWh').first().click();
-  await gc.getByLabel('Self-sufficiency weight per kWh').last().fill('0.02');
+  await gc.getByLabel('Self-sufficiency weight per kWh').last().fill('2');
   await expectNoAxeViolations(page);
   await next(page).click();
   await expect(page).toHaveURL(/#\/setup\/mode$/);
@@ -296,7 +296,7 @@ test('step 6: a period without a price blocks saving', async ({ page }) => {
   const imp = page.getByRole('group', { name: 'Import price' });
   await imp.getByRole('radio', { name: 'Fixed time-of-use (HT/NT)' }).check();
   const editor = page.getByTestId('tou-editor');
-  await editor.getByLabel(/^Base price/).fill('0.34');
+  await editor.getByLabel(/^Base price/).fill('34');
   await editor.getByTestId('tou-add').click();
   await next(page).click();
   await expect(page.getByRole('alert')).toBeVisible();

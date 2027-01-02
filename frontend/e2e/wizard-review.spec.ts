@@ -36,7 +36,7 @@ test.describe('dynamic tariff with only a price sensor', () => {
     await page
       .getByRole('group', { name: 'Feed-in remuneration' })
       .getByLabel(/^Price per kWh/)
-      .fill('0.07');
+      .fill('7');
     await expectNoAxeViolations(page);
     await next(page).click();
     await expect(page).toHaveURL(/#\/setup\/devices$/);

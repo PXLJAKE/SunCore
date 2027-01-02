@@ -61,6 +61,8 @@ Asked for before any device leaves shadow mode. No hardware was written.
 - Fixed on the way: in German the sources of the forecast showed as raw ids (`hasMessage` only asked
   the English catalogue, whose late texts are not loaded then), and the names of two target lines at
   the same height were drawn over each other.
+- Prices per kWh are typed and shown in cents (`frontend/src/lib/money.ts`, `PriceField`); API, storage
+  and expert parameters stay in currency/kWh.
 - Left: prices inside a reason have no currency (`0.317/kWh`): the planner does not know it. The MQTT
   entity names keep `Batterie`, because a new name would show up in existing dashboards.
 

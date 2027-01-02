@@ -71,6 +71,9 @@
     gap: 8px;
   }
   .input {
+    /* A short unit stays on one line, a long one wraps. */
+    flex: 1 1 7rem;
+    min-width: 0;
     max-width: 14rem;
   }
   .unit {
