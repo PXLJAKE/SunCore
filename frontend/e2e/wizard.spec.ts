@@ -92,11 +92,11 @@ test.describe('setup wizard', () => {
     await page
       .getByRole('group', { name: 'Import price' })
       .getByLabel(/^Price per kWh/)
-      .fill('0.32');
+      .fill('32');
     await page
       .getByRole('group', { name: 'Feed-in remuneration' })
       .getByLabel(/^Price per kWh/)
-      .fill('0.08');
+      .fill('8');
     await expectNoAxeViolations(page);
     await next(page).click();
 

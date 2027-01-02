@@ -4,6 +4,7 @@
   import { FormError } from '../../api/errors';
   import GridChargeRules from '../../components/GridChargeRules.svelte';
   import NumberField from '../../components/NumberField.svelte';
+  import PriceField from '../../components/PriceField.svelte';
   import PriorityList from '../../components/PriorityList.svelte';
   import ProfilePicker from '../../components/ProfilePicker.svelte';
   import WizardShell from '../../components/WizardShell.svelte';
@@ -83,12 +84,11 @@
       {/if}
       <details data-testid="autarky">
         <summary>{t('gc.autarky')}</summary>
-        <NumberField
+        <PriceField
           label={t('gc.autarky')}
           bind:value={wizard.battery.autarkyWeightPerKwh}
           min={0}
           max={1}
-          step={0.001}
           hint={t('gc.autarky_hint')}
         />
       </details>

@@ -103,8 +103,10 @@ Einstellungen ausprobieren.
   Einstellungen steht davon nichts.
 - Beim ersten Start übernimmt Labs deine Einstellungen für Tarif, Prognose und Ziele. Danach sind
   sie getrennt: Ändere sie in Labs, und dein echtes SunCore bleibt, wie es ist.
-- Der **Strompreis in Labs** ist frei: fest, dynamisch von der Strombörse (mit dem Sensor der
-  Integration EPEX Predictor und deinen Aufschlägen) oder jeder andere Tarif, den SunCore kennt.
+- Der **Strompreis in Labs** ist frei: fest, dynamisch oder jeder andere Tarif, den SunCore kennt. Für
+  einen dynamischen Preis nimmst du den Sensor der Integration EPEX Predictor. Hast du dort Aufschlag
+  und Steuer eingetragen, wähle *Sensor mit dem fertigen Endpreis*. Sonst wähle *Börsenpreis plus
+  Aufschläge* und trage sie in Labs ein. Beides zusammen würde sie doppelt zählen.
 - Labs läuft auch nach einem Neustart weiter. Ab dem ersten ganzen Tag steht auf der Seite, was
   der Strom echt gekostet hat und was er in Labs gekostet hätte, mit und ohne den ausgedachten
   Akku. Änderst du Akku, Verbraucher oder Tarif, beginnt der Vergleich neu.

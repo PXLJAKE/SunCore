@@ -29,6 +29,26 @@ describe('labs tariff', () => {
     expect(again.surcharge).toBeCloseTo(0.18, 4);
   });
 
+  it('a surcharge far below a cent comes back as typed', () => {
+    const form = { ...labTariffForm(FIXED, 19), kind: 'exchange' as const, surcharge: 0.00018 };
+    form.sensor = { ...form.sensor, entity_id: 'sensor.epex' };
+    const cfg = tariffFromForm(withLabTariff(FIXED, form)!);
+    expect(labTariffForm(cfg, 0).surcharge).toBe(0.00018);
+  });
+
+  it('a sensor with end prices gets nothing on top', () => {
+    const form = { ...labTariffForm(FIXED, 19), kind: 'end_price' as const };
+    expect(withLabTariff(FIXED, form)).toBeNull();
+    form.sensor = { ...form.sensor, entity_id: 'sensor.epex' };
+    const cfg = tariffFromForm(withLabTariff(FIXED, form)!);
+    expect(cfg.import).toMatchObject({ price_includes: 'all_in', formula: null });
+    expect(cfg.import.forecast_entity?.entity_id).toBe('sensor.epex');
+    expect(labTariffForm(cfg, 19)).toMatchObject({
+      kind: 'end_price',
+      sensor: { entity_id: 'sensor.epex' },
+    });
+  });
+
   it('back to a fixed price leaves nothing of the source', () => {
     const cfg = tariffFromForm(withLabTariff(FIXED, { ...labTariffForm(FIXED, 19), fixed: 0.3 })!);
     expect(cfg.import).toMatchObject({ kind: 'fixed', fixed_price: 0.3, formula: null });

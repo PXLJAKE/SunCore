@@ -3,6 +3,7 @@
 <script lang="ts">
   import { FormError } from '../../api/errors';
   import NumberField from '../../components/NumberField.svelte';
+  import PriceField from '../../components/PriceField.svelte';
   import RolePicker from '../../components/RolePicker.svelte';
   import { t, tDynamic } from '../../i18n/index.svelte';
   import { stepHash } from '../../router.svelte';
@@ -10,14 +11,12 @@
   import { stepSummary } from '../../settings/summary';
   import { SaveState, wizard } from '../../stores/wizard.svelte';
 
-  const KINDS = ['fixed', 'exchange', 'other'] as const;
+  const KINDS = ['fixed', 'end_price', 'exchange', 'other'] as const;
   const UNIT = { pct: '%' } as const;
   const GERMAN_VAT = 19;
   const uid = $props.id();
   const save = new SaveState();
   const usualVat = $derived(wizard.saved.region?.region_id.startsWith('de') ? GERMAN_VAT : 0);
-  const currency = $derived(wizard.saved.region?.currency ?? '');
-  const perKwh = $derived(`${currency}/kWh`);
 
   // Follows what is stored until it is edited here; a save stores it and reads it back.
   let form = $derived.by(() => {
@@ -61,25 +60,21 @@
   </fieldset>
 
   {#if form.kind === 'fixed'}
-    <NumberField
-      label={t('tariff.price_per_kwh', { currency })}
-      bind:value={form.fixed}
-      step={0.0001}
-    />
-  {:else if form.kind === 'exchange'}
+    <PriceField label={t('tariff.price_per_kwh')} bind:value={form.fixed} />
+  {:else if form.kind !== 'other'}
     <RolePicker
-      label={t('lab.tariff.sensor')}
+      label={t(form.kind === 'exchange' ? 'lab.tariff.sensor' : 'lab.tariff.end_sensor')}
       role="price"
       template={EXCHANGE_TEMPLATE}
-      hint={t('lab.tariff.sensor_hint')}
+      hint={t(form.kind === 'exchange' ? 'lab.tariff.sensor_hint' : 'lab.tariff.end_sensor_hint')}
       bind:field={form.sensor}
     />
+  {/if}
+  {#if form.kind === 'exchange'}
     <div class="cols">
-      <NumberField
+      <PriceField
         label={t('lab.tariff.surcharge')}
         bind:value={form.surcharge}
-        unit={perKwh}
-        step={0.0001}
         hint={t('lab.tariff.surcharge_hint')}
       />
       <NumberField
@@ -91,7 +86,7 @@
         hint={t('lab.tariff.vat_hint')}
       />
     </div>
-  {:else}
+  {:else if form.kind === 'other'}
     <p class="hint">{stepSummary('tariff', wizard.saved)}</p>
   {/if}
 

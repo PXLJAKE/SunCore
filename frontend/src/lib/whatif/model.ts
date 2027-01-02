@@ -104,27 +104,34 @@ interface Bound {
   field: keyof WhatIfForm;
   min: number;
   max: number;
+  /** Price per kWh: its limits are named as it is shown. */
+  price?: boolean;
   /** Exclusive lower bound (a size or a power must be above zero). */
   exclusiveMin?: boolean;
 }
 const BOUNDS: readonly Bound[] = [
-  { field: 'autarkyWeight', min: 0, max: 1 },
+  { field: 'autarkyWeight', min: 0, max: 1, price: true },
   { field: 'capacityKwh', min: 0, max: 1000, exclusiveMin: true },
   { field: 'maxChargeKw', min: 0, max: 1000, exclusiveMin: true },
   { field: 'maxDischargeKw', min: 0, max: 1000, exclusiveMin: true },
   { field: 'reservePct', min: 0, max: 100 },
-  { field: 'gridChargeMaxPrice', min: -10, max: 100 },
-  { field: 'importPrice', min: -10, max: 100 },
-  { field: 'exportPrice', min: -10, max: 100 },
+  { field: 'gridChargeMaxPrice', min: -10, max: 100, price: true },
+  { field: 'importPrice', min: -10, max: 100, price: true },
+  { field: 'exportPrice', min: -10, max: 100, price: true },
 ];
 
-function numberIssue(b: Bound, v: number | null, required: boolean): FormIssue | null {
+function numberIssue(
+  b: Bound,
+  v: number | null,
+  required: boolean,
+  factor: number,
+): FormIssue | null {
   if (v === null) return required ? issue(b.field, 'whatif.err.required') : null;
   if (!Number.isFinite(v)) return issue(b.field, 'whatif.err.number');
   if (v < b.min || v > b.max || (b.exclusiveMin && v <= b.min)) {
     return issue(b.field, 'whatif.err.range', {
-      min: b.exclusiveMin ? `> ${b.min}` : b.min,
-      max: b.max,
+      min: b.exclusiveMin ? `> ${b.min}` : b.min * (b.price ? factor : 1),
+      max: b.max * (b.price ? factor : 1),
     });
   }
   return null;
@@ -140,8 +147,14 @@ const toW = (kw: number): number => Math.round(kw * 1000 * 1000) / 1000;
 /**
  * The request of a form, or the issues that stop it. `registry` are the parameters tagged
  * `whatif` (only those the user edited go into the overlay; the server checks the tag again).
+ * `factor`: what a price is multiplied by where it is shown, for the limits in the messages.
  */
-export function buildRequest(form: WhatIfForm, today: string, registry: readonly Param[]): Built {
+export function buildRequest(
+  form: WhatIfForm,
+  today: string,
+  registry: readonly Param[],
+  factor = 1,
+): Built {
   const issues: FormIssue[] = windowIssues(form, today);
 
   const edited = planChanges(registry, form.params as Drafts);
@@ -157,7 +170,7 @@ export function buildRequest(form: WhatIfForm, today: string, registry: readonly
       (b.field === 'gridChargeMaxPrice' && !gridOn) ||
       ((b.field === 'importPrice' || b.field === 'exportPrice') && !tariffFixed);
     if (skip) continue;
-    const found = numberIssue(b, form[b.field] as number | null, required);
+    const found = numberIssue(b, form[b.field] as number | null, required, factor);
     if (found) issues.push(found);
   }
   if (issues.length > 0) return { request: null, issues };

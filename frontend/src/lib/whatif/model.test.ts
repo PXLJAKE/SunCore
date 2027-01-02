@@ -87,6 +87,11 @@ describe('buildRequest', () => {
     expect(buildRequest(f, TODAY, [gap]).request?.params).toEqual({});
   });
 
+  it('names the limits of a price as it is shown', () => {
+    const f = { ...emptyForm(TODAY), autarkyWeight: 2 };
+    expect(buildRequest(f, TODAY, [], 100).issues[0]?.args).toEqual({ min: 0, max: 100 });
+  });
+
   it('needs a price for grid charging and for a flat tariff', () => {
     const f = emptyForm(TODAY);
     f.gridCharge = 'on';

@@ -22,6 +22,7 @@
     type NodeId,
   } from '../flow';
   import { t, tNumber, tPercent, tPower, type MessageKey } from '../i18n/index.svelte';
+  import { priceUnit, toShown } from '../money';
   import Disclosure from '../ui/Disclosure.svelte';
   import Icon from '../ui/Icon.svelte';
   import type { IconName } from '../ui/icons';
@@ -115,13 +116,13 @@
     const exporting = directionOf(flowOf('grid')) === 'reverse';
     const value = exporting ? price.export_price : price.import_price;
     if (value == null) return null;
-    const text = tNumber(value, {
-      style: 'currency',
-      currency,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 4,
+    const unit = priceUnit(currency);
+    const text = tNumber(toShown(value, unit), {
+      maximumFractionDigits: unit.factor === 1 ? 4 : 2,
     });
-    return t(exporting ? 'now.price.export' : 'now.price.import', { price: text });
+    return t(exporting ? 'now.price.export' : 'now.price.import', {
+      price: `${text} ${unit.sign}`,
+    });
   });
 
   const soc = $derived(flows?.battery_soc_pct ?? unknown);

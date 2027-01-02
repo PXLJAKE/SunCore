@@ -6,6 +6,7 @@
   import type { RegionTemplate, TariffTemplate, TemplateSummary } from '../../api/types';
   import FieldIssues from '../../components/FieldIssues.svelte';
   import NumberField from '../../components/NumberField.svelte';
+  import PriceField from '../../components/PriceField.svelte';
   import RolePicker from '../../components/RolePicker.svelte';
   import WindowFields from '../../components/WindowFields.svelte';
   import WizardShell from '../../components/WizardShell.svelte';
@@ -128,11 +129,10 @@
     {#if f.importKind === 'tou'}
       <div class="stack" data-testid="tou-editor">
         <p class="hint">{t('tariff.tou_hint')}</p>
-        <NumberField
-          label={t('tariff.tou_base', { currency })}
+        <PriceField
+          label={t('tariff.tou_base')}
           bind:value={wizard.tariff.tou.basePrice}
           min={0}
-          step={0.0001}
           issues={at('import', 'tou', 'base_price')}
         />
         {#if f.tou.periods.length === 0}
@@ -147,11 +147,10 @@
                 bind:months={period.months}
                 label={t('tariff.tou_period', { n: i + 1 })}
               />
-              <NumberField
-                label={t('tariff.tou_price', { currency })}
+              <PriceField
+                label={t('tariff.tou_price')}
                 bind:value={period.price}
                 min={0}
-                step={0.0001}
                 issues={at('import', 'tou', 'periods', i, 'price')}
               />
               {#if !isWindowValid(period.window)}
@@ -181,11 +180,10 @@
       </div>
     {/if}
     {#if f.importKind === 'fixed'}
-      <NumberField
-        label={t('tariff.price_per_kwh', { currency })}
+      <PriceField
+        label={t('tariff.price_per_kwh')}
         bind:value={wizard.tariff.importFixed}
         min={0}
-        step={0.0001}
         issues={at('import', 'fixed_price')}
       />
     {:else if f.importKind === 'dynamic'}
@@ -285,25 +283,22 @@
                 step={0.01}
                 issues={at('import', 'formula', 'spot_multiplier')}
               />
-              <NumberField
-                label={t('tariff.formula_grid_fee', { currency })}
+              <PriceField
+                label={t('tariff.formula_grid_fee')}
                 bind:value={wizard.tariff.formula.gridFee}
                 min={0}
-                step={0.0001}
                 issues={at('import', 'formula', 'grid_fee')}
               />
-              <NumberField
-                label={t('tariff.formula_levies', { currency })}
+              <PriceField
+                label={t('tariff.formula_levies')}
                 bind:value={wizard.tariff.formula.levies}
                 min={0}
-                step={0.0001}
                 issues={at('import', 'formula', 'levies')}
               />
-              <NumberField
-                label={t('tariff.formula_margin', { currency })}
+              <PriceField
+                label={t('tariff.formula_margin')}
                 bind:value={wizard.tariff.formula.margin}
                 min={0}
-                step={0.0001}
                 issues={at('import', 'formula', 'margin')}
               />
               <NumberField
@@ -328,12 +323,7 @@
                       bind:months={row.months}
                       label={t('tariff.fee_n', { n: i + 1 })}
                     />
-                    <NumberField
-                      label={t('tariff.fee_value', { currency })}
-                      bind:value={row.fee}
-                      min={0}
-                      step={0.0001}
-                    />
+                    <PriceField label={t('tariff.fee_value')} bind:value={row.fee} min={0} />
                     <button
                       type="button"
                       class="btn secondary small"
@@ -385,11 +375,10 @@
       {/each}
     </div>
     {#if f.exportKind === 'fixed'}
-      <NumberField
-        label={t('tariff.price_per_kwh', { currency })}
+      <PriceField
+        label={t('tariff.price_per_kwh')}
         bind:value={wizard.tariff.exportFixed}
         min={0}
-        step={0.0001}
         issues={at('export', 'fixed_price')}
       />
     {:else if f.exportKind === 'tiered'}
@@ -419,11 +408,10 @@
             {:else}
               <p class="hint">{t('tariff.tier_unbounded')}</p>
             {/if}
-            <NumberField
-              label={t('tariff.tier_price', { n: i + 1, currency })}
+            <PriceField
+              label={t('tariff.tier_price', { n: i + 1 })}
               bind:value={tier.price}
               min={0}
-              step={0.0001}
               issues={at('export', 'tiers', i, 'price')}
             />
             {#if f.tiers.length > 1}

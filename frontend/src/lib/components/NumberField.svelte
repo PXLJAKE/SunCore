@@ -71,11 +71,13 @@
     gap: 8px;
   }
   .input {
+    min-width: 0;
     max-width: 14rem;
   }
   .unit {
     color: var(--secondary-text-color);
     min-width: 2.5ch;
+    white-space: nowrap;
   }
   .hint {
     margin: 0;

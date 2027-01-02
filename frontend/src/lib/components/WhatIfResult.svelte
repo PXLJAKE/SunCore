@@ -17,6 +17,7 @@
     tPower,
     type MessageKey,
   } from '../i18n/index.svelte';
+  import { priceUnit, toShown } from '../money';
   import { dailyCostOption, gridOption, socOption, type WhatIfText } from '../whatif/chartOptions';
   import {
     changesOf,
@@ -48,6 +49,10 @@
     if (v == null) return '–';
     const value = tNumber(v, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     return currency ? t('history.money', { value, currency }) : value;
+  };
+  const perKwh = (v: number): string => {
+    const unit = priceUnit(currency);
+    return `${tNumber(toShown(v, unit), { maximumFractionDigits: 4 })} ${unit.sign}`.trim();
   };
   const kwh = (wh: number | null | undefined): string =>
     wh == null ? '–' : t('unit.kwh', { value: tNumber(wh / 1000, { maximumFractionDigits: 1 }) });
@@ -104,7 +109,7 @@
       return value === false
         ? t('whatif.battery.grid.off')
         : t('whatif.change.grid_on', {
-            price: tNumber(Number(value), { maximumFractionDigits: 4 }),
+            price: perKwh(Number(value)),
           });
     }
     return tNumber(Number(value), { maximumFractionDigits: 4 });
@@ -245,8 +250,8 @@
                 })}
               {:else if c.kind === 'tariff'}
                 {t('whatif.change.tariff', {
-                  import: tNumber(c.importPrice, { maximumFractionDigits: 4 }),
-                  export: tNumber(c.exportPrice, { maximumFractionDigits: 4 }),
+                  import: perKwh(c.importPrice),
+                  export: perKwh(c.exportPrice),
                 })}
               {:else}
                 {t('whatif.change.perfect')}

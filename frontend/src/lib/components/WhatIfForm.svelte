@@ -15,6 +15,7 @@
   } from '../whatif/model';
   import FieldIssues from './FieldIssues.svelte';
   import NumberField from './NumberField.svelte';
+  import PriceField from './PriceField.svelte';
 
   interface Props {
     form: WhatIfForm;
@@ -186,7 +187,7 @@
         unit="%"
         issues={issuesOf(issues, 'reservePct')}
       />
-      <NumberField
+      <PriceField
         label={t('whatif.battery.autarky')}
         bind:value={form.autarkyWeight}
         issues={issuesOf(issues, 'autarkyWeight')}
@@ -206,10 +207,9 @@
       </select>
     </div>
     {#if form.gridCharge === 'on'}
-      <NumberField
+      <PriceField
         label={t('whatif.battery.grid_price')}
         bind:value={form.gridChargeMaxPrice}
-        unit={t('whatif.per_kwh')}
         issues={issuesOf(issues, 'gridChargeMaxPrice')}
       />
     {/if}
@@ -236,16 +236,14 @@
     </div>
     {#if form.tariff === 'fixed'}
       <div class="grid">
-        <NumberField
+        <PriceField
           label={t('whatif.tariff.import')}
           bind:value={form.importPrice}
-          unit={t('whatif.per_kwh')}
           issues={issuesOf(issues, 'importPrice')}
         />
-        <NumberField
+        <PriceField
           label={t('whatif.tariff.export')}
           bind:value={form.exportPrice}
-          unit={t('whatif.per_kwh')}
           issues={issuesOf(issues, 'exportPrice')}
         />
       </div>

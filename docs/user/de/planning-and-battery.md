@@ -164,7 +164,9 @@ Fehlerverteilung weiter aus der Profilprognose.
 
 ## 3. Tarife
 
-Schritt 6 (**Tarif**) sagt dem Planer, was Energie kostet. Der Bezugspreis kann sein:
+Schritt 6 (**Tarif**) sagt dem Planer, was Energie kostet. Jeden Preis pro kWh gibst du in **Cent**
+ein (ct/kWh), so wie er auf der Rechnung steht, auch kleine Beträge wie 0,018. Der Bezugspreis kann
+sein:
 
 - **Dynamisch** von Tibber, Nord Pool, ENTSO-E, EPEX Spot oder Octopus Energy über die
   Integration, die du ohnehin betreibst (wähle die Tarif-Vorlage; Nord Pool braucht die ID seines

@@ -104,10 +104,10 @@ describe('EnergyNow', () => {
     const { rerender } = render(EnergyNow, {
       props: { flows: flows({ grid_w: q(1330) }), hasBattery: true, price, currency: 'EUR' },
     });
-    expect(screen.getByTestId('grid-price').textContent).toBe('€0.3441 per kWh');
+    expect(screen.getByTestId('grid-price').textContent).toBe('34.41 ct per kWh');
     void rerender({ flows: flows({ grid_w: q(-500) }) });
     return waitFor(() =>
-      expect(screen.getByTestId('grid-price').textContent).toBe('You get €0.0727 per kWh'),
+      expect(screen.getByTestId('grid-price').textContent).toBe('You get 7.27 ct per kWh'),
     );
   });
 

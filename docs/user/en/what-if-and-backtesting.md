@@ -97,9 +97,10 @@ another battery size or tariff would bring, and you can try settings.
   grid charging, goals and the order of the loads. The normal settings show none of it.
 - At the first start Labs copies your settings for tariff, forecast and goals. After that they are
   separate: change them in Labs and your real SunCore stays as it is.
-- The **electricity price in Labs** is free to choose: fixed, dynamic from the power exchange (with
-  the sensor of the EPEX Predictor integration and your surcharges) or any other tariff SunCore
-  knows.
+- The **electricity price in Labs** is free to choose: fixed, dynamic or any other tariff SunCore
+  knows. For a dynamic price take the sensor of the EPEX Predictor integration. If you entered
+  surcharge and tax there, choose *sensor with the final price*. If not, choose *exchange price plus
+  surcharges* and enter them in Labs. Doing both would count them twice.
 - Labs goes on after a restart. After the first whole day the page shows what the electricity
   really cost and what it would have cost in Labs, with and without the made-up battery. After a
   change of battery, loads or tariff the comparison starts again.
