@@ -17,7 +17,13 @@ from suncore.app.lab import LabService
 from suncore.app.main import build_runtime
 from suncore.app.runtime import Runtime
 from suncore.core.battery import BatterySettings, GridChargePolicy
-from suncore.core.config import DevicesConfig, OperationConfig
+from suncore.core.config import (
+    DevicesConfig,
+    ExportTariff,
+    ImportTariff,
+    OperationConfig,
+    TariffConfig,
+)
 from suncore.core.decisions import OperatingMode
 from suncore.ha.connection import ConnectionState, NotifyNotAllowedError
 from suncore.lab.connection import LabConnection, ReadOnlyHome
@@ -296,6 +302,49 @@ async def test_days_are_compared_once_both_are_complete(main: Runtime) -> None:
     assert found.days == 1
     assert found.real_cost == pytest.approx(2.0)
     assert found.lab_cost == pytest.approx(0.5)
+    assert found.lab_no_battery_cost == pytest.approx(0.0)
+
+    # Another tariff in the lab is another trial: that day no longer counts.
+    now = clock() + offset
+    lab.config._clock = lambda: now
+    await lab.config.put(
+        "tariff",
+        TariffConfig(
+            import_=ImportTariff(kind="fixed", fixed_price=0.2), export=ExportTariff(kind="none")
+        ),
+    )
+    assert (await service.status()).comparison.days == 0
+
+
+async def test_another_battery_size_starts_the_comparison_again(main: Runtime) -> None:
+    service = lab_of(main)
+    await service.start(SETTINGS)
+    changed = service._state.changed
+    await service.start(SETTINGS)
+    assert service._state.changed == changed
+    await service.start(SETTINGS.model_copy(update={"capacity_wh": 9_000.0}))
+    assert service._state.changed is not None
+    assert service._state.changed != changed
+
+
+async def test_the_reserve_set_in_the_lab_survives_another_load(main: Runtime) -> None:
+    service = lab_of(main)
+    await service.start(SETTINGS)
+    lab = service.runtime
+    assert lab is not None
+    stored = lab.battery_config
+    assert stored is not None
+    assert stored.model is not None
+    await lab.config.put(
+        "battery",
+        stored.model_copy(update={"model": stored.model.model_copy(update={"reserve_pct": 30.0})}),
+    )
+    await service.start(SETTINGS.model_copy(update={"loads": ()}))
+    assert service.runtime is not None
+    kept = service.runtime.battery_config
+    assert kept is not None
+    assert kept.model is not None
+    assert kept.model.reserve_pct == 30.0
 
 
 def summary(day: Any) -> Callable[[float], Any]:

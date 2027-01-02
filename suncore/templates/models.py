@@ -295,6 +295,10 @@ class AttributeSeries(_Frozen):
     fields: SeriesFields
     list_path: DottedPath | None = None
     shape: Literal["list", "mapping"] = "list"
+    known_until_attribute: Text | None = None
+    """Attribute with the start of the last *published* point, for a source that appends a
+    forecast to the published prices (EPEX Predictor). Later points are dropped: a forecast is
+    never taken for a price. Without a value in the entity every point counts as published."""
 
     @model_validator(mode="after")
     def _unique(self) -> Self:

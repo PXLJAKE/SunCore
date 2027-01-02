@@ -2,7 +2,8 @@
 <script lang="ts">
   import { onMount, tick, type Snippet } from 'svelte';
   import { t, tDynamic } from '../i18n/index.svelte';
-  import { router, stepHash } from '../router.svelte';
+  import { router, settingsHash, stepHash } from '../router.svelte';
+  import { app } from '../stores/app.svelte';
   import { wizard, type SaveState } from '../stores/wizard.svelte';
   import { issueLocText } from '../wizard/issues';
   import Icon from '../ui/Icon.svelte';
@@ -50,6 +51,12 @@
     children,
   }: Props = $props();
 
+  /** In Labs there is nothing to set up: a step is one page of its settings, without the others. */
+  const alone = $derived(app.info?.lab ?? false);
+  const home = $derived(
+    alone ? settingsHash(step === 'tariff' || step === 'battery' ? 'labs' : 'goals') : '#/settings',
+  );
+
   const index = $derived(stepIndex(step));
   const def = $derived(STEPS[index]!);
   const prev = $derived(prevStep(step));
@@ -93,6 +100,8 @@
     if (onfinish) {
       const finished = await save.run(onfinish);
       if (finished) router.go('#/');
+    } else if (alone) {
+      router.go(home);
     } else if (next) {
       router.go(stepHash(next));
     }
@@ -114,88 +123,98 @@
       confirmingLeave = true;
       return;
     }
-    router.go('#/settings');
+    router.go(home);
   }
 
   async function discardAndLeave(): Promise<void> {
     await wizard.discard();
     confirmingLeave = false;
-    router.go('#/settings');
+    router.go(home);
   }
 </script>
 
-<section class="shell" aria-labelledby="wizard-title" data-testid="wizard" data-step={step}>
-  <!-- The four stages (plan phase-7 WP5); the ten steps keep their ids and links below. -->
-  <ol class="stages" aria-label={t('wizard.stage.label')} data-testid="wizard-stages">
-    {#each STAGES as st, i (st.id)}
-      <li
-        class:past={i < stageIndex}
-        class:current={i === stageIndex}
-        aria-current={i === stageIndex ? 'step' : undefined}
-        data-stage={st.id}
-      >
-        <span class="bar" aria-hidden="true"></span>
-        <span class="stage-name">{t(st.title)}</span>
-      </li>
-    {/each}
-  </ol>
-
-  <aside class="progress" aria-label={t('wizard.progress.label')}>
-    <div class="compact">
-      <progress
-        max={STEPS.length}
-        value={index + 1}
-        aria-label={t('wizard.progress.label')}
-        aria-valuetext={t('wizard.progress.step', { n: index + 1, total: STEPS.length })}
-      ></progress>
-      <button
-        type="button"
-        class="toggle"
-        aria-expanded={listOpen}
-        aria-controls="wizard-steps"
-        onclick={() => (listOpen = !listOpen)}
-      >
-        <span class="chev" class:open={listOpen}><Icon name="chevron" size={18} /></span>
-        {listOpen ? t('wizard.progress.hide') : t('wizard.progress.show')}
-      </button>
-    </div>
-    <div id="wizard-steps" class="steps" class:open={listOpen}>
-      {#each STAGES as st (st.id)}
-        <p class="kicker group">{t(st.title)}</p>
-        <ol>
-          {#each st.steps as id (id)}
-            {@const done = wizard.completedSteps.includes(id)}
-            <li>
-              <a
-                href={stepHash(id)}
-                aria-current={id === step ? 'step' : undefined}
-                class:done
-                class:current={id === step}
-                onclick={() => (listOpen = false)}
-              >
-                <span class="marker" aria-hidden="true">{done ? '✓' : stepIndex(id) + 1}</span>
-                <span class="label">{t(STEPS[stepIndex(id)]!.title)}</span>
-                {#if done}<span class="sr-only">{t('wizard.progress.done')}</span>{/if}
-              </a>
-            </li>
-          {/each}
-        </ol>
+<section
+  class="shell"
+  class:alone
+  aria-labelledby="wizard-title"
+  data-testid="wizard"
+  data-step={step}
+>
+  {#if !alone}
+    <!-- The four stages (plan phase-7 WP5); the ten steps keep their ids and links below. -->
+    <ol class="stages" aria-label={t('wizard.stage.label')} data-testid="wizard-stages">
+      {#each STAGES as st, i (st.id)}
+        <li
+          class:past={i < stageIndex}
+          class:current={i === stageIndex}
+          aria-current={i === stageIndex ? 'step' : undefined}
+          data-stage={st.id}
+        >
+          <span class="bar" aria-hidden="true"></span>
+          <span class="stage-name">{t(st.title)}</span>
+        </li>
       {/each}
-      <p class="done-count">
-        {t('wizard.progress.done_count', { done: doneCount, total: STEPS.length })}
-      </p>
-    </div>
-  </aside>
+    </ol>
+
+    <aside class="progress" aria-label={t('wizard.progress.label')}>
+      <div class="compact">
+        <progress
+          max={STEPS.length}
+          value={index + 1}
+          aria-label={t('wizard.progress.label')}
+          aria-valuetext={t('wizard.progress.step', { n: index + 1, total: STEPS.length })}
+        ></progress>
+        <button
+          type="button"
+          class="toggle"
+          aria-expanded={listOpen}
+          aria-controls="wizard-steps"
+          onclick={() => (listOpen = !listOpen)}
+        >
+          <span class="chev" class:open={listOpen}><Icon name="chevron" size={18} /></span>
+          {listOpen ? t('wizard.progress.hide') : t('wizard.progress.show')}
+        </button>
+      </div>
+      <div id="wizard-steps" class="steps" class:open={listOpen}>
+        {#each STAGES as st (st.id)}
+          <p class="kicker group">{t(st.title)}</p>
+          <ol>
+            {#each st.steps as id (id)}
+              {@const done = wizard.completedSteps.includes(id)}
+              <li>
+                <a
+                  href={stepHash(id)}
+                  aria-current={id === step ? 'step' : undefined}
+                  class:done
+                  class:current={id === step}
+                  onclick={() => (listOpen = false)}
+                >
+                  <span class="marker" aria-hidden="true">{done ? '✓' : stepIndex(id) + 1}</span>
+                  <span class="label">{t(STEPS[stepIndex(id)]!.title)}</span>
+                  {#if done}<span class="sr-only">{t('wizard.progress.done')}</span>{/if}
+                </a>
+              </li>
+            {/each}
+          </ol>
+        {/each}
+        <p class="done-count">
+          {t('wizard.progress.done_count', { done: doneCount, total: STEPS.length })}
+        </p>
+      </div>
+    </aside>
+  {/if}
 
   <div class="body card">
     <header>
-      <p class="kicker" data-testid="wizard-count">
-        {t('wizard.stage.position', {
-          stage: t(stage.title),
-          n: index + 1,
-          total: STEPS.length,
-        })}
-      </p>
+      {#if !alone}
+        <p class="kicker" data-testid="wizard-count">
+          {t('wizard.stage.position', {
+            stage: t(stage.title),
+            n: index + 1,
+            total: STEPS.length,
+          })}
+        </p>
+      {/if}
       <h2 id="wizard-title" tabindex="-1" bind:this={heading}>{t(def.title)}</h2>
       <p class="intro">{intro}</p>
     </header>
@@ -260,14 +279,16 @@
 
     <!-- One sticky footer on every step: leave at the start, Back, Skip and Next at the end. -->
     <footer class="actions">
-      <button type="button" class="btn ghost" onclick={leave}>{t('wizard.leave')}</button>
+      <button type="button" class="btn ghost" onclick={leave}
+        >{t(alone ? 'action.back' : 'wizard.leave')}</button
+      >
       <span class="spacer"></span>
-      {#if prev}
+      {#if prev && !alone}
         <button type="button" class="btn secondary" data-testid="wizard-back" onclick={onBack}
           >{t('action.back')}</button
         >
       {/if}
-      {#if skippable && next}
+      {#if skippable && next && !alone}
         <button type="button" class="btn ghost" data-testid="wizard-skip" onclick={onSkip}
           >{t('action.skip')}</button
         >
@@ -280,7 +301,9 @@
         aria-describedby={blocked && blockedHint ? 'blocked-hint-text' : undefined}
         onclick={onNext}
       >
-        {save.saving ? t('action.saving') : (nextLabel ?? t('action.save_continue'))}
+        {save.saving
+          ? t('action.saving')
+          : (nextLabel ?? t(alone ? 'lab.apply' : 'action.save_continue'))}
       </button>
     </footer>
   </div>
@@ -521,6 +544,12 @@
     .stages,
     .body {
       grid-column: 2;
+    }
+    .shell.alone {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .alone .body {
+      grid-column: 1;
     }
     .progress {
       grid-column: 1;

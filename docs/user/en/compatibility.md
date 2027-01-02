@@ -115,6 +115,7 @@ a template only tested in the simulator has never run against real hardware.
 | --- | --- | --- | --- | --- | --- | --- |
 | `entsoe.price` | tariff | ENTSO-E day-ahead price (kWh) | `entsoe` | `price_curve`, `price_now` | not tested on hardware | 4 |
 | `entsoe.price_mwh` | tariff | ENTSO-E day-ahead price (MWh scale) | `entsoe` | `price_curve`, `price_now` | not tested on hardware | 4 |
+| `epex_predictor.price` | tariff | EPEX Predictor: exchange price | `epexpredictor` | `price_curve`, `price_now` | not tested on hardware | 2 |
 | `epex_spot.market_price` | tariff | EPEX Spot market price | `epex_spot` | `price_curve`, `price_now` | not tested on hardware | 4 |
 | `epex_spot.total_price` | tariff | EPEX Spot total price | `epex_spot` | `price_curve`, `price_now` | not tested on hardware | 4 |
 | `generic.price_list` | tariff | Generic price list (sensor attribute) | any | `price_curve`, `price_now` | not tested on hardware | 3 |

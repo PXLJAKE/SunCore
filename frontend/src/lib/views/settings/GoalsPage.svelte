@@ -9,6 +9,7 @@
   import NumberField from '../../components/NumberField.svelte';
   import OneOffGoalCard from '../../components/OneOffGoalCard.svelte';
   import PriorityList from '../../components/PriorityList.svelte';
+  import ProfilePicker from '../../components/ProfilePicker.svelte';
   import { isUsable } from '../../flow';
   import { activeGoals, type ActiveGoal } from '../../goals/status';
   import { t, tDateTime, tDynamic, tPercent } from '../../i18n/index.svelte';
@@ -138,6 +139,7 @@
 </section>
 
 {#if ready}
+  <ProfilePicker />
   <OneOffGoalCard {now} />
 
   <section class="card stack" aria-labelledby="{uid}-battery" data-testid="goals-battery">

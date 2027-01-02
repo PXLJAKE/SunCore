@@ -52,6 +52,8 @@ class LabState(BaseModel):
     enabled: bool = False
     since: AwareDatetime | None = None
     soc_pct: float | None = None
+    changed: AwareDatetime | None = None
+    """When battery or loads were last changed: the comparison starts again after it."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,6 +66,8 @@ class LabComparison:
     real_cost: float | None = None
     lab_cost: float | None = None
     """Both as paid to the grid, less the worth of what the battery gained (ADR-0026)."""
+    lab_no_battery_cost: float | None = None
+    """The lab's house with the lab's tariff, but without its battery."""
     lab_charge_wh: float = 0.0
     lab_discharge_wh: float = 0.0
     currency: str | None = None

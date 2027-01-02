@@ -1791,6 +1791,8 @@ export interface components {
             /** Attribute */
             attribute: string;
             fields: components["schemas"]["SeriesFields"];
+            /** Known Until Attribute */
+            known_until_attribute?: string | null;
             /** List Path */
             list_path?: string | null;
             /** Roles */
@@ -4874,6 +4876,8 @@ export interface components {
             lab_cost: number | null;
             /** Lab Discharge Wh */
             lab_discharge_wh: number;
+            /** Lab No Battery Cost */
+            lab_no_battery_cost: number | null;
             /** Last */
             last: string | null;
             /** Real Cost */

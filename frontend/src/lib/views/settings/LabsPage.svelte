@@ -11,9 +11,9 @@
   import { i18n, t, tDynamic } from '../../i18n/index.svelte';
   import { labForm, labSettings, type LabForm } from '../../settings/lab';
   import { settingsHash } from '../../router.svelte';
-  import { pageRows } from '../../settings/summary';
   import { app } from '../../stores/app.svelte';
   import { wizard } from '../../stores/wizard.svelte';
+  import LabTariff from './LabTariff.svelte';
   import StepRows from './StepRows.svelte';
 
   const UNIT = { kwh: 'kWh', kw: 'kW', pct: '%', w: 'W' } as const;
@@ -88,7 +88,14 @@
       new Date(`${iso}T12:00:00`),
     );
   const c = $derived(lab?.comparison ?? null);
-  const tariff = $derived(pageRows('system', wizard.saved).filter((r) => r.step === 'tariff'));
+  const battery = $derived.by(() => {
+    const own = wizard.saved.battery;
+    const text = t('settings.sum.battery_plan', {
+      strategy: t(`bat.strategy.${own?.strategy ?? 'self_consumption'}`),
+      risk: t(`bat.risk.${own?.risk ?? 'cautious'}`),
+    });
+    return [{ step: 'battery' as const, text }];
+  });
 </script>
 
 {#if error}<p class="notice error" role="alert" data-testid="lab-error">{error}</p>{/if}
@@ -177,13 +184,12 @@
     <p><a class="btn secondary small" href={settingsHash('goals')}>{t('action.edit')}</a></p>
   </section>
 
-  {#if tariff.length > 0}
-    <section class="stack" data-testid="lab-tariff">
-      <h4>{t('lab.tariff')}</h4>
-      <p class="hint">{t('lab.tariff.hint')}</p>
-      <StepRows rows={tariff} />
-    </section>
-  {/if}
+  <LabTariff />
+
+  <section class="stack" data-testid="lab-battery">
+    <h4>{t('lab.battery_more')}</h4>
+    <StepRows rows={battery} />
+  </section>
 
   {#if lab.since}
     <section class="card stack" data-testid="lab-compare">
@@ -194,15 +200,21 @@
         <dl>
           <dt>{t('lab.compare.real')}</dt>
           <dd>{money(c.real_cost, currency)}</dd>
+          {#if c.lab_no_battery_cost != null}
+            <dt>{t('lab.compare.no_battery')}</dt>
+            <dd>{money(c.lab_no_battery_cost, currency)}</dd>
+          {/if}
           <dt>{t('lab.compare.lab')}</dt>
           <dd>{money(c.lab_cost, currency)}</dd>
           <dt>{t('lab.compare.saved')}</dt>
           <dd class="strong">{money(c.real_cost - c.lab_cost, currency)}</dd>
         </dl>
         <p class="hint">{t('lab.compare.hint')}</p>
+        {#if lab.settings.loads.length > 0}<p class="hint">{t('lab.compare.loads')}</p>{/if}
       {:else}
         <p class="hint">{t('lab.compare.none')}</p>
       {/if}
+      <p><a href="#/whatif">{t('lab.compare.whatif')}</a></p>
     </section>
   {/if}
 

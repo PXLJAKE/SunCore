@@ -154,6 +154,20 @@
         "fields": {
           "$ref": "#/$defs/SeriesFields"
         },
+        "known_until_attribute": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Known Until Attribute"
+        },
         "list_path": {
           "anyOf": [
             {

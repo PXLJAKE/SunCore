@@ -88,6 +88,10 @@ Asked for before any device leaves shadow mode. No hardware was written.
   cycle). A second runtime under `<data>/lab`, served under `lab/`, off by default. Switch:
   *Settings > Advanced*, API `/api/v1/lab`. While it runs the navigation has an entry "Labs"; battery,
   loads, tariff, goals and comparison are set inside the lab, under a bar that stays on every page.
+- The lab has a short tariff form (fixed, or exchange prices of EPEX Predictor through the new
+  template `epex_predictor.price`), the quick profiles on the goals page, the battery step without
+  sensors and connections, and What-if without expert mode. The comparison has the lab without its
+  battery too and starts again after a change of battery, loads or tariff.
 - Replaces the short scenario runs of plan section 6 (6.1 to 6.3). Not built: a real device's twin
   (an air conditioner with room temperature), PV scaled to a bigger roof.
 - Found on a real plant: sizes typed in Wp gave a sum no single array may have, and the half-made

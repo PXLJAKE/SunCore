@@ -238,6 +238,19 @@
           "fields": {
             "$ref": "#/components/schemas/SeriesFields"
           },
+          "known_until_attribute": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Known Until Attribute"
+          },
           "list_path": {
             "anyOf": [
               {
@@ -9181,6 +9194,17 @@
             "title": "Lab Discharge Wh",
             "type": "number"
           },
+          "lab_no_battery_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lab No Battery Cost"
+          },
           "last": {
             "anyOf": [
               {
@@ -9211,6 +9235,7 @@
           "last",
           "real_cost",
           "lab_cost",
+          "lab_no_battery_cost",
           "lab_charge_wh",
           "lab_discharge_wh",
           "currency"
