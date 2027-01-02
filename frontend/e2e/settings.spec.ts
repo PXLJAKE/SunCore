@@ -103,7 +103,19 @@ test.describe('Settings overview', () => {
     await page.getByTestId('lab-apply').click();
     await expect(page.getByTestId('lab-apply')).toBeEnabled();
     await expect(page.getByTestId('lab-error')).toHaveCount(0);
-    await expect(page.getByTestId('lab-tariff')).toBeVisible();
+    // A price of its own, and the real tariff stays as it is.
+    const realTariff = await (await request.get('/api/v1/config/tariff')).json();
+    const tariff = page.getByTestId('lab-tariff');
+    await tariff.getByLabel('Dynamic price from the power exchange').check();
+    await page.getByTestId('lab-tariff-save').click();
+    await expect(tariff.getByRole('alert')).toBeVisible();
+    await tariff.getByLabel('Fixed price').check();
+    await tariff.getByLabel(/Price per kWh/).fill('0.28');
+    await page.getByTestId('lab-tariff-save').click();
+    await expect(page.getByTestId('lab-tariff-saved')).toBeVisible();
+    const labTariff = await (await request.get('/lab/api/v1/config/tariff')).json();
+    expect(JSON.stringify(labTariff)).toContain('0.28');
+    expect(await (await request.get('/api/v1/config/tariff')).json()).toEqual(realTariff);
     await expectNoAxeViolations(page);
     // The bar stays in sight on every page, also after scrolling down.
     for (const hash of ['#/', '#/plan', '#/history', '#/settings', '#/settings/labs']) {
@@ -115,7 +127,23 @@ test.describe('Settings overview', () => {
     await page.screenshot({ path: testInfo.outputPath('labs.png'), fullPage: true });
     await page.getByTestId('lab-goals').getByRole('link').click();
     await expect(page.getByTestId('goals-battery')).toBeVisible();
+    await expect(page.getByTestId('profiles')).toBeVisible();
     await expect(page.getByTestId('settings-page')).toContainText('Pump');
+    // The battery step has the strategy, but nothing about sensors and connections.
+    await page.goto('/lab/#/settings/labs');
+    await page.getByTestId('lab-battery').getByRole('link').click();
+    await expect(page.getByTestId('battery-strategy')).toBeVisible();
+    await expect(page.getByTestId('battery-control')).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await expect(page.getByTestId('wizard-stages')).toHaveCount(0);
+    await page.getByTestId('battery-strategy').getByLabel('Keep the battery').check();
+    await page.getByTestId('wizard-next').click();
+    await expect(page).toHaveURL(/#\/settings\/labs$/);
+    await expect(page.getByTestId('lab-battery')).toContainText('Keep the battery');
+    // Past days can be calculated again without the expert mode.
+    await page.goto('/lab/#/whatif');
+    await expect(page.getByTestId('whatif-view')).toBeVisible();
+    await expect(page.getByTestId('whatif-expert-off')).toHaveCount(0);
     await expect(page.getByTestId('connection')).toHaveAttribute('data-status', 'live');
 
     await page.goto('/lab/#/settings/labs');

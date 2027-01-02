@@ -1,0 +1,18 @@
+template: epex_predictor.price
+sim_scenario: summer_day
+fixture: epex_predictor_price
+user_input:
+  now: "2026-10-16T10:07:00+02:00"
+  window_start: "2026-10-16T00:00:00+02:00"
+  window_hours: 24
+extra_entities:
+  - {entity_id: sensor.epexpredictor_de_price_prediction, unit: EUR/kWh, platform: epexpredictor}
+roles:
+  price:
+    entity: sensor.epexpredictor_de_price_prediction
+    unit: EUR/kWh
+expect:
+  # the two points after `knownUntil` are a forecast, not prices
+  segments: [{step_min: 15, points: 3}]
+  first_price: 0.0767
+  includes: spot_only

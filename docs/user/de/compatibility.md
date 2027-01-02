@@ -115,6 +115,7 @@ Schattenmodus, und eine Vorlage, die nur im Simulator getestet wurde, lief nie a
 | --- | --- | --- | --- | --- | --- | --- |
 | `entsoe.price` | tariff | ENTSO-E Day-Ahead-Preis (kWh) | `entsoe` | `price_curve`, `price_now` | nicht auf Hardware getestet | 4 |
 | `entsoe.price_mwh` | tariff | ENTSO-E Day-Ahead-Preis (MWh-Skala) | `entsoe` | `price_curve`, `price_now` | nicht auf Hardware getestet | 4 |
+| `epex_predictor.price` | tariff | EPEX Predictor: Börsenpreis | `epexpredictor` | `price_curve`, `price_now` | nicht auf Hardware getestet | 2 |
 | `epex_spot.market_price` | tariff | EPEX-Spot-Marktpreis | `epex_spot` | `price_curve`, `price_now` | nicht auf Hardware getestet | 4 |
 | `epex_spot.total_price` | tariff | EPEX-Spot-Gesamtpreis | `epex_spot` | `price_curve`, `price_now` | nicht auf Hardware getestet | 4 |
 | `generic.price_list` | tariff | Allgemeine Preisliste (Sensor-Attribut) | beliebig | `price_curve`, `price_now` | nicht auf Hardware getestet | 3 |

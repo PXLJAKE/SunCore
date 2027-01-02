@@ -1,0 +1,14 @@
+# Shape of `sensor.epexpredictor_<region>_price_prediction` of the EpexPredictor integration, read
+# on a running Home Assistant on 2027-01-02 (dates moved): published prices, then the forecast.
+entities:
+  - entity_id: sensor.epexpredictor_de_price_prediction
+    state: "0.0767"
+    attributes:
+      unit_of_measurement: EUR/kWh
+      knownUntil: "2026-10-16T00:30:00+02:00"
+      prices:
+        - {startsAt: "2026-10-16T00:00:00+02:00", total: 0.0767}
+        - {startsAt: "2026-10-16T00:15:00+02:00", total: 0.072}
+        - {startsAt: "2026-10-16T00:30:00+02:00", total: 0.0766}
+        - {startsAt: "2026-10-16T00:45:00+02:00", total: 0.0748}
+        - {startsAt: "2026-10-16T01:00:00+02:00", total: 0.0701}

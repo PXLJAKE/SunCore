@@ -51,6 +51,7 @@ from suncore.tariff.parse import (
     expand_path,
     normalise,
     parse_number,
+    parse_timestamp,
     select_series,
     slots_from_mapping,
     slots_from_records,
@@ -347,6 +348,11 @@ class TemplatePriceSource:
                 part, unreadable = slots_from_mapping(value)
             else:
                 part, unreadable = slots_from_records(value, series.fields)
+            if series.known_until_attribute is not None:
+                last = attrs.get(series.known_until_attribute)
+                if last is not None:
+                    known = parse_timestamp(last)
+                    part = [slot for slot in part if slot.start <= known]
             slots.extend(part)
             bad += unreadable
         if not slots and not seen_entity:

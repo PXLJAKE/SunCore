@@ -99,12 +99,17 @@ Einstellungen ausprobieren.
   SunCore. Dort steht auf jeder Seite oben ein farbiger Balken, der beim Scrollen stehen bleibt. Mit
   **Verlassen** kommst du zurück.
 - Alles für Labs stellst du in Labs unter *Einstellungen* ein: Akku, Verbraucher, Strompreis,
-  Netzladen, Ziele und die Reihenfolge der Verbraucher. In den normalen Einstellungen steht davon
-  nichts.
+  Netzladen, Ziele, Empfehlungen und die Reihenfolge der Verbraucher. In den normalen
+  Einstellungen steht davon nichts.
 - Beim ersten Start übernimmt Labs deine Einstellungen für Tarif, Prognose und Ziele. Danach sind
   sie getrennt: Ändere sie in Labs, und dein echtes SunCore bleibt, wie es ist.
+- Der **Strompreis in Labs** ist frei: fest, dynamisch von der Strombörse (mit dem Sensor der
+  Integration EPEX Predictor und deinen Aufschlägen) oder jeder andere Tarif, den SunCore kennt.
 - Labs läuft auch nach einem Neustart weiter. Ab dem ersten ganzen Tag steht auf der Seite, was
-  der Strom echt gekostet hat und was er mit dem ausgedachten Akku gekostet hätte.
+  der Strom echt gekostet hat und was er in Labs gekostet hätte, mit und ohne den ausgedachten
+  Akku. Änderst du Akku, Verbraucher oder Tarif, beginnt der Vergleich neu.
+- **Was wäre wenn** steht in Labs ohne Expertenmodus unter *Analyse* und rechnet mit den Tagen, die
+  Labs aufgezeichnet hat.
 - **Von vorn anfangen** löscht alles, was Labs aufgezeichnet hat, auch Ziele, Tarif und
   Reihenfolge von Labs.
 

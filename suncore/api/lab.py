@@ -27,6 +27,7 @@ class LabComparisonOut(BaseModel):
     last: date | None
     real_cost: float | None
     lab_cost: float | None
+    lab_no_battery_cost: float | None
     lab_charge_wh: float
     lab_discharge_wh: float
     currency: str | None

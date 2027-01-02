@@ -7,6 +7,7 @@
   import WhatIfResult from '../components/WhatIfResult.svelte';
   import WhatIfRuns from '../components/WhatIfRuns.svelte';
   import { loadParamCatalogue, t, tDynamic } from '../i18n/index.svelte';
+  import { app } from '../stores/app.svelte';
   import { expert } from '../stores/expert.svelte';
   import Loading from '../ui/Loading.svelte';
   import SectionHeader from '../ui/SectionHeader.svelte';
@@ -90,7 +91,7 @@
     <p class="hint intro">{t('whatif.intro')}</p>
   </header>
 
-  {#if !expert.enabled}
+  {#if !expert.enabled && !app.info?.lab}
     <p class="card notice info" data-testid="whatif-expert-off">
       {t('whatif.expert_off')}
       <a href="#/settings/advanced">{t('whatif.expert_open')}</a>

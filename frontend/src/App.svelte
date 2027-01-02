@@ -194,7 +194,7 @@
       <a href="#/decisions" aria-current={router.route === 'decisions' ? 'page' : undefined}
         >{t('nav.decisions')}</a
       >
-      {#if expert.enabled || router.route === 'whatif'}
+      {#if expert.enabled || inLab || router.route === 'whatif'}
         <a href="#/whatif" aria-current={router.route === 'whatif' ? 'page' : undefined}
           >{t('nav.whatif')}</a
         >

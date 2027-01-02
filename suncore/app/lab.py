@@ -8,7 +8,7 @@ import contextlib
 import shutil
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final, Protocol
 
@@ -57,6 +57,11 @@ DEFAULT_IMPORT_LIMIT_W: Final = 17_000.0
 HISTORY_DAYS: Final = 28
 """House load and PV copied at the start, so the load forecast works from the first day."""
 COPIED_SECTIONS: Final = ("region", "tariff", "forecast", "goals", "expert")
+
+
+def _plant(settings: LabSettings) -> dict[str, Any]:
+    """Battery and loads without the level of the first start."""
+    return settings.model_dump(exclude={"start_soc_pct"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,11 +130,13 @@ class LabService:
         async with self._lock:
             if self.main.site is None:
                 raise LabError("lab.error.no_site")
-            changed = settings != self._state.settings
+            before = self._state.settings
             await self._halt()
             self._save(settings=settings, enabled=True)
+            if _plant(settings) != _plant(before):
+                self._save(changed=self.main.clock())
             try:
-                await self._run(reconfigure=changed)
+                await self._run(before=before if settings != before else None)
             except Exception as exc:
                 log.exception("lab.start_failed")
                 await self._halt()
@@ -157,7 +164,7 @@ class LabService:
             if not self._state.enabled or self.main.site is None:
                 return
             try:
-                await self._run(reconfigure=False)
+                await self._run()
             except Exception:
                 log.exception("lab.resume_failed")
                 await self._halt()
@@ -188,7 +195,8 @@ class LabService:
             return None
         return LiveReading(pv.value, house.value)
 
-    async def _run(self, *, reconfigure: bool) -> None:
+    async def _run(self, *, before: LabSettings | None = None) -> None:
+        """``before``: the settings the lab ran with, when they have changed."""
         state, main = self._state, self.main
         scenario = lab_scenario(state.settings, main.clock(), state.soc_pct)
         scenario = scenario.model_copy(update={"step_s": self.step_s, "duration_s": self.step_s})
@@ -209,8 +217,8 @@ class LabService:
             if fresh:
                 await self._copy_settings(stores.config)
                 await self._copy_history(stores.timeseries)
-            if fresh or reconfigure:
-                await self._configure_plant(stores.config, stores.templates)
+            if fresh or before is not None:
+                await self._configure_plant(stores.config, stores.templates, before)
 
         runtime = await self.build(self.data_dir, connection, seed)
         try:
@@ -275,7 +283,9 @@ class LabService:
         ):
             await target.store_quarter_hours(key, series, derived=True)
 
-    async def _configure_plant(self, config: ConfigStore, templates: TemplateCatalog) -> None:
+    async def _configure_plant(
+        self, config: ConfigStore, templates: TemplateCatalog, previous: LabSettings | None
+    ) -> None:
         """The simulated plant as the lab's site, battery and devices, all in automatic mode."""
         settings = self._state.settings
         real = self.main.site
@@ -301,7 +311,7 @@ class LabService:
                 house=EntityRef(entity_id=HOUSE_ID),
             )
         )
-        size = {
+        size: dict[str, float] = {
             "capacity_wh": settings.capacity_wh,
             "max_charge_w": settings.max_charge_w,
             "max_discharge_w": settings.max_discharge_w,
@@ -311,7 +321,10 @@ class LabService:
         if isinstance(before, BatterySettings) and before.model is not None:
             # A running lab: only the size changes, the rest was set by the user in the lab.
             kept = before.model.model_dump()
-            if before.model.max_soc_pct <= settings.min_soc_pct:
+            if previous is not None and previous.min_soc_pct == settings.min_soc_pct:
+                # The reserve set on the lab's own goals page is not touched by another size.
+                size["reserve_pct"] = before.model.reserve_pct
+            if before.model.max_soc_pct <= size["reserve_pct"]:
                 kept["max_soc_pct"] = 100.0
             body = before.model_dump() | {"model": kept | size}
             await config.put("battery", BatterySettings.model_validate(body))
@@ -391,7 +404,10 @@ class LabService:
         )
 
     async def _compare(self) -> LabComparison:
-        """The days after the start that are complete in both."""
+        """The days complete in both, since the lab last got another battery, load or tariff.
+
+        Older days were another trial: adding them up would say nothing about the present one.
+        """
         runtime, since = self.runtime, self._state.since
         if (
             runtime is None
@@ -401,6 +417,11 @@ class LabService:
         ):
             return LabComparison(0)
         tz = self.main.timezone()
+        if self._state.changed is not None:
+            since = max(since, self._state.changed)
+        tariffs = await runtime.config.history("tariff")
+        if tariffs:
+            since = max(since, datetime.fromisoformat(tariffs[0].replaced_at))
         first = since.astimezone(tz).date() + timedelta(days=1)
         last = self.main.clock().astimezone(tz).date()
         lab = {
@@ -425,6 +446,11 @@ class LabService:
             last=pairs[-1][0].day,
             real_cost=sum(cost(r) for r, _ in pairs),
             lab_cost=sum(cost(s) for _, s in pairs),
+            lab_no_battery_cost=(
+                sum(s.baseline_pv_only_cost or 0.0 for _, s in pairs)
+                if all(s.baseline_pv_only_cost is not None for _, s in pairs)
+                else None
+            ),
             lab_charge_wh=sum(s.charge_wh for _, s in pairs),
             lab_discharge_wh=sum(s.discharge_wh for _, s in pairs),
             currency=pairs[-1][0].currency,

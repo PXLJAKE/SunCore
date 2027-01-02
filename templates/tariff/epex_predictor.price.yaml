@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0
+# yaml-language-server: $schema=../schema/tariff.schema.json
+# EPEX Predictor (HACS integration `epexpredictor`): exchange prices of a market area, the published
+# ones followed by a forecast of several days. Only the published ones are prices here; the same
+# sensor can be the price forecast for the hours after them (`tariff.import.forecast_entity`).
+id: epex_predictor.price
+kind: tariff
+schema_version: 1
+name: template.epex_predictor.price.name
+source:
+  - title: "EpexPredictor custom integration sensor.py (state, attributes prices and knownUntil)"
+    url: "https://github.com/b3nn0/EpexPredictor/blob/main/custom_components/epexpredictor/sensor.py"
+    date: 2027-01-02
+tested_with: []
+capabilities: [price_now, price_curve]
+unverified:
+  - "`knownUntil` is read as the start of the last published slot (seen on a running Home Assistant on 2027-01-02: 23:45 of the last published day); the integration does not document it."
+  - "A surcharge or VAT set in the integration itself is not visible in the sensor: then the user states that the price is an end price."
+direction: import
+tariff_type: dynamic
+roles:
+  price:
+    matcher:
+      domain: sensor
+      platforms: [epexpredictor]
+      unit_pattern: '^[A-Z]{3}/kWh$'
+    description: template.epex_predictor.price.role.price
+price_unit: "{currency}/kWh"
+price_includes: spot_only
+price_series:
+  source: attribute
+  roles: [price]
+  attribute: prices
+  known_until_attribute: knownUntil
+  shape: list
+  fields:
+    timestamp_field: startsAt
+    value_field: total
+    value_unit: "{currency}/kWh"
