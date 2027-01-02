@@ -46,7 +46,7 @@ def _number(value: str | int | float | bool | None) -> float | None:
 
 
 def format_price(value: float, currency: str | None, language: str) -> str:
-    """``34.41 ct/kWh``; ``0.344 XYZ/kWh`` without a smaller unit, ``0.344/kWh`` without a currency."""
+    """``34.41 ct/kWh``; ``0.344 XYZ/kWh`` without a smaller unit, else ``0.344/kWh``."""
     sign = MINOR_UNITS.get(currency or "")
     if sign is not None:
         # Twelve digits cut the binary rest of the multiplication, as in the frontend.
