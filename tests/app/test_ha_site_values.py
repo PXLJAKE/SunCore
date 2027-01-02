@@ -109,11 +109,18 @@ def test_the_next_action_is_the_first_action_of_the_plan_in_both_languages() -> 
             interval(NOW + 3 * Q, reasons=(GRID_CHARGE,)),
         )
     )
-    en = next_action(plan, NOW, BERLIN, "en")
-    de = next_action(plan, NOW, BERLIN, "de")
+    en = next_action(plan, NOW, BERLIN, "en", "EUR")
+    de = next_action(plan, NOW, BERLIN, "de", "EUR")
     assert en == "12:30: Pool pump runs on solar surplus (900 W)."
     assert de is not None
     assert de.startswith("12:30 Uhr: Pool pump ")
+
+
+def test_the_next_action_names_prices_in_cents() -> None:
+    plan = Plan(intervals=(interval(NOW, reasons=(GRID_CHARGE,)),))
+    text = next_action(plan, NOW, BERLIN, "de", "EUR") or ""
+    assert "zu 12,0 ct/kWh" in text
+    assert "auf 38,0 ct/kWh" in text
 
 
 def test_a_state_is_never_shown_as_the_next_action() -> None:

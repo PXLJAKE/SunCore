@@ -3466,9 +3466,9 @@
   "args": {
    "start": "abc",
    "end": "abc",
-   "price": 0
+   "price": "abc"
   },
-  "expected": "Cheap electricity from abc to abc (about 0 per kWh)."
+  "expected": "Cheap electricity from abc to abc (about abc)."
  },
  {
   "lang": "en",
@@ -3476,69 +3476,9 @@
   "args": {
    "start": 42,
    "end": 42,
-   "price": 1
+   "price": 42
   },
-  "expected": "Cheap electricity from 42 to 42 (about 1 per kWh)."
- },
- {
-  "lang": "en",
-  "key": "notify.cheap_window.start",
-  "args": {
-   "start": "abc",
-   "end": "abc",
-   "price": 2
-  },
-  "expected": "Cheap electricity from abc to abc (about 2 per kWh)."
- },
- {
-  "lang": "en",
-  "key": "notify.cheap_window.start",
-  "args": {
-   "start": 42,
-   "end": 42,
-   "price": 5
-  },
-  "expected": "Cheap electricity from 42 to 42 (about 5 per kWh)."
- },
- {
-  "lang": "en",
-  "key": "notify.cheap_window.start",
-  "args": {
-   "start": "abc",
-   "end": "abc",
-   "price": 21
-  },
-  "expected": "Cheap electricity from abc to abc (about 21 per kWh)."
- },
- {
-  "lang": "en",
-  "key": "notify.cheap_window.start",
-  "args": {
-   "start": 42,
-   "end": 42,
-   "price": 1234.5
-  },
-  "expected": "Cheap electricity from 42 to 42 (about 1,234.5 per kWh)."
- },
- {
-  "lang": "en",
-  "key": "notify.cheap_window.start",
-  "args": {
-   "start": "abc",
-   "end": "abc",
-   "price": -3.25
-  },
-  "expected": "Cheap electricity from abc to abc (about -3.25 per kWh)."
- },
- {
-  "lang": "en",
-  "key": "notify.cheap_window.start",
-  "args": {
-   "start": 42,
-   "end": 42,
-   "price": 0.125
-  },
-  "expected": "Cheap electricity from 42 to 42 (about 0.125 per kWh)."
+  "expected": "Cheap electricity from 42 to 42 (about 42)."
  },
  {
   "lang": "en",
@@ -5116,145 +5056,37 @@
   "lang": "en",
   "key": "planner.battery.feed_in_price",
   "args": {
-   "price": 0,
-   "later_price": 0,
+   "price": "abc",
+   "later_price": "abc",
    "later_time": "abc"
   },
-  "expected": "Feed in instead of charging: it pays 0.000/kWh now and only 0.000/kWh around abc. The battery charges then."
+  "expected": "Feed in instead of charging: it pays abc now and only abc around abc. The battery charges then."
  },
  {
   "lang": "en",
   "key": "planner.battery.feed_in_price",
   "args": {
-   "price": 1,
-   "later_price": 1,
+   "price": 42,
+   "later_price": 42,
    "later_time": 42
   },
-  "expected": "Feed in instead of charging: it pays 1.000/kWh now and only 1.000/kWh around 42. The battery charges then."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.feed_in_price",
-  "args": {
-   "price": 2,
-   "later_price": 2,
-   "later_time": "abc"
-  },
-  "expected": "Feed in instead of charging: it pays 2.000/kWh now and only 2.000/kWh around abc. The battery charges then."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.feed_in_price",
-  "args": {
-   "price": 5,
-   "later_price": 5,
-   "later_time": 42
-  },
-  "expected": "Feed in instead of charging: it pays 5.000/kWh now and only 5.000/kWh around 42. The battery charges then."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.feed_in_price",
-  "args": {
-   "price": 21,
-   "later_price": 21,
-   "later_time": "abc"
-  },
-  "expected": "Feed in instead of charging: it pays 21.000/kWh now and only 21.000/kWh around abc. The battery charges then."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.feed_in_price",
-  "args": {
-   "price": 1234.5,
-   "later_price": 1234.5,
-   "later_time": 42
-  },
-  "expected": "Feed in instead of charging: it pays 1,234.500/kWh now and only 1,234.500/kWh around 42. The battery charges then."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.feed_in_price",
-  "args": {
-   "price": -3.25,
-   "later_price": -3.25,
-   "later_time": "abc"
-  },
-  "expected": "Feed in instead of charging: it pays -3.250/kWh now and only -3.250/kWh around abc. The battery charges then."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.feed_in_price",
-  "args": {
-   "price": 0.125,
-   "later_price": 0.125,
-   "later_time": 42
-  },
-  "expected": "Feed in instead of charging: it pays 0.125/kWh now and only 0.125/kWh around 42. The battery charges then."
+  "expected": "Feed in instead of charging: it pays 42 now and only 42 around 42. The battery charges then."
  },
  {
   "lang": "en",
   "key": "planner.battery.feed_in_value",
   "args": {
-   "price": 0
+   "price": "abc"
   },
-  "expected": "Feed in instead of charging: 0.000/kWh earns more than the energy in the battery would save later."
+  "expected": "Feed in instead of charging: abc earns more than the energy in the battery would save later."
  },
  {
   "lang": "en",
   "key": "planner.battery.feed_in_value",
   "args": {
-   "price": 1
+   "price": 42
   },
-  "expected": "Feed in instead of charging: 1.000/kWh earns more than the energy in the battery would save later."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.feed_in_value",
-  "args": {
-   "price": 2
-  },
-  "expected": "Feed in instead of charging: 2.000/kWh earns more than the energy in the battery would save later."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.feed_in_value",
-  "args": {
-   "price": 5
-  },
-  "expected": "Feed in instead of charging: 5.000/kWh earns more than the energy in the battery would save later."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.feed_in_value",
-  "args": {
-   "price": 21
-  },
-  "expected": "Feed in instead of charging: 21.000/kWh earns more than the energy in the battery would save later."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.feed_in_value",
-  "args": {
-   "price": 1234.5
-  },
-  "expected": "Feed in instead of charging: 1,234.500/kWh earns more than the energy in the battery would save later."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.feed_in_value",
-  "args": {
-   "price": -3.25
-  },
-  "expected": "Feed in instead of charging: -3.250/kWh earns more than the energy in the battery would save later."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.feed_in_value",
-  "args": {
-   "price": 0.125
-  },
-  "expected": "Feed in instead of charging: 0.125/kWh earns more than the energy in the battery would save later."
+  "expected": "Feed in instead of charging: 42 earns more than the energy in the battery would save later."
  },
  {
   "lang": "en",
@@ -5326,11 +5158,11 @@
   "args": {
    "from": 0,
    "to": 0,
-   "price": 0,
-   "later_price": 0,
+   "price": "abc",
+   "later_price": "abc",
    "later_time": "abc"
   },
-  "expected": "Charge from the grid from 0.0 % to 0.0 % at 0.000/kWh: later the price reaches 0.000/kWh (abc)."
+  "expected": "Charge from the grid from 0.0 % to 0.0 % at abc: later the price reaches abc (abc)."
  },
  {
   "lang": "en",
@@ -5338,11 +5170,11 @@
   "args": {
    "from": 1,
    "to": 1,
-   "price": 1,
-   "later_price": 1,
+   "price": 42,
+   "later_price": 42,
    "later_time": 42
   },
-  "expected": "Charge from the grid from 1.0 % to 1.0 % at 1.000/kWh: later the price reaches 1.000/kWh (42)."
+  "expected": "Charge from the grid from 1.0 % to 1.0 % at 42: later the price reaches 42 (42)."
  },
  {
   "lang": "en",
@@ -5350,11 +5182,11 @@
   "args": {
    "from": 2,
    "to": 2,
-   "price": 2,
-   "later_price": 2,
+   "price": "abc",
+   "later_price": "abc",
    "later_time": "abc"
   },
-  "expected": "Charge from the grid from 2.0 % to 2.0 % at 2.000/kWh: later the price reaches 2.000/kWh (abc)."
+  "expected": "Charge from the grid from 2.0 % to 2.0 % at abc: later the price reaches abc (abc)."
  },
  {
   "lang": "en",
@@ -5362,11 +5194,11 @@
   "args": {
    "from": 5,
    "to": 5,
-   "price": 5,
-   "later_price": 5,
+   "price": 42,
+   "later_price": 42,
    "later_time": 42
   },
-  "expected": "Charge from the grid from 5.0 % to 5.0 % at 5.000/kWh: later the price reaches 5.000/kWh (42)."
+  "expected": "Charge from the grid from 5.0 % to 5.0 % at 42: later the price reaches 42 (42)."
  },
  {
   "lang": "en",
@@ -5374,11 +5206,11 @@
   "args": {
    "from": 21,
    "to": 21,
-   "price": 21,
-   "later_price": 21,
+   "price": "abc",
+   "later_price": "abc",
    "later_time": "abc"
   },
-  "expected": "Charge from the grid from 21.0 % to 21.0 % at 21.000/kWh: later the price reaches 21.000/kWh (abc)."
+  "expected": "Charge from the grid from 21.0 % to 21.0 % at abc: later the price reaches abc (abc)."
  },
  {
   "lang": "en",
@@ -5386,11 +5218,11 @@
   "args": {
    "from": 1234.5,
    "to": 1234.5,
-   "price": 1234.5,
-   "later_price": 1234.5,
+   "price": 42,
+   "later_price": 42,
    "later_time": 42
   },
-  "expected": "Charge from the grid from 1,234.5 % to 1,234.5 % at 1,234.500/kWh: later the price reaches 1,234.500/kWh (42)."
+  "expected": "Charge from the grid from 1,234.5 % to 1,234.5 % at 42: later the price reaches 42 (42)."
  },
  {
   "lang": "en",
@@ -5398,11 +5230,11 @@
   "args": {
    "from": -3.25,
    "to": -3.25,
-   "price": -3.25,
-   "later_price": -3.25,
+   "price": "abc",
+   "later_price": "abc",
    "later_time": "abc"
   },
-  "expected": "Charge from the grid from -3.3 % to -3.3 % at -3.250/kWh: later the price reaches -3.250/kWh (abc)."
+  "expected": "Charge from the grid from -3.3 % to -3.3 % at abc: later the price reaches abc (abc)."
  },
  {
   "lang": "en",
@@ -5410,11 +5242,11 @@
   "args": {
    "from": 0.125,
    "to": 0.125,
-   "price": 0.125,
-   "later_price": 0.125,
+   "price": 42,
+   "later_price": 42,
    "later_time": 42
   },
-  "expected": "Charge from the grid from 0.1 % to 0.1 % at 0.125/kWh: later the price reaches 0.125/kWh (42)."
+  "expected": "Charge from the grid from 0.1 % to 0.1 % at 42: later the price reaches 42 (42)."
  },
  {
   "lang": "en",
@@ -5492,225 +5324,57 @@
   "lang": "en",
   "key": "planner.battery.hold_for_expected_price",
   "args": {
-   "price": 0,
+   "price": "abc",
    "later_time": "abc",
-   "later_price": 0
+   "later_price": "abc"
   },
-  "expected": "Hold the battery at 0.000/kWh: around abc its energy will probably be worth more (estimated 0.000/kWh, not published yet)."
+  "expected": "Hold the battery at abc: around abc its energy will probably be worth more (estimated abc, not published yet)."
  },
  {
   "lang": "en",
   "key": "planner.battery.hold_for_expected_price",
   "args": {
-   "price": 1,
+   "price": 42,
    "later_time": 42,
-   "later_price": 1
+   "later_price": 42
   },
-  "expected": "Hold the battery at 1.000/kWh: around 42 its energy will probably be worth more (estimated 1.000/kWh, not published yet)."
+  "expected": "Hold the battery at 42: around 42 its energy will probably be worth more (estimated 42, not published yet)."
  },
  {
   "lang": "en",
-  "key": "planner.battery.hold_for_expected_price",
+  "key": "planner.battery.hold_for_next_days",
   "args": {
-   "price": 2,
+   "price": "abc"
+  },
+  "expected": "Hold the battery at abc: its energy will probably save more in the following days."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.hold_for_next_days",
+  "args": {
+   "price": 42
+  },
+  "expected": "Hold the battery at 42: its energy will probably save more in the following days."
+ },
+ {
+  "lang": "en",
+  "key": "planner.battery.hold_for_price",
+  "args": {
+   "price": "abc",
    "later_time": "abc",
-   "later_price": 2
+   "later_price": "abc"
   },
-  "expected": "Hold the battery at 2.000/kWh: around abc its energy will probably be worth more (estimated 2.000/kWh, not published yet)."
+  "expected": "Hold the battery at abc: its energy is worth more at abc (abc)."
  },
  {
   "lang": "en",
-  "key": "planner.battery.hold_for_expected_price",
+  "key": "planner.battery.hold_for_price",
   "args": {
-   "price": 5,
+   "price": 42,
    "later_time": 42,
-   "later_price": 5
+   "later_price": 42
   },
-  "expected": "Hold the battery at 5.000/kWh: around 42 its energy will probably be worth more (estimated 5.000/kWh, not published yet)."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.hold_for_expected_price",
-  "args": {
-   "price": 21,
-   "later_time": "abc",
-   "later_price": 21
-  },
-  "expected": "Hold the battery at 21.000/kWh: around abc its energy will probably be worth more (estimated 21.000/kWh, not published yet)."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.hold_for_expected_price",
-  "args": {
-   "price": 1234.5,
-   "later_time": 42,
-   "later_price": 1234.5
-  },
-  "expected": "Hold the battery at 1,234.500/kWh: around 42 its energy will probably be worth more (estimated 1,234.500/kWh, not published yet)."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.hold_for_expected_price",
-  "args": {
-   "price": -3.25,
-   "later_time": "abc",
-   "later_price": -3.25
-  },
-  "expected": "Hold the battery at -3.250/kWh: around abc its energy will probably be worth more (estimated -3.250/kWh, not published yet)."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.hold_for_expected_price",
-  "args": {
-   "price": 0.125,
-   "later_time": 42,
-   "later_price": 0.125
-  },
-  "expected": "Hold the battery at 0.125/kWh: around 42 its energy will probably be worth more (estimated 0.125/kWh, not published yet)."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.hold_for_next_days",
-  "args": {
-   "price": 0
-  },
-  "expected": "Hold the battery at 0.000/kWh: its energy will probably save more in the following days."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.hold_for_next_days",
-  "args": {
-   "price": 1
-  },
-  "expected": "Hold the battery at 1.000/kWh: its energy will probably save more in the following days."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.hold_for_next_days",
-  "args": {
-   "price": 2
-  },
-  "expected": "Hold the battery at 2.000/kWh: its energy will probably save more in the following days."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.hold_for_next_days",
-  "args": {
-   "price": 5
-  },
-  "expected": "Hold the battery at 5.000/kWh: its energy will probably save more in the following days."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.hold_for_next_days",
-  "args": {
-   "price": 21
-  },
-  "expected": "Hold the battery at 21.000/kWh: its energy will probably save more in the following days."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.hold_for_next_days",
-  "args": {
-   "price": 1234.5
-  },
-  "expected": "Hold the battery at 1,234.500/kWh: its energy will probably save more in the following days."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.hold_for_next_days",
-  "args": {
-   "price": -3.25
-  },
-  "expected": "Hold the battery at -3.250/kWh: its energy will probably save more in the following days."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.hold_for_next_days",
-  "args": {
-   "price": 0.125
-  },
-  "expected": "Hold the battery at 0.125/kWh: its energy will probably save more in the following days."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.hold_for_price",
-  "args": {
-   "price": 0,
-   "later_time": "abc",
-   "later_price": 0
-  },
-  "expected": "Hold the battery at 0.000/kWh: its energy is worth more at abc (0.000/kWh)."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.hold_for_price",
-  "args": {
-   "price": 1,
-   "later_time": 42,
-   "later_price": 1
-  },
-  "expected": "Hold the battery at 1.000/kWh: its energy is worth more at 42 (1.000/kWh)."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.hold_for_price",
-  "args": {
-   "price": 2,
-   "later_time": "abc",
-   "later_price": 2
-  },
-  "expected": "Hold the battery at 2.000/kWh: its energy is worth more at abc (2.000/kWh)."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.hold_for_price",
-  "args": {
-   "price": 5,
-   "later_time": 42,
-   "later_price": 5
-  },
-  "expected": "Hold the battery at 5.000/kWh: its energy is worth more at 42 (5.000/kWh)."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.hold_for_price",
-  "args": {
-   "price": 21,
-   "later_time": "abc",
-   "later_price": 21
-  },
-  "expected": "Hold the battery at 21.000/kWh: its energy is worth more at abc (21.000/kWh)."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.hold_for_price",
-  "args": {
-   "price": 1234.5,
-   "later_time": 42,
-   "later_price": 1234.5
-  },
-  "expected": "Hold the battery at 1,234.500/kWh: its energy is worth more at 42 (1,234.500/kWh)."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.hold_for_price",
-  "args": {
-   "price": -3.25,
-   "later_time": "abc",
-   "later_price": -3.25
-  },
-  "expected": "Hold the battery at -3.250/kWh: its energy is worth more at abc (-3.250/kWh)."
- },
- {
-  "lang": "en",
-  "key": "planner.battery.hold_for_price",
-  "args": {
-   "price": 0.125,
-   "later_time": 42,
-   "later_price": 0.125
-  },
-  "expected": "Hold the battery at 0.125/kWh: its energy is worth more at 42 (0.125/kWh)."
+  "expected": "Hold the battery at 42: its energy is worth more at 42 (42)."
  },
  {
   "lang": "en",
@@ -6438,10 +6102,10 @@
   "args": {
    "device": "abc",
    "power_w": 0,
-   "price": 0,
+   "price": "abc",
    "time": "abc"
   },
-  "expected": "abc charges 0 W from the grid at 0.000/kWh to reach its target by abc."
+  "expected": "abc charges 0 W from the grid at abc to reach its target by abc."
  },
  {
   "lang": "en",
@@ -6449,10 +6113,10 @@
   "args": {
    "device": 42,
    "power_w": 1,
-   "price": 1,
+   "price": 42,
    "time": 42
   },
-  "expected": "42 charges 1 W from the grid at 1.000/kWh to reach its target by 42."
+  "expected": "42 charges 1 W from the grid at 42 to reach its target by 42."
  },
  {
   "lang": "en",
@@ -6460,10 +6124,10 @@
   "args": {
    "device": "abc",
    "power_w": 2,
-   "price": 2,
+   "price": "abc",
    "time": "abc"
   },
-  "expected": "abc charges 2 W from the grid at 2.000/kWh to reach its target by abc."
+  "expected": "abc charges 2 W from the grid at abc to reach its target by abc."
  },
  {
   "lang": "en",
@@ -6471,10 +6135,10 @@
   "args": {
    "device": 42,
    "power_w": 5,
-   "price": 5,
+   "price": 42,
    "time": 42
   },
-  "expected": "42 charges 5 W from the grid at 5.000/kWh to reach its target by 42."
+  "expected": "42 charges 5 W from the grid at 42 to reach its target by 42."
  },
  {
   "lang": "en",
@@ -6482,10 +6146,10 @@
   "args": {
    "device": "abc",
    "power_w": 21,
-   "price": 21,
+   "price": "abc",
    "time": "abc"
   },
-  "expected": "abc charges 21 W from the grid at 21.000/kWh to reach its target by abc."
+  "expected": "abc charges 21 W from the grid at abc to reach its target by abc."
  },
  {
   "lang": "en",
@@ -6493,10 +6157,10 @@
   "args": {
    "device": 42,
    "power_w": 1234.5,
-   "price": 1234.5,
+   "price": 42,
    "time": 42
   },
-  "expected": "42 charges 1,234.5 W from the grid at 1,234.500/kWh to reach its target by 42."
+  "expected": "42 charges 1,234.5 W from the grid at 42 to reach its target by 42."
  },
  {
   "lang": "en",
@@ -6504,10 +6168,10 @@
   "args": {
    "device": "abc",
    "power_w": -3.25,
-   "price": -3.25,
+   "price": "abc",
    "time": "abc"
   },
-  "expected": "abc charges -3.25 W from the grid at -3.250/kWh to reach its target by abc."
+  "expected": "abc charges -3.25 W from the grid at abc to reach its target by abc."
  },
  {
   "lang": "en",
@@ -6515,10 +6179,10 @@
   "args": {
    "device": 42,
    "power_w": 0.125,
-   "price": 0.125,
+   "price": 42,
    "time": 42
   },
-  "expected": "42 charges 0.125 W from the grid at 0.125/kWh to reach its target by 42."
+  "expected": "42 charges 0.125 W from the grid at 42 to reach its target by 42."
  },
  {
   "lang": "en",
@@ -6780,137 +6444,89 @@
   "lang": "en",
   "key": "planner.export.negative_price_avoided",
   "args": {
-   "price": 0
+   "price": "abc"
   },
-  "expected": "Export pays nothing now (0.000/kWh): the surplus goes into the battery and consumers instead."
+  "expected": "Export pays nothing now (abc): the surplus goes into the battery and consumers instead."
  },
  {
   "lang": "en",
   "key": "planner.export.negative_price_avoided",
   "args": {
-   "price": 1
+   "price": 42
   },
-  "expected": "Export pays nothing now (1.000/kWh): the surplus goes into the battery and consumers instead."
- },
- {
-  "lang": "en",
-  "key": "planner.export.negative_price_avoided",
-  "args": {
-   "price": 2
-  },
-  "expected": "Export pays nothing now (2.000/kWh): the surplus goes into the battery and consumers instead."
- },
- {
-  "lang": "en",
-  "key": "planner.export.negative_price_avoided",
-  "args": {
-   "price": 5
-  },
-  "expected": "Export pays nothing now (5.000/kWh): the surplus goes into the battery and consumers instead."
- },
- {
-  "lang": "en",
-  "key": "planner.export.negative_price_avoided",
-  "args": {
-   "price": 21
-  },
-  "expected": "Export pays nothing now (21.000/kWh): the surplus goes into the battery and consumers instead."
- },
- {
-  "lang": "en",
-  "key": "planner.export.negative_price_avoided",
-  "args": {
-   "price": 1234.5
-  },
-  "expected": "Export pays nothing now (1,234.500/kWh): the surplus goes into the battery and consumers instead."
- },
- {
-  "lang": "en",
-  "key": "planner.export.negative_price_avoided",
-  "args": {
-   "price": -3.25
-  },
-  "expected": "Export pays nothing now (-3.250/kWh): the surplus goes into the battery and consumers instead."
- },
- {
-  "lang": "en",
-  "key": "planner.export.negative_price_avoided",
-  "args": {
-   "price": 0.125
-  },
-  "expected": "Export pays nothing now (0.125/kWh): the surplus goes into the battery and consumers instead."
+  "expected": "Export pays nothing now (42): the surplus goes into the battery and consumers instead."
  },
  {
   "lang": "en",
   "key": "planner.export.surplus",
   "args": {
    "power_w": 0,
-   "price": 0
+   "price": "abc"
   },
-  "expected": "Export 0 W at 0.000/kWh."
+  "expected": "Export 0 W at abc."
  },
  {
   "lang": "en",
   "key": "planner.export.surplus",
   "args": {
    "power_w": 1,
-   "price": 1
+   "price": 42
   },
-  "expected": "Export 1 W at 1.000/kWh."
+  "expected": "Export 1 W at 42."
  },
  {
   "lang": "en",
   "key": "planner.export.surplus",
   "args": {
    "power_w": 2,
-   "price": 2
+   "price": "abc"
   },
-  "expected": "Export 2 W at 2.000/kWh."
+  "expected": "Export 2 W at abc."
  },
  {
   "lang": "en",
   "key": "planner.export.surplus",
   "args": {
    "power_w": 5,
-   "price": 5
+   "price": 42
   },
-  "expected": "Export 5 W at 5.000/kWh."
+  "expected": "Export 5 W at 42."
  },
  {
   "lang": "en",
   "key": "planner.export.surplus",
   "args": {
    "power_w": 21,
-   "price": 21
+   "price": "abc"
   },
-  "expected": "Export 21 W at 21.000/kWh."
+  "expected": "Export 21 W at abc."
  },
  {
   "lang": "en",
   "key": "planner.export.surplus",
   "args": {
    "power_w": 1234.5,
-   "price": 1234.5
+   "price": 42
   },
-  "expected": "Export 1,234.5 W at 1,234.500/kWh."
+  "expected": "Export 1,234.5 W at 42."
  },
  {
   "lang": "en",
   "key": "planner.export.surplus",
   "args": {
    "power_w": -3.25,
-   "price": -3.25
+   "price": "abc"
   },
-  "expected": "Export -3.25 W at -3.250/kWh."
+  "expected": "Export -3.25 W at abc."
  },
  {
   "lang": "en",
   "key": "planner.export.surplus",
   "args": {
    "power_w": 0.125,
-   "price": 0.125
+   "price": 42
   },
-  "expected": "Export 0.125 W at 0.125/kWh."
+  "expected": "Export 0.125 W at 42."
  },
  {
   "lang": "en",
@@ -7063,72 +6679,72 @@
   "key": "planner.grid.import",
   "args": {
    "power_w": 0,
-   "price": 0
+   "price": "abc"
   },
-  "expected": "The house draws 0 W from the grid at 0.000/kWh."
+  "expected": "The house draws 0 W from the grid at abc."
  },
  {
   "lang": "en",
   "key": "planner.grid.import",
   "args": {
    "power_w": 1,
-   "price": 1
+   "price": 42
   },
-  "expected": "The house draws 1 W from the grid at 1.000/kWh."
+  "expected": "The house draws 1 W from the grid at 42."
  },
  {
   "lang": "en",
   "key": "planner.grid.import",
   "args": {
    "power_w": 2,
-   "price": 2
+   "price": "abc"
   },
-  "expected": "The house draws 2 W from the grid at 2.000/kWh."
+  "expected": "The house draws 2 W from the grid at abc."
  },
  {
   "lang": "en",
   "key": "planner.grid.import",
   "args": {
    "power_w": 5,
-   "price": 5
+   "price": 42
   },
-  "expected": "The house draws 5 W from the grid at 5.000/kWh."
+  "expected": "The house draws 5 W from the grid at 42."
  },
  {
   "lang": "en",
   "key": "planner.grid.import",
   "args": {
    "power_w": 21,
-   "price": 21
+   "price": "abc"
   },
-  "expected": "The house draws 21 W from the grid at 21.000/kWh."
+  "expected": "The house draws 21 W from the grid at abc."
  },
  {
   "lang": "en",
   "key": "planner.grid.import",
   "args": {
    "power_w": 1234.5,
-   "price": 1234.5
+   "price": 42
   },
-  "expected": "The house draws 1,234.5 W from the grid at 1,234.500/kWh."
+  "expected": "The house draws 1,234.5 W from the grid at 42."
  },
  {
   "lang": "en",
   "key": "planner.grid.import",
   "args": {
    "power_w": -3.25,
-   "price": -3.25
+   "price": "abc"
   },
-  "expected": "The house draws -3.25 W from the grid at -3.250/kWh."
+  "expected": "The house draws -3.25 W from the grid at abc."
  },
  {
   "lang": "en",
   "key": "planner.grid.import",
   "args": {
    "power_w": 0.125,
-   "price": 0.125
+   "price": 42
   },
-  "expected": "The house draws 0.125 W from the grid at 0.125/kWh."
+  "expected": "The house draws 0.125 W from the grid at 42."
  },
  {
   "lang": "en",
@@ -7456,7 +7072,7 @@
    "factor": "abc",
    "surcharge": "abc"
   },
-  "expected": "abc quarter hours without a published price are planned with the price forecast (learned: exchange price × abc + abc per kWh)."
+  "expected": "abc quarter hours without a published price are planned with the price forecast (learned: exchange price × abc + abc)."
  },
  {
   "lang": "en",
@@ -7466,7 +7082,7 @@
    "factor": 42,
    "surcharge": 42
   },
-  "expected": "42 quarter hours without a published price are planned with the price forecast (learned: exchange price × 42 + 42 per kWh)."
+  "expected": "42 quarter hours without a published price are planned with the price forecast (learned: exchange price × 42 + 42)."
  },
  {
   "lang": "en",
@@ -8113,9 +7729,9 @@
   "args": {
    "device": "abc",
    "power_w": 0,
-   "price": 0
+   "price": "abc"
   },
-  "expected": "abc pre-heats with 0 W of cheap grid power at 0.000/kWh (allowed in its settings)."
+  "expected": "abc pre-heats with 0 W of cheap grid power at abc (allowed in its settings)."
  },
  {
   "lang": "en",
@@ -8123,9 +7739,9 @@
   "args": {
    "device": 42,
    "power_w": 1,
-   "price": 1
+   "price": 42
   },
-  "expected": "42 pre-heats with 1 W of cheap grid power at 1.000/kWh (allowed in its settings)."
+  "expected": "42 pre-heats with 1 W of cheap grid power at 42 (allowed in its settings)."
  },
  {
   "lang": "en",
@@ -8133,9 +7749,9 @@
   "args": {
    "device": "abc",
    "power_w": 2,
-   "price": 2
+   "price": "abc"
   },
-  "expected": "abc pre-heats with 2 W of cheap grid power at 2.000/kWh (allowed in its settings)."
+  "expected": "abc pre-heats with 2 W of cheap grid power at abc (allowed in its settings)."
  },
  {
   "lang": "en",
@@ -8143,9 +7759,9 @@
   "args": {
    "device": 42,
    "power_w": 5,
-   "price": 5
+   "price": 42
   },
-  "expected": "42 pre-heats with 5 W of cheap grid power at 5.000/kWh (allowed in its settings)."
+  "expected": "42 pre-heats with 5 W of cheap grid power at 42 (allowed in its settings)."
  },
  {
   "lang": "en",
@@ -8153,9 +7769,9 @@
   "args": {
    "device": "abc",
    "power_w": 21,
-   "price": 21
+   "price": "abc"
   },
-  "expected": "abc pre-heats with 21 W of cheap grid power at 21.000/kWh (allowed in its settings)."
+  "expected": "abc pre-heats with 21 W of cheap grid power at abc (allowed in its settings)."
  },
  {
   "lang": "en",
@@ -8163,9 +7779,9 @@
   "args": {
    "device": 42,
    "power_w": 1234.5,
-   "price": 1234.5
+   "price": 42
   },
-  "expected": "42 pre-heats with 1,234.5 W of cheap grid power at 1,234.500/kWh (allowed in its settings)."
+  "expected": "42 pre-heats with 1,234.5 W of cheap grid power at 42 (allowed in its settings)."
  },
  {
   "lang": "en",
@@ -8173,9 +7789,9 @@
   "args": {
    "device": "abc",
    "power_w": -3.25,
-   "price": -3.25
+   "price": "abc"
   },
-  "expected": "abc pre-heats with -3.25 W of cheap grid power at -3.250/kWh (allowed in its settings)."
+  "expected": "abc pre-heats with -3.25 W of cheap grid power at abc (allowed in its settings)."
  },
  {
   "lang": "en",
@@ -8183,9 +7799,9 @@
   "args": {
    "device": 42,
    "power_w": 0.125,
-   "price": 0.125
+   "price": 42
   },
-  "expected": "42 pre-heats with 0.125 W of cheap grid power at 0.125/kWh (allowed in its settings)."
+  "expected": "42 pre-heats with 0.125 W of cheap grid power at 42 (allowed in its settings)."
  },
  {
   "lang": "en",
@@ -13414,9 +13030,9 @@
   "args": {
    "start": "abc",
    "end": "abc",
-   "price": 0
+   "price": "abc"
   },
-  "expected": "Günstiger Strom von abc bis abc Uhr (etwa 0 pro kWh)."
+  "expected": "Günstiger Strom von abc bis abc Uhr (etwa abc)."
  },
  {
   "lang": "de",
@@ -13424,69 +13040,9 @@
   "args": {
    "start": 42,
    "end": 42,
-   "price": 1
+   "price": 42
   },
-  "expected": "Günstiger Strom von 42 bis 42 Uhr (etwa 1 pro kWh)."
- },
- {
-  "lang": "de",
-  "key": "notify.cheap_window.start",
-  "args": {
-   "start": "abc",
-   "end": "abc",
-   "price": 2
-  },
-  "expected": "Günstiger Strom von abc bis abc Uhr (etwa 2 pro kWh)."
- },
- {
-  "lang": "de",
-  "key": "notify.cheap_window.start",
-  "args": {
-   "start": 42,
-   "end": 42,
-   "price": 5
-  },
-  "expected": "Günstiger Strom von 42 bis 42 Uhr (etwa 5 pro kWh)."
- },
- {
-  "lang": "de",
-  "key": "notify.cheap_window.start",
-  "args": {
-   "start": "abc",
-   "end": "abc",
-   "price": 21
-  },
-  "expected": "Günstiger Strom von abc bis abc Uhr (etwa 21 pro kWh)."
- },
- {
-  "lang": "de",
-  "key": "notify.cheap_window.start",
-  "args": {
-   "start": 42,
-   "end": 42,
-   "price": 1234.5
-  },
-  "expected": "Günstiger Strom von 42 bis 42 Uhr (etwa 1.234,5 pro kWh)."
- },
- {
-  "lang": "de",
-  "key": "notify.cheap_window.start",
-  "args": {
-   "start": "abc",
-   "end": "abc",
-   "price": -3.25
-  },
-  "expected": "Günstiger Strom von abc bis abc Uhr (etwa -3,25 pro kWh)."
- },
- {
-  "lang": "de",
-  "key": "notify.cheap_window.start",
-  "args": {
-   "start": 42,
-   "end": 42,
-   "price": 0.125
-  },
-  "expected": "Günstiger Strom von 42 bis 42 Uhr (etwa 0,125 pro kWh)."
+  "expected": "Günstiger Strom von 42 bis 42 Uhr (etwa 42)."
  },
  {
   "lang": "de",
@@ -15064,145 +14620,37 @@
   "lang": "de",
   "key": "planner.battery.feed_in_price",
   "args": {
-   "price": 0,
+   "price": "abc",
    "later_time": "abc",
-   "later_price": 0
+   "later_price": "abc"
   },
-  "expected": "Einspeisen statt laden: Jetzt gibt es 0,000/kWh, gegen abc nur 0,000/kWh. Dann lädt der Akku."
+  "expected": "Einspeisen statt laden: Jetzt gibt es abc, gegen abc nur abc. Dann lädt der Akku."
  },
  {
   "lang": "de",
   "key": "planner.battery.feed_in_price",
   "args": {
-   "price": 1,
+   "price": 42,
    "later_time": 42,
-   "later_price": 1
+   "later_price": 42
   },
-  "expected": "Einspeisen statt laden: Jetzt gibt es 1,000/kWh, gegen 42 nur 1,000/kWh. Dann lädt der Akku."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.feed_in_price",
-  "args": {
-   "price": 2,
-   "later_time": "abc",
-   "later_price": 2
-  },
-  "expected": "Einspeisen statt laden: Jetzt gibt es 2,000/kWh, gegen abc nur 2,000/kWh. Dann lädt der Akku."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.feed_in_price",
-  "args": {
-   "price": 5,
-   "later_time": 42,
-   "later_price": 5
-  },
-  "expected": "Einspeisen statt laden: Jetzt gibt es 5,000/kWh, gegen 42 nur 5,000/kWh. Dann lädt der Akku."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.feed_in_price",
-  "args": {
-   "price": 21,
-   "later_time": "abc",
-   "later_price": 21
-  },
-  "expected": "Einspeisen statt laden: Jetzt gibt es 21,000/kWh, gegen abc nur 21,000/kWh. Dann lädt der Akku."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.feed_in_price",
-  "args": {
-   "price": 1234.5,
-   "later_time": 42,
-   "later_price": 1234.5
-  },
-  "expected": "Einspeisen statt laden: Jetzt gibt es 1.234,500/kWh, gegen 42 nur 1.234,500/kWh. Dann lädt der Akku."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.feed_in_price",
-  "args": {
-   "price": -3.25,
-   "later_time": "abc",
-   "later_price": -3.25
-  },
-  "expected": "Einspeisen statt laden: Jetzt gibt es -3,250/kWh, gegen abc nur -3,250/kWh. Dann lädt der Akku."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.feed_in_price",
-  "args": {
-   "price": 0.125,
-   "later_time": 42,
-   "later_price": 0.125
-  },
-  "expected": "Einspeisen statt laden: Jetzt gibt es 0,125/kWh, gegen 42 nur 0,125/kWh. Dann lädt der Akku."
+  "expected": "Einspeisen statt laden: Jetzt gibt es 42, gegen 42 nur 42. Dann lädt der Akku."
  },
  {
   "lang": "de",
   "key": "planner.battery.feed_in_value",
   "args": {
-   "price": 0
+   "price": "abc"
   },
-  "expected": "Einspeisen statt laden: 0,000/kWh bringt mehr, als der Strom im Akku später spart."
+  "expected": "Einspeisen statt laden: abc bringt mehr, als der Strom im Akku später spart."
  },
  {
   "lang": "de",
   "key": "planner.battery.feed_in_value",
   "args": {
-   "price": 1
+   "price": 42
   },
-  "expected": "Einspeisen statt laden: 1,000/kWh bringt mehr, als der Strom im Akku später spart."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.feed_in_value",
-  "args": {
-   "price": 2
-  },
-  "expected": "Einspeisen statt laden: 2,000/kWh bringt mehr, als der Strom im Akku später spart."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.feed_in_value",
-  "args": {
-   "price": 5
-  },
-  "expected": "Einspeisen statt laden: 5,000/kWh bringt mehr, als der Strom im Akku später spart."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.feed_in_value",
-  "args": {
-   "price": 21
-  },
-  "expected": "Einspeisen statt laden: 21,000/kWh bringt mehr, als der Strom im Akku später spart."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.feed_in_value",
-  "args": {
-   "price": 1234.5
-  },
-  "expected": "Einspeisen statt laden: 1.234,500/kWh bringt mehr, als der Strom im Akku später spart."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.feed_in_value",
-  "args": {
-   "price": -3.25
-  },
-  "expected": "Einspeisen statt laden: -3,250/kWh bringt mehr, als der Strom im Akku später spart."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.feed_in_value",
-  "args": {
-   "price": 0.125
-  },
-  "expected": "Einspeisen statt laden: 0,125/kWh bringt mehr, als der Strom im Akku später spart."
+  "expected": "Einspeisen statt laden: 42 bringt mehr, als der Strom im Akku später spart."
  },
  {
   "lang": "de",
@@ -15274,11 +14722,11 @@
   "args": {
    "from": 0,
    "to": 0,
-   "price": 0,
-   "later_price": 0,
+   "price": "abc",
+   "later_price": "abc",
    "later_time": "abc"
   },
-  "expected": "Aus dem Netz laden von 0,0 % auf 0,0 % zu 0,000/kWh: später steigt der Preis auf 0,000/kWh (abc)."
+  "expected": "Aus dem Netz laden von 0,0 % auf 0,0 % zu abc: später steigt der Preis auf abc (abc)."
  },
  {
   "lang": "de",
@@ -15286,11 +14734,11 @@
   "args": {
    "from": 1,
    "to": 1,
-   "price": 1,
-   "later_price": 1,
+   "price": 42,
+   "later_price": 42,
    "later_time": 42
   },
-  "expected": "Aus dem Netz laden von 1,0 % auf 1,0 % zu 1,000/kWh: später steigt der Preis auf 1,000/kWh (42)."
+  "expected": "Aus dem Netz laden von 1,0 % auf 1,0 % zu 42: später steigt der Preis auf 42 (42)."
  },
  {
   "lang": "de",
@@ -15298,11 +14746,11 @@
   "args": {
    "from": 2,
    "to": 2,
-   "price": 2,
-   "later_price": 2,
+   "price": "abc",
+   "later_price": "abc",
    "later_time": "abc"
   },
-  "expected": "Aus dem Netz laden von 2,0 % auf 2,0 % zu 2,000/kWh: später steigt der Preis auf 2,000/kWh (abc)."
+  "expected": "Aus dem Netz laden von 2,0 % auf 2,0 % zu abc: später steigt der Preis auf abc (abc)."
  },
  {
   "lang": "de",
@@ -15310,11 +14758,11 @@
   "args": {
    "from": 5,
    "to": 5,
-   "price": 5,
-   "later_price": 5,
+   "price": 42,
+   "later_price": 42,
    "later_time": 42
   },
-  "expected": "Aus dem Netz laden von 5,0 % auf 5,0 % zu 5,000/kWh: später steigt der Preis auf 5,000/kWh (42)."
+  "expected": "Aus dem Netz laden von 5,0 % auf 5,0 % zu 42: später steigt der Preis auf 42 (42)."
  },
  {
   "lang": "de",
@@ -15322,11 +14770,11 @@
   "args": {
    "from": 21,
    "to": 21,
-   "price": 21,
-   "later_price": 21,
+   "price": "abc",
+   "later_price": "abc",
    "later_time": "abc"
   },
-  "expected": "Aus dem Netz laden von 21,0 % auf 21,0 % zu 21,000/kWh: später steigt der Preis auf 21,000/kWh (abc)."
+  "expected": "Aus dem Netz laden von 21,0 % auf 21,0 % zu abc: später steigt der Preis auf abc (abc)."
  },
  {
   "lang": "de",
@@ -15334,11 +14782,11 @@
   "args": {
    "from": 1234.5,
    "to": 1234.5,
-   "price": 1234.5,
-   "later_price": 1234.5,
+   "price": 42,
+   "later_price": 42,
    "later_time": 42
   },
-  "expected": "Aus dem Netz laden von 1.234,5 % auf 1.234,5 % zu 1.234,500/kWh: später steigt der Preis auf 1.234,500/kWh (42)."
+  "expected": "Aus dem Netz laden von 1.234,5 % auf 1.234,5 % zu 42: später steigt der Preis auf 42 (42)."
  },
  {
   "lang": "de",
@@ -15346,11 +14794,11 @@
   "args": {
    "from": -3.25,
    "to": -3.25,
-   "price": -3.25,
-   "later_price": -3.25,
+   "price": "abc",
+   "later_price": "abc",
    "later_time": "abc"
   },
-  "expected": "Aus dem Netz laden von -3,3 % auf -3,3 % zu -3,250/kWh: später steigt der Preis auf -3,250/kWh (abc)."
+  "expected": "Aus dem Netz laden von -3,3 % auf -3,3 % zu abc: später steigt der Preis auf abc (abc)."
  },
  {
   "lang": "de",
@@ -15358,11 +14806,11 @@
   "args": {
    "from": 0.125,
    "to": 0.125,
-   "price": 0.125,
-   "later_price": 0.125,
+   "price": 42,
+   "later_price": 42,
    "later_time": 42
   },
-  "expected": "Aus dem Netz laden von 0,1 % auf 0,1 % zu 0,125/kWh: später steigt der Preis auf 0,125/kWh (42)."
+  "expected": "Aus dem Netz laden von 0,1 % auf 0,1 % zu 42: später steigt der Preis auf 42 (42)."
  },
  {
   "lang": "de",
@@ -15440,225 +14888,57 @@
   "lang": "de",
   "key": "planner.battery.hold_for_expected_price",
   "args": {
-   "price": 0,
+   "price": "abc",
    "later_time": "abc",
-   "later_price": 0
+   "later_price": "abc"
   },
-  "expected": "Akku halten bei 0,000/kWh: Gegen abc ist seine Energie voraussichtlich mehr wert (geschätzt 0,000/kWh, noch nicht veröffentlicht)."
+  "expected": "Akku halten bei abc: Gegen abc ist seine Energie voraussichtlich mehr wert (geschätzt abc, noch nicht veröffentlicht)."
  },
  {
   "lang": "de",
   "key": "planner.battery.hold_for_expected_price",
   "args": {
-   "price": 1,
+   "price": 42,
    "later_time": 42,
-   "later_price": 1
+   "later_price": 42
   },
-  "expected": "Akku halten bei 1,000/kWh: Gegen 42 ist seine Energie voraussichtlich mehr wert (geschätzt 1,000/kWh, noch nicht veröffentlicht)."
+  "expected": "Akku halten bei 42: Gegen 42 ist seine Energie voraussichtlich mehr wert (geschätzt 42, noch nicht veröffentlicht)."
  },
  {
   "lang": "de",
-  "key": "planner.battery.hold_for_expected_price",
+  "key": "planner.battery.hold_for_next_days",
   "args": {
-   "price": 2,
+   "price": "abc"
+  },
+  "expected": "Akku halten bei abc: Seine Energie spart in den folgenden Tagen voraussichtlich mehr."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.hold_for_next_days",
+  "args": {
+   "price": 42
+  },
+  "expected": "Akku halten bei 42: Seine Energie spart in den folgenden Tagen voraussichtlich mehr."
+ },
+ {
+  "lang": "de",
+  "key": "planner.battery.hold_for_price",
+  "args": {
+   "price": "abc",
    "later_time": "abc",
-   "later_price": 2
+   "later_price": "abc"
   },
-  "expected": "Akku halten bei 2,000/kWh: Gegen abc ist seine Energie voraussichtlich mehr wert (geschätzt 2,000/kWh, noch nicht veröffentlicht)."
+  "expected": "Akku halten bei abc: Seine Energie ist um abc mehr wert (abc)."
  },
  {
   "lang": "de",
-  "key": "planner.battery.hold_for_expected_price",
+  "key": "planner.battery.hold_for_price",
   "args": {
-   "price": 5,
+   "price": 42,
    "later_time": 42,
-   "later_price": 5
+   "later_price": 42
   },
-  "expected": "Akku halten bei 5,000/kWh: Gegen 42 ist seine Energie voraussichtlich mehr wert (geschätzt 5,000/kWh, noch nicht veröffentlicht)."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.hold_for_expected_price",
-  "args": {
-   "price": 21,
-   "later_time": "abc",
-   "later_price": 21
-  },
-  "expected": "Akku halten bei 21,000/kWh: Gegen abc ist seine Energie voraussichtlich mehr wert (geschätzt 21,000/kWh, noch nicht veröffentlicht)."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.hold_for_expected_price",
-  "args": {
-   "price": 1234.5,
-   "later_time": 42,
-   "later_price": 1234.5
-  },
-  "expected": "Akku halten bei 1.234,500/kWh: Gegen 42 ist seine Energie voraussichtlich mehr wert (geschätzt 1.234,500/kWh, noch nicht veröffentlicht)."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.hold_for_expected_price",
-  "args": {
-   "price": -3.25,
-   "later_time": "abc",
-   "later_price": -3.25
-  },
-  "expected": "Akku halten bei -3,250/kWh: Gegen abc ist seine Energie voraussichtlich mehr wert (geschätzt -3,250/kWh, noch nicht veröffentlicht)."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.hold_for_expected_price",
-  "args": {
-   "price": 0.125,
-   "later_time": 42,
-   "later_price": 0.125
-  },
-  "expected": "Akku halten bei 0,125/kWh: Gegen 42 ist seine Energie voraussichtlich mehr wert (geschätzt 0,125/kWh, noch nicht veröffentlicht)."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.hold_for_next_days",
-  "args": {
-   "price": 0
-  },
-  "expected": "Akku halten bei 0,000/kWh: Seine Energie spart in den folgenden Tagen voraussichtlich mehr."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.hold_for_next_days",
-  "args": {
-   "price": 1
-  },
-  "expected": "Akku halten bei 1,000/kWh: Seine Energie spart in den folgenden Tagen voraussichtlich mehr."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.hold_for_next_days",
-  "args": {
-   "price": 2
-  },
-  "expected": "Akku halten bei 2,000/kWh: Seine Energie spart in den folgenden Tagen voraussichtlich mehr."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.hold_for_next_days",
-  "args": {
-   "price": 5
-  },
-  "expected": "Akku halten bei 5,000/kWh: Seine Energie spart in den folgenden Tagen voraussichtlich mehr."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.hold_for_next_days",
-  "args": {
-   "price": 21
-  },
-  "expected": "Akku halten bei 21,000/kWh: Seine Energie spart in den folgenden Tagen voraussichtlich mehr."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.hold_for_next_days",
-  "args": {
-   "price": 1234.5
-  },
-  "expected": "Akku halten bei 1.234,500/kWh: Seine Energie spart in den folgenden Tagen voraussichtlich mehr."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.hold_for_next_days",
-  "args": {
-   "price": -3.25
-  },
-  "expected": "Akku halten bei -3,250/kWh: Seine Energie spart in den folgenden Tagen voraussichtlich mehr."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.hold_for_next_days",
-  "args": {
-   "price": 0.125
-  },
-  "expected": "Akku halten bei 0,125/kWh: Seine Energie spart in den folgenden Tagen voraussichtlich mehr."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.hold_for_price",
-  "args": {
-   "price": 0,
-   "later_time": "abc",
-   "later_price": 0
-  },
-  "expected": "Akku halten bei 0,000/kWh: Seine Energie ist um abc mehr wert (0,000/kWh)."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.hold_for_price",
-  "args": {
-   "price": 1,
-   "later_time": 42,
-   "later_price": 1
-  },
-  "expected": "Akku halten bei 1,000/kWh: Seine Energie ist um 42 mehr wert (1,000/kWh)."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.hold_for_price",
-  "args": {
-   "price": 2,
-   "later_time": "abc",
-   "later_price": 2
-  },
-  "expected": "Akku halten bei 2,000/kWh: Seine Energie ist um abc mehr wert (2,000/kWh)."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.hold_for_price",
-  "args": {
-   "price": 5,
-   "later_time": 42,
-   "later_price": 5
-  },
-  "expected": "Akku halten bei 5,000/kWh: Seine Energie ist um 42 mehr wert (5,000/kWh)."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.hold_for_price",
-  "args": {
-   "price": 21,
-   "later_time": "abc",
-   "later_price": 21
-  },
-  "expected": "Akku halten bei 21,000/kWh: Seine Energie ist um abc mehr wert (21,000/kWh)."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.hold_for_price",
-  "args": {
-   "price": 1234.5,
-   "later_time": 42,
-   "later_price": 1234.5
-  },
-  "expected": "Akku halten bei 1.234,500/kWh: Seine Energie ist um 42 mehr wert (1.234,500/kWh)."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.hold_for_price",
-  "args": {
-   "price": -3.25,
-   "later_time": "abc",
-   "later_price": -3.25
-  },
-  "expected": "Akku halten bei -3,250/kWh: Seine Energie ist um abc mehr wert (-3,250/kWh)."
- },
- {
-  "lang": "de",
-  "key": "planner.battery.hold_for_price",
-  "args": {
-   "price": 0.125,
-   "later_time": 42,
-   "later_price": 0.125
-  },
-  "expected": "Akku halten bei 0,125/kWh: Seine Energie ist um 42 mehr wert (0,125/kWh)."
+  "expected": "Akku halten bei 42: Seine Energie ist um 42 mehr wert (42)."
  },
  {
   "lang": "de",
@@ -16386,10 +15666,10 @@
   "args": {
    "device": "abc",
    "power_w": 0,
-   "price": 0,
+   "price": "abc",
    "time": "abc"
   },
-  "expected": "abc lädt 0 W aus dem Netz zu 0,000/kWh, um das Ziel bis abc zu erreichen."
+  "expected": "abc lädt 0 W aus dem Netz zu abc, um das Ziel bis abc zu erreichen."
  },
  {
   "lang": "de",
@@ -16397,10 +15677,10 @@
   "args": {
    "device": 42,
    "power_w": 1,
-   "price": 1,
+   "price": 42,
    "time": 42
   },
-  "expected": "42 lädt 1 W aus dem Netz zu 1,000/kWh, um das Ziel bis 42 zu erreichen."
+  "expected": "42 lädt 1 W aus dem Netz zu 42, um das Ziel bis 42 zu erreichen."
  },
  {
   "lang": "de",
@@ -16408,10 +15688,10 @@
   "args": {
    "device": "abc",
    "power_w": 2,
-   "price": 2,
+   "price": "abc",
    "time": "abc"
   },
-  "expected": "abc lädt 2 W aus dem Netz zu 2,000/kWh, um das Ziel bis abc zu erreichen."
+  "expected": "abc lädt 2 W aus dem Netz zu abc, um das Ziel bis abc zu erreichen."
  },
  {
   "lang": "de",
@@ -16419,10 +15699,10 @@
   "args": {
    "device": 42,
    "power_w": 5,
-   "price": 5,
+   "price": 42,
    "time": 42
   },
-  "expected": "42 lädt 5 W aus dem Netz zu 5,000/kWh, um das Ziel bis 42 zu erreichen."
+  "expected": "42 lädt 5 W aus dem Netz zu 42, um das Ziel bis 42 zu erreichen."
  },
  {
   "lang": "de",
@@ -16430,10 +15710,10 @@
   "args": {
    "device": "abc",
    "power_w": 21,
-   "price": 21,
+   "price": "abc",
    "time": "abc"
   },
-  "expected": "abc lädt 21 W aus dem Netz zu 21,000/kWh, um das Ziel bis abc zu erreichen."
+  "expected": "abc lädt 21 W aus dem Netz zu abc, um das Ziel bis abc zu erreichen."
  },
  {
   "lang": "de",
@@ -16441,10 +15721,10 @@
   "args": {
    "device": 42,
    "power_w": 1234.5,
-   "price": 1234.5,
+   "price": 42,
    "time": 42
   },
-  "expected": "42 lädt 1.234,5 W aus dem Netz zu 1.234,500/kWh, um das Ziel bis 42 zu erreichen."
+  "expected": "42 lädt 1.234,5 W aus dem Netz zu 42, um das Ziel bis 42 zu erreichen."
  },
  {
   "lang": "de",
@@ -16452,10 +15732,10 @@
   "args": {
    "device": "abc",
    "power_w": -3.25,
-   "price": -3.25,
+   "price": "abc",
    "time": "abc"
   },
-  "expected": "abc lädt -3,25 W aus dem Netz zu -3,250/kWh, um das Ziel bis abc zu erreichen."
+  "expected": "abc lädt -3,25 W aus dem Netz zu abc, um das Ziel bis abc zu erreichen."
  },
  {
   "lang": "de",
@@ -16463,10 +15743,10 @@
   "args": {
    "device": 42,
    "power_w": 0.125,
-   "price": 0.125,
+   "price": 42,
    "time": 42
   },
-  "expected": "42 lädt 0,125 W aus dem Netz zu 0,125/kWh, um das Ziel bis 42 zu erreichen."
+  "expected": "42 lädt 0,125 W aus dem Netz zu 42, um das Ziel bis 42 zu erreichen."
  },
  {
   "lang": "de",
@@ -16728,137 +16008,89 @@
   "lang": "de",
   "key": "planner.export.negative_price_avoided",
   "args": {
-   "price": 0
+   "price": "abc"
   },
-  "expected": "Einspeisen bringt gerade nichts (0,000/kWh): Der Überschuss geht stattdessen in den Akku und die Verbraucher."
+  "expected": "Einspeisen bringt gerade nichts (abc): Der Überschuss geht stattdessen in den Akku und die Verbraucher."
  },
  {
   "lang": "de",
   "key": "planner.export.negative_price_avoided",
   "args": {
-   "price": 1
+   "price": 42
   },
-  "expected": "Einspeisen bringt gerade nichts (1,000/kWh): Der Überschuss geht stattdessen in den Akku und die Verbraucher."
- },
- {
-  "lang": "de",
-  "key": "planner.export.negative_price_avoided",
-  "args": {
-   "price": 2
-  },
-  "expected": "Einspeisen bringt gerade nichts (2,000/kWh): Der Überschuss geht stattdessen in den Akku und die Verbraucher."
- },
- {
-  "lang": "de",
-  "key": "planner.export.negative_price_avoided",
-  "args": {
-   "price": 5
-  },
-  "expected": "Einspeisen bringt gerade nichts (5,000/kWh): Der Überschuss geht stattdessen in den Akku und die Verbraucher."
- },
- {
-  "lang": "de",
-  "key": "planner.export.negative_price_avoided",
-  "args": {
-   "price": 21
-  },
-  "expected": "Einspeisen bringt gerade nichts (21,000/kWh): Der Überschuss geht stattdessen in den Akku und die Verbraucher."
- },
- {
-  "lang": "de",
-  "key": "planner.export.negative_price_avoided",
-  "args": {
-   "price": 1234.5
-  },
-  "expected": "Einspeisen bringt gerade nichts (1.234,500/kWh): Der Überschuss geht stattdessen in den Akku und die Verbraucher."
- },
- {
-  "lang": "de",
-  "key": "planner.export.negative_price_avoided",
-  "args": {
-   "price": -3.25
-  },
-  "expected": "Einspeisen bringt gerade nichts (-3,250/kWh): Der Überschuss geht stattdessen in den Akku und die Verbraucher."
- },
- {
-  "lang": "de",
-  "key": "planner.export.negative_price_avoided",
-  "args": {
-   "price": 0.125
-  },
-  "expected": "Einspeisen bringt gerade nichts (0,125/kWh): Der Überschuss geht stattdessen in den Akku und die Verbraucher."
+  "expected": "Einspeisen bringt gerade nichts (42): Der Überschuss geht stattdessen in den Akku und die Verbraucher."
  },
  {
   "lang": "de",
   "key": "planner.export.surplus",
   "args": {
    "power_w": 0,
-   "price": 0
+   "price": "abc"
   },
-  "expected": "0 W einspeisen zu 0,000/kWh."
+  "expected": "0 W einspeisen zu abc."
  },
  {
   "lang": "de",
   "key": "planner.export.surplus",
   "args": {
    "power_w": 1,
-   "price": 1
+   "price": 42
   },
-  "expected": "1 W einspeisen zu 1,000/kWh."
+  "expected": "1 W einspeisen zu 42."
  },
  {
   "lang": "de",
   "key": "planner.export.surplus",
   "args": {
    "power_w": 2,
-   "price": 2
+   "price": "abc"
   },
-  "expected": "2 W einspeisen zu 2,000/kWh."
+  "expected": "2 W einspeisen zu abc."
  },
  {
   "lang": "de",
   "key": "planner.export.surplus",
   "args": {
    "power_w": 5,
-   "price": 5
+   "price": 42
   },
-  "expected": "5 W einspeisen zu 5,000/kWh."
+  "expected": "5 W einspeisen zu 42."
  },
  {
   "lang": "de",
   "key": "planner.export.surplus",
   "args": {
    "power_w": 21,
-   "price": 21
+   "price": "abc"
   },
-  "expected": "21 W einspeisen zu 21,000/kWh."
+  "expected": "21 W einspeisen zu abc."
  },
  {
   "lang": "de",
   "key": "planner.export.surplus",
   "args": {
    "power_w": 1234.5,
-   "price": 1234.5
+   "price": 42
   },
-  "expected": "1.234,5 W einspeisen zu 1.234,500/kWh."
+  "expected": "1.234,5 W einspeisen zu 42."
  },
  {
   "lang": "de",
   "key": "planner.export.surplus",
   "args": {
    "power_w": -3.25,
-   "price": -3.25
+   "price": "abc"
   },
-  "expected": "-3,25 W einspeisen zu -3,250/kWh."
+  "expected": "-3,25 W einspeisen zu abc."
  },
  {
   "lang": "de",
   "key": "planner.export.surplus",
   "args": {
    "power_w": 0.125,
-   "price": 0.125
+   "price": 42
   },
-  "expected": "0,125 W einspeisen zu 0,125/kWh."
+  "expected": "0,125 W einspeisen zu 42."
  },
  {
   "lang": "de",
@@ -17011,72 +16243,72 @@
   "key": "planner.grid.import",
   "args": {
    "power_w": 0,
-   "price": 0
+   "price": "abc"
   },
-  "expected": "Das Haus bezieht 0 W aus dem Netz zu 0,000/kWh."
+  "expected": "Das Haus bezieht 0 W aus dem Netz zu abc."
  },
  {
   "lang": "de",
   "key": "planner.grid.import",
   "args": {
    "power_w": 1,
-   "price": 1
+   "price": 42
   },
-  "expected": "Das Haus bezieht 1 W aus dem Netz zu 1,000/kWh."
+  "expected": "Das Haus bezieht 1 W aus dem Netz zu 42."
  },
  {
   "lang": "de",
   "key": "planner.grid.import",
   "args": {
    "power_w": 2,
-   "price": 2
+   "price": "abc"
   },
-  "expected": "Das Haus bezieht 2 W aus dem Netz zu 2,000/kWh."
+  "expected": "Das Haus bezieht 2 W aus dem Netz zu abc."
  },
  {
   "lang": "de",
   "key": "planner.grid.import",
   "args": {
    "power_w": 5,
-   "price": 5
+   "price": 42
   },
-  "expected": "Das Haus bezieht 5 W aus dem Netz zu 5,000/kWh."
+  "expected": "Das Haus bezieht 5 W aus dem Netz zu 42."
  },
  {
   "lang": "de",
   "key": "planner.grid.import",
   "args": {
    "power_w": 21,
-   "price": 21
+   "price": "abc"
   },
-  "expected": "Das Haus bezieht 21 W aus dem Netz zu 21,000/kWh."
+  "expected": "Das Haus bezieht 21 W aus dem Netz zu abc."
  },
  {
   "lang": "de",
   "key": "planner.grid.import",
   "args": {
    "power_w": 1234.5,
-   "price": 1234.5
+   "price": 42
   },
-  "expected": "Das Haus bezieht 1.234,5 W aus dem Netz zu 1.234,500/kWh."
+  "expected": "Das Haus bezieht 1.234,5 W aus dem Netz zu 42."
  },
  {
   "lang": "de",
   "key": "planner.grid.import",
   "args": {
    "power_w": -3.25,
-   "price": -3.25
+   "price": "abc"
   },
-  "expected": "Das Haus bezieht -3,25 W aus dem Netz zu -3,250/kWh."
+  "expected": "Das Haus bezieht -3,25 W aus dem Netz zu abc."
  },
  {
   "lang": "de",
   "key": "planner.grid.import",
   "args": {
    "power_w": 0.125,
-   "price": 0.125
+   "price": 42
   },
-  "expected": "Das Haus bezieht 0,125 W aus dem Netz zu 0,125/kWh."
+  "expected": "Das Haus bezieht 0,125 W aus dem Netz zu 42."
  },
  {
   "lang": "de",
@@ -17404,7 +16636,7 @@
    "factor": "abc",
    "surcharge": "abc"
   },
-  "expected": "abc Viertelstunden ohne veröffentlichten Preis werden mit der Preisprognose geplant (gelernt: Börsenpreis × abc + abc je kWh)."
+  "expected": "abc Viertelstunden ohne veröffentlichten Preis werden mit der Preisprognose geplant (gelernt: Börsenpreis × abc + abc)."
  },
  {
   "lang": "de",
@@ -17414,7 +16646,7 @@
    "factor": 42,
    "surcharge": 42
   },
-  "expected": "42 Viertelstunden ohne veröffentlichten Preis werden mit der Preisprognose geplant (gelernt: Börsenpreis × 42 + 42 je kWh)."
+  "expected": "42 Viertelstunden ohne veröffentlichten Preis werden mit der Preisprognose geplant (gelernt: Börsenpreis × 42 + 42)."
  },
  {
   "lang": "de",
@@ -18061,9 +17293,9 @@
   "args": {
    "device": "abc",
    "power_w": 0,
-   "price": 0
+   "price": "abc"
   },
-  "expected": "abc heizt mit 0 W günstigem Netzstrom zu 0,000/kWh vor (in den Einstellungen erlaubt)."
+  "expected": "abc heizt mit 0 W günstigem Netzstrom zu abc vor (in den Einstellungen erlaubt)."
  },
  {
   "lang": "de",
@@ -18071,9 +17303,9 @@
   "args": {
    "device": 42,
    "power_w": 1,
-   "price": 1
+   "price": 42
   },
-  "expected": "42 heizt mit 1 W günstigem Netzstrom zu 1,000/kWh vor (in den Einstellungen erlaubt)."
+  "expected": "42 heizt mit 1 W günstigem Netzstrom zu 42 vor (in den Einstellungen erlaubt)."
  },
  {
   "lang": "de",
@@ -18081,9 +17313,9 @@
   "args": {
    "device": "abc",
    "power_w": 2,
-   "price": 2
+   "price": "abc"
   },
-  "expected": "abc heizt mit 2 W günstigem Netzstrom zu 2,000/kWh vor (in den Einstellungen erlaubt)."
+  "expected": "abc heizt mit 2 W günstigem Netzstrom zu abc vor (in den Einstellungen erlaubt)."
  },
  {
   "lang": "de",
@@ -18091,9 +17323,9 @@
   "args": {
    "device": 42,
    "power_w": 5,
-   "price": 5
+   "price": 42
   },
-  "expected": "42 heizt mit 5 W günstigem Netzstrom zu 5,000/kWh vor (in den Einstellungen erlaubt)."
+  "expected": "42 heizt mit 5 W günstigem Netzstrom zu 42 vor (in den Einstellungen erlaubt)."
  },
  {
   "lang": "de",
@@ -18101,9 +17333,9 @@
   "args": {
    "device": "abc",
    "power_w": 21,
-   "price": 21
+   "price": "abc"
   },
-  "expected": "abc heizt mit 21 W günstigem Netzstrom zu 21,000/kWh vor (in den Einstellungen erlaubt)."
+  "expected": "abc heizt mit 21 W günstigem Netzstrom zu abc vor (in den Einstellungen erlaubt)."
  },
  {
   "lang": "de",
@@ -18111,9 +17343,9 @@
   "args": {
    "device": 42,
    "power_w": 1234.5,
-   "price": 1234.5
+   "price": 42
   },
-  "expected": "42 heizt mit 1.234,5 W günstigem Netzstrom zu 1.234,500/kWh vor (in den Einstellungen erlaubt)."
+  "expected": "42 heizt mit 1.234,5 W günstigem Netzstrom zu 42 vor (in den Einstellungen erlaubt)."
  },
  {
   "lang": "de",
@@ -18121,9 +17353,9 @@
   "args": {
    "device": "abc",
    "power_w": -3.25,
-   "price": -3.25
+   "price": "abc"
   },
-  "expected": "abc heizt mit -3,25 W günstigem Netzstrom zu -3,250/kWh vor (in den Einstellungen erlaubt)."
+  "expected": "abc heizt mit -3,25 W günstigem Netzstrom zu abc vor (in den Einstellungen erlaubt)."
  },
  {
   "lang": "de",
@@ -18131,9 +17363,9 @@
   "args": {
    "device": 42,
    "power_w": 0.125,
-   "price": 0.125
+   "price": 42
   },
-  "expected": "42 heizt mit 0,125 W günstigem Netzstrom zu 0,125/kWh vor (in den Einstellungen erlaubt)."
+  "expected": "42 heizt mit 0,125 W günstigem Netzstrom zu 42 vor (in den Einstellungen erlaubt)."
  },
  {
   "lang": "de",

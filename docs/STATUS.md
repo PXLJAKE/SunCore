@@ -63,8 +63,10 @@ Asked for before any device leaves shadow mode. No hardware was written.
   the same height were drawn over each other.
 - Prices per kWh are typed and shown in cents (`frontend/src/lib/money.ts`, `PriceField`); API, storage
   and expert parameters stay in currency/kWh.
-- Left: prices inside a reason have no currency (`0.317/kWh`): the planner does not know it. The MQTT
-  entity names keep `Batterie`, because a new name would show up in existing dashboards.
+- Prices per kWh inside a reason too (plan, decisions, notifications, *Next action*): the reason keeps
+  the plain number, the text is made when it is shown (`suncore/i18n/money.py`, `priceArgs` in
+  `money.ts`, region currency). A new price argument goes into `PRICE_ARGS` of both.
+- The MQTT entity names keep `Batterie`, because a new name would show up in existing dashboards.
 
 ## Feed in instead of charging (ADR-0031, one PR)
 

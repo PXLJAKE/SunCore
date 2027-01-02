@@ -133,6 +133,11 @@ class RuntimeObservationSource:
             return resolve_language(rt.region.language)
         return resolve_language(rt.ha_language)
 
+    def currency(self) -> str | None:
+        """The region's currency, for prices in a message; ``None`` before the setup."""
+        region = self._rt.region
+        return region.currency if region is not None else None
+
     def timezone(self) -> tzinfo:
         return self._rt.timezone()
 

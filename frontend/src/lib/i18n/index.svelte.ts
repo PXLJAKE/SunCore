@@ -17,6 +17,7 @@ import {
   clockParts,
   validZone,
 } from './format';
+import { priceArgs } from '../money';
 
 export type MessageKey = keyof typeof en;
 
@@ -69,6 +70,8 @@ class I18n {
   locale = $state<Locale>(initialLocale());
   /** Home Assistant's time zone (region section); `undefined` = the browser's. */
   timeZone = $state<string | undefined>(undefined);
+  /** The region's currency: prices in a reason are written in its cents. */
+  currency = $state<string | undefined>(undefined);
   /** Bumped when a lazy catalogue arrives, so `t()` callers render again. */
   loaded = $state(0);
 
@@ -95,6 +98,11 @@ export const i18n = new I18n();
 /** Show times in the configured zone, as Home Assistant does (not the tablet's own). */
 export function applyTimeZone(zone: string | null | undefined): void {
   i18n.timeZone = validZone(zone);
+}
+
+/** The currency of the region section, for the prices in backend reasons. */
+export function applyCurrency(currency: string | null | undefined): void {
+  i18n.currency = currency ?? undefined;
 }
 
 /** Hour and minute of a moment in the display zone. */
@@ -130,7 +138,7 @@ export function tDynamic(
   void i18n.loaded;
   if (!translator.has(key) && !translator.has(key, i18n.locale))
     return translator.render(i18n.locale, fallback, { key });
-  return translator.render(i18n.locale, key, args);
+  return translator.render(i18n.locale, key, priceArgs(key, args, i18n.currency, i18n.locale));
 }
 
 /** Whether the catalogue has `key` (backend ids such as template names may not be translated). */

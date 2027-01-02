@@ -137,6 +137,9 @@ class Source:
     def language(self) -> str:
         return "en"
 
+    def currency(self) -> str | None:
+        return "EUR"
+
     def timezone(self) -> tzinfo:
         return UTC
 

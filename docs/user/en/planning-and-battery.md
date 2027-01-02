@@ -36,7 +36,7 @@ self-sufficiency keeps the plan sensible when prices are flat (see
   simpler: battery first up to the morning buffer, then consumers on surplus while the evening
   target stays reachable, grid charging only to reach a target.
 - **"Why?"** Every interval carries reasons in plain language, for example "Evening target
-  60.6 % (cautious risk level): the night needs 4.6 kWh" or "Hold the battery at 0.287/kWh: its
+  60.6 % (cautious risk level): the night needs 4.6 kWh" or "Hold the battery at 28.7 ct/kWh: its
   energy is worth more at 19:00". You find them in the plan view (tooltip, **The plan right
   now**, **Planned next**) and on the **Now** view.
 - **State or action.** A reason either describes how things are ("The battery is at its
