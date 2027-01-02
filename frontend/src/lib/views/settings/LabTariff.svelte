@@ -2,6 +2,7 @@
 <!-- The price in Labs: fixed or from the exchange; everything else in the full tariff step. -->
 <script lang="ts">
   import { FormError } from '../../api/errors';
+  import type { TariffConfig } from '../../api/types';
   import NumberField from '../../components/NumberField.svelte';
   import PriceField from '../../components/PriceField.svelte';
   import RolePicker from '../../components/RolePicker.svelte';
@@ -18,9 +19,11 @@
   const save = new SaveState();
   const usualVat = $derived(wizard.saved.region?.region_id.startsWith('de') ? GERMAN_VAT : 0);
 
-  // Follows what is stored until it is edited here; a save stores it and reads it back.
+  // Follows what is stored until it is edited here; a save stores it and reads it back. Compared as
+  // text: the page reads all settings again after other changes, and that must not undo an edit.
+  const stored = $derived(JSON.stringify(wizard.saved.tariff ?? null));
   let form = $derived.by(() => {
-    const own = $state(labTariffForm(wizard.saved.tariff, usualVat));
+    const own = $state(labTariffForm(JSON.parse(stored) as TariffConfig | null, usualVat));
     return own;
   });
   let done = $state(false);
